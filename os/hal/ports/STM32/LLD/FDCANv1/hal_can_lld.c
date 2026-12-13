@@ -117,9 +117,40 @@ CANDriver CAND3;
 /* Driver local variables and types.                                         */
 /*===========================================================================*/
 
+/* Includes controllers in CAN_STARTING. Accessed with the system locked.*/
+static unsigned fdcan_users;
+
 /*===========================================================================*/
 /* Driver local functions.                                                   */
 /*===========================================================================*/
+
+/* Unlike FDCANv2 the unit is not reset here, an RCC reset would also clear
+   the shared CKDIV prescaler programmed once in can_lld_init().*/
+static void fdcan_acquire(void) {
+
+  if (fdcan_users == 0U) {
+    rccEnableFDCAN(true);
+  }
+  fdcan_users++;
+}
+
+static void fdcan_release(void) {
+
+  osalDbgAssert(fdcan_users > 0U, "unbalanced FDCAN clock");
+  fdcan_users--;
+  if (fdcan_users == 0U) {
+    rccDisableFDCAN();
+  }
+}
+
+static void fdcan_disable_interrupts(CANDriver *canp) {
+
+  canp->fdcan->IE = 0U;
+  canp->fdcan->ILE = 0U;
+  canp->fdcan->TXBTIE = 0U;
+  canp->fdcan->TXBCIE = 0U;
+  canp->fdcan->IR = (uint32_t)-1;
+}
 
 static bool fdcan_clock_stop(CANDriver *canp) {
   systime_t start, end;
@@ -187,6 +218,10 @@ static bool fdcan_active_mode(CANDriver *canp) {
  */
 void can_lld_init(void) {
 
+  /* Shared-clock ownership, the unit is enabled by its first
+     user in can_lld_start().*/
+  fdcan_users = 0U;
+
 #if STM32_CAN_USE_FDCAN1
   /* Enable FDCAN.*/
   rccEnableFDCAN(true);
@@ -241,15 +276,23 @@ void can_lld_init(void) {
  *
  * @param[in] canp      pointer to the @p CANDriver object
  * @return              The operation result.
- * @retval false        if the operation succeeded.
- * @retval true         if the operation failed.
+ * @retval HAL_RET_SUCCESS       if the operation succeeded.
+ * @retval HAL_RET_CONFIG_ERROR  if the configuration is invalid.
+ * @retval HAL_RET_HW_FAILURE    if a hardware handshake timed out.
  *
  * @notapi
  */
-bool can_lld_start(CANDriver *canp) {
+msg_t can_lld_start(CANDriver *canp) {
 
-  /* Clock activation.*/
-  rccEnableFDCAN(true);
+  if ((canp->config == NULL) ||
+      ((canp->config->op_mode != OPMODE_CAN) &&
+       (canp->config->op_mode != OPMODE_FDCAN))) {
+    return HAL_RET_CONFIG_ERROR;
+  }
+
+  /* Clock activation, the clock is shared by all FDCAN units.*/
+  fdcan_acquire();
+  fdcan_disable_interrupts(canp);
 
   /* If it is the first activation then performing some extra
      initializations.*/
@@ -261,25 +304,20 @@ bool can_lld_start(CANDriver *canp) {
 
   /* Requesting clock stop.*/
   if (fdcan_clock_stop(canp)) {
-    osalDbgAssert(false, "CAN clock stop failed, check clocks and pin config");
-    return true;
+    goto failed;
   }
 
   /* Going in initialization mode.*/
   if (fdcan_init_mode(canp)) {
-    osalDbgAssert(false, "CAN initialization failed, check clocks and pin config");
-    return true;
+    goto failed;
   }
 
   /* Configuration of element size (RAM words). */
   if (canp->config->op_mode == OPMODE_FDCAN) {
     canp->word_size = FDCAN_SIZE_RAM_WORDS;
   }
-  else if (canp->config->op_mode == OPMODE_CAN) {
-    canp->word_size = CAN_SIZE_RAM_WORDS;
-  }
   else {
-    osalDbgAssert(false, "CAN initialization failed, invalid FDCAN operation mode");
+    canp->word_size = CAN_SIZE_RAM_WORDS;
   }
 
   /* Configuration can be performed now.*/
@@ -321,11 +359,16 @@ bool can_lld_start(CANDriver *canp) {
 
   /* Going in active mode.*/
   if (fdcan_active_mode(canp)) {
-    osalDbgAssert(false, "CAN initialization failed, check clocks and pin config");
-    return true;
+    goto failed;
   }
 
-  return false;
+  return HAL_RET_SUCCESS;
+
+failed:
+  fdcan_disable_interrupts(canp);
+  canp->fdcan->CCCR |= FDCAN_CCCR_INIT | FDCAN_CCCR_CSR;
+  fdcan_release();
+  return HAL_RET_HW_FAILURE;
 }
 
 /**
@@ -339,15 +382,12 @@ void can_lld_stop(CANDriver *canp) {
   /* If in ready state then disables the CAN peripheral.*/
   if (canp->state == CAN_READY) {
     /* Disabling and clearing interrupts.*/
-    canp->fdcan->IE  = 0U;
-    canp->fdcan->IR  = (uint32_t)-1;
-    canp->fdcan->ILE = 0U;
-    canp->fdcan->TXBTIE = 0U;
+    fdcan_disable_interrupts(canp);
 
     /* Disables the peripheral.*/
     (void) fdcan_clock_stop(canp);
 
-    rccDisableFDCAN();
+    fdcan_release();
   }
 }
 

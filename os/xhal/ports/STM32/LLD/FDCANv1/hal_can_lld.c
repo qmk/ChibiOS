@@ -117,9 +117,44 @@ hal_can_driver_c CAND3;
 /* Driver local variables and types.                                         */
 /*===========================================================================*/
 
+/* Accessed under the system lock; the RCC gate is shared by all units.*/
+static unsigned fdcan_users;
+
 /*===========================================================================*/
 /* Driver local functions.                                                   */
 /*===========================================================================*/
+
+/* Unlike FDCANv2 the unit is not reset here, an RCC reset would also clear
+   the shared CKDIV prescaler programmed once in can_lld_init().*/
+static void fdcan_acquire(void) {
+
+  chSysLock();
+  if (fdcan_users == 0U) {
+    rccEnableFDCAN(true);
+  }
+  fdcan_users++;
+  chSysUnlock();
+}
+
+static void fdcan_release(void) {
+
+  chSysLock();
+  chDbgAssert(fdcan_users > 0U, "unbalanced FDCAN clock");
+  fdcan_users--;
+  if (fdcan_users == 0U) {
+    rccDisableFDCAN();
+  }
+  chSysUnlock();
+}
+
+static void fdcan_disable_interrupts(hal_can_driver_c *canp) {
+
+  canp->fdcan->IE = 0U;
+  canp->fdcan->ILE = 0U;
+  canp->fdcan->TXBTIE = 0U;
+  canp->fdcan->TXBCIE = 0U;
+  canp->fdcan->IR = 0xFFFFFFFFU;
+}
 
 static bool fdcan_clock_stop(hal_can_driver_c *canp) {
   systime_t start, end;
@@ -187,6 +222,8 @@ static bool fdcan_active_mode(hal_can_driver_c *canp) {
  */
 void can_lld_init(void) {
 
+  fdcan_users = 0U;
+
 #if STM32_CAN_USE_FDCAN1
   /* Enable FDCAN.*/
   rccEnableFDCAN(true);
@@ -241,8 +278,9 @@ void can_lld_init(void) {
  *
  * @param[in] canp      pointer to the @p CANDriver object
  * @return              The operation result.
- * @retval HAL_RET_SUCCESS     if the operation succeeded.
- * @retval HAL_RET_HW_FAILURE  if the operation failed.
+ * @retval HAL_RET_SUCCESS       if the operation succeeded.
+ * @retval HAL_RET_CONFIG_ERROR  if the configuration is invalid.
+ * @retval HAL_RET_HW_FAILURE    if a hardware handshake timed out.
  *
  * @notapi
  */
@@ -269,8 +307,9 @@ msg_t can_lld_start(hal_can_driver_c *canp) {
 
   canp->config = config;
 
-  /* Clock activation.*/
-  rccEnableFDCAN(true);
+  /* Clock activation, the clock is shared by all FDCAN units.*/
+  fdcan_acquire();
+  fdcan_disable_interrupts(canp);
 
   /* If it is the first activation then performing some extra
      initializations.*/
@@ -282,14 +321,12 @@ msg_t can_lld_start(hal_can_driver_c *canp) {
 
   /* Requesting clock stop.*/
   if (fdcan_clock_stop(canp)) {
-    chDbgAssert(false, "CAN clock stop failed, check clocks and pin config");
-    return HAL_RET_HW_FAILURE;
+    goto failed;
   }
 
   /* Going in initialization mode.*/
   if (fdcan_init_mode(canp)) {
-    chDbgAssert(false, "CAN initialization failed, check clocks and pin config");
-    return HAL_RET_HW_FAILURE;
+    goto failed;
   }
 
   /* Configuration can be performed now.*/
@@ -331,11 +368,16 @@ msg_t can_lld_start(hal_can_driver_c *canp) {
 
   /* Going in active mode.*/
   if (fdcan_active_mode(canp)) {
-    chDbgAssert(false, "CAN initialization failed, check clocks and pin config");
-    return HAL_RET_HW_FAILURE;
+    goto failed;
   }
 
   return HAL_RET_SUCCESS;
+
+failed:
+  fdcan_disable_interrupts(canp);
+  canp->fdcan->CCCR |= FDCAN_CCCR_INIT | FDCAN_CCCR_CSR;
+  fdcan_release();
+  return HAL_RET_HW_FAILURE;
 }
 
 /**
@@ -349,15 +391,12 @@ void can_lld_stop(hal_can_driver_c *canp) {
   /* If stopping or sleeping then disables the CAN peripheral.*/
   if ((canp->state == HAL_DRV_STATE_STOPPING) || (canp->state == CAN_SLEEP)) {
     /* Disabling and clearing interrupts.*/
-    canp->fdcan->IE  = 0U;
-    canp->fdcan->IR  = (uint32_t)-1;
-    canp->fdcan->ILE = 0U;
-    canp->fdcan->TXBTIE = 0U;
+    fdcan_disable_interrupts(canp);
 
     /* Disables the peripheral.*/
     (void) fdcan_clock_stop(canp);
 
-    rccDisableFDCAN();
+    fdcan_release();
   }
 }
 
