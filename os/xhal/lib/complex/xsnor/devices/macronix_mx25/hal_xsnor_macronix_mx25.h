@@ -239,7 +239,8 @@ CC_FORCE_INLINE
 static inline hal_xsnor_macronix_mx25_c *mx25ObjectInit(hal_xsnor_macronix_mx25_c *self) {
   extern const struct hal_xsnor_macronix_mx25_vmt __hal_xsnor_macronix_mx25_vmt;
 
-  return __mx25_objinit_impl(self, &__hal_xsnor_macronix_mx25_vmt);
+  return (hal_xsnor_macronix_mx25_c *)__mx25_objinit_impl(self,
+                                                          &__hal_xsnor_macronix_mx25_vmt);
 }
 /** @} */
 

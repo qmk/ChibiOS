@@ -194,7 +194,8 @@ CC_FORCE_INLINE
 static inline hal_device_template_c *tmplObjectInit(hal_device_template_c *self) {
   extern const struct hal_device_template_vmt __hal_device_template_vmt;
 
-  return __tmpl_objinit_impl(self, &__hal_device_template_vmt);
+  return (hal_device_template_c *)__tmpl_objinit_impl(self,
+                                                      &__hal_device_template_vmt);
 }
 /** @} */
 

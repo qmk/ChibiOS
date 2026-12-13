@@ -730,7 +730,7 @@ return HAL_RET_SUCCESS;]]></implementation>
               <objinit />
               <implementation><![CDATA[
 
-self = __usbsvc_objinit_impl(self, vmt);
+self = (hal_usb_service_c *)__usbsvc_objinit_impl(self, vmt);
 self->info = infop;
 
 return self;]]></implementation>
@@ -1051,7 +1051,7 @@ return usbServiceSetup(servicep, handledp);]]></implementation>
               <objinit />
               <implementation><![CDATA[
 
-return __usbbnd_objinit_impl(self, vmt);]]></implementation>
+return (hal_usb_binder_c *)__usbbnd_objinit_impl(self, vmt);]]></implementation>
             </method>
             <method name="usbBinderGetDriverX" ctype="hal_usb_driver_c *">
               <brief>Returns the currently bound USB driver.</brief>

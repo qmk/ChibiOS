@@ -217,7 +217,9 @@ static inline vfs_chfs_driver_c *chfsdrvObjectInit(vfs_chfs_driver_c *self,
                                                    const chfs_config_t *cfgp) {
   extern const struct vfs_chfs_driver_vmt __vfs_chfs_driver_vmt;
 
-  return __chfsdrv_objinit_impl(self, &__vfs_chfs_driver_vmt, cfgp);
+  return (vfs_chfs_driver_c *)__chfsdrv_objinit_impl(self,
+                                                     &__vfs_chfs_driver_vmt,
+                                                     cfgp);
 }
 /** @} */
 

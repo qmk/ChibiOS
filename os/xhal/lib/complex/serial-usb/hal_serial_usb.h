@@ -355,7 +355,9 @@ static inline hal_serial_usb_driver_c *sduObjectInit(hal_serial_usb_driver_c *se
                                                      const SerialUSBConfig *config) {
   extern const struct hal_serial_usb_driver_vmt __hal_serial_usb_driver_vmt;
 
-  return __sdu_objinit_impl(self, &__hal_serial_usb_driver_vmt, config);
+  return (hal_serial_usb_driver_c *)__sdu_objinit_impl(self,
+                                                       &__hal_serial_usb_driver_vmt,
+                                                       config);
 }
 /** @} */
 

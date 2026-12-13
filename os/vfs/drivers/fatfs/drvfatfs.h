@@ -194,7 +194,8 @@ CC_FORCE_INLINE
 static inline vfs_fatfs_driver_c *ffdrvObjectInit(vfs_fatfs_driver_c *self) {
   extern const struct vfs_fatfs_driver_vmt __vfs_fatfs_driver_vmt;
 
-  return __ffdrv_objinit_impl(self, &__vfs_fatfs_driver_vmt);
+  return (vfs_fatfs_driver_c *)__ffdrv_objinit_impl(self,
+                                                    &__vfs_fatfs_driver_vmt);
 }
 /** @} */
 

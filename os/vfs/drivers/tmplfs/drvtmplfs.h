@@ -174,7 +174,8 @@ CC_FORCE_INLINE
 static inline vfs_tmpl_driver_c *tmpldrvObjectInit(vfs_tmpl_driver_c *self) {
   extern const struct vfs_tmpl_driver_vmt __vfs_tmpl_driver_vmt;
 
-  return __tmpldrv_objinit_impl(self, &__vfs_tmpl_driver_vmt);
+  return (vfs_tmpl_driver_c *)__tmpldrv_objinit_impl(self,
+                                                     &__vfs_tmpl_driver_vmt);
 }
 /** @} */
 

@@ -435,7 +435,9 @@ static inline hal_posix_tty_sio_c *pttyObjectInit(hal_posix_tty_sio_c *self,
                                                   hal_sio_driver_c *siop) {
   extern const struct hal_posix_tty_sio_vmt __hal_posix_tty_sio_vmt;
 
-  return __ptty_objinit_impl(self, &__hal_posix_tty_sio_vmt, siop);
+  return (hal_posix_tty_sio_c *)__ptty_objinit_impl(self,
+                                                    &__hal_posix_tty_sio_vmt,
+                                                    siop);
 }
 /** @} */
 

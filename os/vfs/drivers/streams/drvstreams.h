@@ -457,7 +457,9 @@ static inline vfs_streams_dir_node_c *stmdirObjectInit(vfs_streams_dir_node_c *s
                                                        vfs_mode_t mode) {
   extern const struct vfs_streams_dir_node_vmt __vfs_streams_dir_node_vmt;
 
-  return __stmdir_objinit_impl(self, &__vfs_streams_dir_node_vmt, driver, mode);
+  return (vfs_streams_dir_node_c *)__stmdir_objinit_impl(self,
+                                                         &__vfs_streams_dir_node_vmt,
+                                                         driver, mode);
 }
 /** @} */
 
@@ -484,8 +486,10 @@ static inline vfs_streams_file_node_c *stmfileObjectInit(vfs_streams_file_node_c
                                                          int flags) {
   extern const struct vfs_streams_file_node_vmt __vfs_streams_file_node_vmt;
 
-  return __stmfile_objinit_impl(self, &__vfs_streams_file_node_vmt, driver,
-                                element, flags);
+  return (vfs_streams_file_node_c *)__stmfile_objinit_impl(self,
+                                                           &__vfs_streams_file_node_vmt,
+                                                           driver, element,
+                                                           flags);
 }
 /** @} */
 
@@ -508,7 +512,9 @@ static inline vfs_streams_driver_c *stmdrvObjectInit(vfs_streams_driver_c *self,
                                                      const drv_streams_element_t *streams) {
   extern const struct vfs_streams_driver_vmt __vfs_streams_driver_vmt;
 
-  return __stmdrv_objinit_impl(self, &__vfs_streams_driver_vmt, streams);
+  return (vfs_streams_driver_c *)__stmdrv_objinit_impl(self,
+                                                       &__vfs_streams_driver_vmt,
+                                                       streams);
 }
 /** @} */
 

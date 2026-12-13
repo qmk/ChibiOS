@@ -211,7 +211,8 @@ CC_FORCE_INLINE
 static inline hal_xsnor_micron_n25q_c *n25qObjectInit(hal_xsnor_micron_n25q_c *self) {
   extern const struct hal_xsnor_micron_n25q_vmt __hal_xsnor_micron_n25q_vmt;
 
-  return __n25q_objinit_impl(self, &__hal_xsnor_micron_n25q_vmt);
+  return (hal_xsnor_micron_n25q_c *)__n25q_objinit_impl(self,
+                                                        &__hal_xsnor_micron_n25q_vmt);
 }
 /** @} */
 

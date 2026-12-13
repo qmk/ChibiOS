@@ -311,7 +311,9 @@ static inline vfs_overlay_dir_node_c *ovldirObjectInit(vfs_overlay_dir_node_c *s
                                                        vfs_mode_t mode) {
   extern const struct vfs_overlay_dir_node_vmt __vfs_overlay_dir_node_vmt;
 
-  return __ovldir_objinit_impl(self, &__vfs_overlay_dir_node_vmt, driver, mode);
+  return (vfs_overlay_dir_node_c *)__ovldir_objinit_impl(self,
+                                                         &__vfs_overlay_dir_node_vmt,
+                                                         driver, mode);
 }
 /** @} */
 
@@ -335,7 +337,9 @@ static inline vfs_overlay_driver_c *ovldrvObjectInit(vfs_overlay_driver_c *self,
                                                      vfs_fs_c *overlaid_drv) {
   extern const struct vfs_overlay_driver_vmt __vfs_overlay_driver_vmt;
 
-  return __ovldrv_objinit_impl(self, &__vfs_overlay_driver_vmt, overlaid_drv);
+  return (vfs_overlay_driver_c *)__ovldrv_objinit_impl(self,
+                                                       &__vfs_overlay_driver_vmt,
+                                                       overlaid_drv);
 }
 /** @} */
 

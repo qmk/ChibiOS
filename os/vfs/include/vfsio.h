@@ -232,7 +232,7 @@ static inline vfs_io_c *vfsioObjectInit(vfs_io_c *self,
                                         vfs_descriptor_t *slots, size_t size) {
   extern const struct vfs_io_vmt __vfs_io_vmt;
 
-  return __vfsio_objinit_impl(self, &__vfs_io_vmt, slots, size);
+  return (vfs_io_c *)__vfsio_objinit_impl(self, &__vfs_io_vmt, slots, size);
 }
 /** @} */
 

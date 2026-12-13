@@ -485,7 +485,8 @@ CC_FORCE_INLINE
 static inline lis302dl_driver_c *lis302dlObjectInit(lis302dl_driver_c *self) {
   extern const struct lis302dl_driver_vmt __lis302dl_driver_vmt;
 
-  return __lis302dl_objinit_impl(self, &__lis302dl_driver_vmt);
+  return (lis302dl_driver_c *)__lis302dl_objinit_impl(self,
+                                                      &__lis302dl_driver_vmt);
 }
 /** @} */
 

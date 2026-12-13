@@ -130,7 +130,7 @@ CC_FORCE_INLINE
 static inline null_stream_c *nullstmObjectInit(null_stream_c *self) {
   extern const struct null_stream_vmt __null_stream_vmt;
 
-  return __nullstm_objinit_impl(self, &__null_stream_vmt);
+  return (null_stream_c *)__nullstm_objinit_impl(self, &__null_stream_vmt);
 }
 /** @} */
 

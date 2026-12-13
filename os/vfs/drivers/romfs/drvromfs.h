@@ -342,7 +342,8 @@ static inline vfs_rom_driver_c *romdrvObjectInit(vfs_rom_driver_c *self,
                                                  const vfs_romfs_tree_t *tree) {
   extern const struct vfs_rom_driver_vmt __vfs_rom_driver_vmt;
 
-  return __romdrv_objinit_impl(self, &__vfs_rom_driver_vmt, tree);
+  return (vfs_rom_driver_c *)__romdrv_objinit_impl(self, &__vfs_rom_driver_vmt,
+                                                   tree);
 }
 /** @} */
 

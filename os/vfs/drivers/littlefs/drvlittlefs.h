@@ -212,7 +212,9 @@ static inline vfs_littlefs_driver_c *lfsdrvObjectInit(vfs_littlefs_driver_c *sel
                                                       const struct lfs_config *cfgp) {
   extern const struct vfs_littlefs_driver_vmt __vfs_littlefs_driver_vmt;
 
-  return __lfsdrv_objinit_impl(self, &__vfs_littlefs_driver_vmt, cfgp);
+  return (vfs_littlefs_driver_c *)__lfsdrv_objinit_impl(self,
+                                                        &__vfs_littlefs_driver_vmt,
+                                                        cfgp);
 }
 /** @} */
 

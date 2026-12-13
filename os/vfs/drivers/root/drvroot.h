@@ -182,8 +182,8 @@ static inline vfs_root_c *vfsrootObjectInit(vfs_root_c *self,
                                             const char *path_prefix) {
   extern const struct vfs_root_vmt __vfs_root_vmt;
 
-  return __vfsroot_objinit_impl(self, &__vfs_root_vmt, overlaid_fs,
-                                path_prefix);
+  return (vfs_root_c *)__vfsroot_objinit_impl(self, &__vfs_root_vmt,
+                                              overlaid_fs, path_prefix);
 }
 /** @} */
 
