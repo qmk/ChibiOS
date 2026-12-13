@@ -9,9 +9,6 @@ permissions:
   pull-requests: write
   issues: write
 
-env:
-  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
 jobs:
   label:
     name: Apply path-based labels
@@ -19,6 +16,9 @@ jobs:
     steps:
       - name: Ensure labels exist
         shell: bash
+        # The gh CLI is the only user of the token, it is scoped to this step.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # gh label create exits 0 when the label is created and also when it
         # already exists (--force updates colour/description without failing).
         run: |
