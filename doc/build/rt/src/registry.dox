@@ -115,6 +115,7 @@
  * | ARM (2) | 9 | ARMv7-R | None |
  * | ARM (2) | 10 | ARM | None |
  * | RISC-V (3) | 1 | RISCV-HAZARD3 | None |
+ * | RISC-V (3) | 2 | RISCV-QINGKE | None |
  * | PowerPC (4) | 1 | e200 | None |
  * | AVR (5) | 1 | AVR | None |
  *

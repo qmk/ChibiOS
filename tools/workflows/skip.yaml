@@ -46,7 +46,7 @@
   stderr: "fatal error: windows.h: No such file or directory"
   reason: "Windows required"
 
-- path: "(demos/RP|testhal/RP|testxhal|test/rt-ports)/"
+- path: "(demos/RP|demos/WCH|testhal/RP|testxhal|test/rt-ports)/"
   stderr: "riscv-none-elf-gcc: (Command not found|No such file or directory)"
   reason: "riscv-none-elf-gcc compiler required"
 
