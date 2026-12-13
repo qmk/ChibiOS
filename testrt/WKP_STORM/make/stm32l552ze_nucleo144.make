@@ -121,6 +121,7 @@ LDSCRIPT= $(STARTUPLD)/STM32L552xE_TZ.ld
 # setting.
 CSRC = $(ALLCSRC) \
        $(TESTSRC) \
+       $(CONFDIR)/portab.c \
        main.c
 
 # C++ sources that can be compiled in ARM or THUMB mode depending on the global

@@ -22,6 +22,12 @@
 
 #define TEST_CYCLES 1000U
 
+/* Unit of the realtime counter, a target whose counter does not count CPU
+   cycles names its unit in portab.h.*/
+#if !defined(PORTAB_TM_UNIT)
+#define PORTAB_TM_UNIT              "cycles"
+#endif
+
 static time_measurement_t tm1, tm2;
 static thread_reference_t tr;
 
@@ -36,7 +42,7 @@ static THD_FUNCTION(Thread1, arg) {
   chRegSetThreadName("flyback");
 
   while (true) {
-    /* Waiting for wakeup from PENDSV then stopping measurement.*/
+    /* Waiting for wakeup from the test IRQ then stopping measurement.*/
     chSysLock();
     (void) chThdSuspendS(&tr);
     chTMStopMeasurementX(&tm2);
@@ -45,9 +51,9 @@ static THD_FUNCTION(Thread1, arg) {
 }
 
 /*
- * IRQ 0 handler.
+ * Test IRQ handler.
  */
-CH_IRQ_HANDLER(Vector40) {
+CH_IRQ_HANDLER(PORTAB_TEST_IRQ_HANDLER) {
 
   CH_IRQ_PROLOGUE();
 
@@ -64,6 +70,7 @@ CH_IRQ_HANDLER(Vector40) {
  * Application entry point.
  */
 int main(void) {
+  BaseSequentialStream *chp;
 
   /*
    * System initializations.
@@ -75,8 +82,18 @@ int main(void) {
   halInit();
   chSysInit();
 
+  /* Board-dependent setup.*/
+  portab_setup();
+
+#if defined(PORTAB_SIO1)
+  /* Starting a serial I/O port for test report output.*/
+  sioStart(&PORTAB_SIO1, NULL);
+  chp = (BaseSequentialStream *)&PORTAB_SIO1;
+#else
   /* Starting a serial port for test report output.*/
   sdStart(&PORTAB_SD1, NULL);
+  chp = (BaseSequentialStream *)&PORTAB_SD1;
+#endif
 
   /* Starting the flyback thread.*/
   tr = NULL;
@@ -88,55 +105,55 @@ int main(void) {
 
   /* Setting up an IRQ for the latency test. Highest available priority
      is used.*/
-  nvicEnableVector(0, CORTEX_MAX_KERNEL_PRIORITY);
+  nvicEnableVector(PORTAB_TEST_IRQ_NUMBER, PORTAB_TEST_IRQ_PRIORITY);
 
   /* Printing banner.*/
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "\r\n*** ChibiOS/RT WKP-STORM benchmark and test\r\n***\r\n");
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "*** Kernel:       %s\r\n", CH_KERNEL_VERSION);
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "*** Compiled:     %s\r\n", __DATE__ " - " __TIME__);
+  chprintf(chp, "\r\n*** ChibiOS/RT WKP-STORM benchmark and test\r\n***\r\n");
+  chprintf(chp, "*** Kernel:       %s\r\n", CH_KERNEL_VERSION);
+  chprintf(chp, "*** Compiled:     %s\r\n", __DATE__ " - " __TIME__);
 #ifdef PORT_COMPILER_NAME
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "*** Compiler:     %s\r\n", PORT_COMPILER_NAME);
+  chprintf(chp, "*** Compiler:     %s\r\n", PORT_COMPILER_NAME);
 #endif
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "*** Architecture: %s\r\n", PORT_ARCHITECTURE_NAME);
+  chprintf(chp, "*** Architecture: %s\r\n", PORT_ARCHITECTURE_NAME);
 #ifdef PORT_CORE_VARIANT_NAME
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "*** Core Variant: %s\r\n", PORT_CORE_VARIANT_NAME);
+  chprintf(chp, "*** Core Variant: %s\r\n", PORT_CORE_VARIANT_NAME);
 #endif
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "*** System Clock: %d\r\n", SystemCoreClock);
+  chprintf(chp, "*** System Clock: %u\r\n", (unsigned)SystemCoreClock);
 #ifdef PORT_INFO
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "*** Port Info:    %s\r\n", PORT_INFO);
+  chprintf(chp, "*** Port Info:    %s\r\n", PORT_INFO);
 #endif
 #ifdef PLATFORM_NAME
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "*** Platform:     %s\r\n", PLATFORM_NAME);
+  chprintf(chp, "*** Platform:     %s\r\n", PLATFORM_NAME);
 #endif
 #ifdef BOARD_NAME
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "*** Test Board:   %s\r\n", BOARD_NAME);
+  chprintf(chp, "*** Test Board:   %s\r\n", BOARD_NAME);
 #endif
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "***\r\n\r\n");
+  chprintf(chp, "***\r\n\r\n");
   chThdSleepMilliseconds(500U);
 
   /* Test loop.*/
   for (unsigned i = 0U; i < TEST_CYCLES; i++) {
-    /* Triggering IRQ zero, it will happen on the unlock.*/
+    /* Triggering the test IRQ, it will happen on the unlock.*/
     chSysLock();
-    nvicSetPending(0);
+    nvicSetPending(PORTAB_TEST_IRQ_NUMBER);
     chTMStartMeasurementX(&tm1);
     chSysUnlock();
     chThdSleepMilliseconds(1);
   }
 
   /* Printing results.*/
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "ISR activation time latency\r\n\r\n");
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Iterations:        %8u\r\n", tm1.n);
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Last measurement:  %8u cycles\r\n", tm1.last);
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Best measurement:  %8u cycles\r\n", tm1.best);
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Worst measurement: %8u cycles\r\n", tm1.worst);
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Cumulative time:   %8u cycles\r\n\r\n", (uint32_t)tm1.cumulative);
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Thread fly-back latency\r\n\r\n");
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Iterations:        %8u\r\n", tm2.n);
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Last measurement:  %8u cycles\r\n", tm2.last);
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Best measurement:  %8u cycles\r\n", tm2.best);
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Worst measurement: %8u cycles\r\n", tm2.worst);
-  chprintf((BaseSequentialStream *)&PORTAB_SD1, "Cumulative time:   %8u cycles\r\n\r\n", (uint32_t)tm2.cumulative);
+  chprintf(chp, "ISR activation time latency\r\n\r\n");
+  chprintf(chp, "Iterations:        %8u\r\n", tm1.n);
+  chprintf(chp, "Last measurement:  %8u " PORTAB_TM_UNIT "\r\n", tm1.last);
+  chprintf(chp, "Best measurement:  %8u " PORTAB_TM_UNIT "\r\n", tm1.best);
+  chprintf(chp, "Worst measurement: %8u " PORTAB_TM_UNIT "\r\n", tm1.worst);
+  chprintf(chp, "Cumulative time:   %8u " PORTAB_TM_UNIT "\r\n\r\n", (uint32_t)tm1.cumulative);
+  chprintf(chp, "Thread fly-back latency\r\n\r\n");
+  chprintf(chp, "Iterations:        %8u\r\n", tm2.n);
+  chprintf(chp, "Last measurement:  %8u " PORTAB_TM_UNIT "\r\n", tm2.last);
+  chprintf(chp, "Best measurement:  %8u " PORTAB_TM_UNIT "\r\n", tm2.best);
+  chprintf(chp, "Worst measurement: %8u " PORTAB_TM_UNIT "\r\n", tm2.worst);
+  chprintf(chp, "Cumulative time:   %8u " PORTAB_TM_UNIT "\r\n\r\n", (uint32_t)tm2.cumulative);
 
   /*
    * Normal main() thread activity, does nothing but sleep.

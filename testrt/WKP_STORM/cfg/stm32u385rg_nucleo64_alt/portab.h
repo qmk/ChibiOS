@@ -38,6 +38,10 @@
 
 #define PORTAB_SD1                  SD1
 
+#define PORTAB_TEST_IRQ_HANDLER     Vector40
+#define PORTAB_TEST_IRQ_NUMBER      0U
+#define PORTAB_TEST_IRQ_PRIORITY    CORTEX_MAX_KERNEL_PRIORITY
+
 /*===========================================================================*/
 /* Module pre-compile time settings.                                         */
 /*===========================================================================*/
