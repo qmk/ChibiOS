@@ -442,6 +442,10 @@ msg_t adc_lld_start(hal_adc_driver_c *adcp) {
       return HAL_RET_NO_RESOURCE;
     }
 
+    /* The allocation enabled this core's DMA vector, the channel
+       interrupts are routed to it by adc_lld_start_conversion().*/
+    adcp->dmacore = SIO->CPUID;
+
     /* Reset ADC peripheral.*/
     rp_peripheral_reset(RESETS_ALLREG_ADC);
     rp_peripheral_unreset(RESETS_ALLREG_ADC);
@@ -713,8 +717,8 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
       DMA_CTRL_TRIG_EN;
 
     /* Enable DMA channel interrupts.*/
-    dmaChannelEnableInterruptX(adcp->dma);
-    dmaChannelEnableInterruptX(adcp->dma2);
+    dmaChannelEnableInterruptOnCoreX(adcp->dma, adcp->dmacore);
+    dmaChannelEnableInterruptOnCoreX(adcp->dma2, adcp->dmacore);
 
     /* Triggering the main channel, it starts on the first FIFO
        request.*/
@@ -743,8 +747,8 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
     /* Enable DMA channel interrupts, the main channel interrupt serves
        its errors and the second channel completion terminates the
        conversion.*/
-    dmaChannelEnableInterruptX(adcp->dma);
-    dmaChannelEnableInterruptX(adcp->dma2);
+    dmaChannelEnableInterruptOnCoreX(adcp->dma, adcp->dmacore);
+    dmaChannelEnableInterruptOnCoreX(adcp->dma2, adcp->dmacore);
 
     /* Enable DMA channel.*/
     dmaChannelEnableX(adcp->dma);

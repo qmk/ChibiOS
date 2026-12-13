@@ -169,7 +169,30 @@ __STATIC_INLINE uint32_t dmaChannelGetAndClearInterrupts(const rp_dma_channel_t 
 }
 
 /**
- * @brief   Enables a channel interrupt.
+ * @brief   Enables a channel interrupt on a given core.
+ * @details The interrupt is served by the DMA vector of @p core, which the
+ *          allocations made on that core enable.  A driver enabling a
+ *          channel interrupt from a core other than the one that allocated
+ *          the channel passes the allocating core here.
+ *
+ * @param[in] dmachp    pointer to a rp_dma_channel_t structure
+ * @param[in] core      core whose DMA vector serves the interrupt, 0 or 1
+ *
+ * @special
+ */
+__STATIC_INLINE void dmaChannelEnableInterruptOnCoreX(const rp_dma_channel_t *dmachp,
+                                                      uint32_t core) {
+
+  if (core == 0U) {
+    dmachp->dma->SET.INTE0 = dmachp->chnmask;
+  }
+  else {
+    dmachp->dma->SET.INTE1 = dmachp->chnmask;
+  }
+}
+
+/**
+ * @brief   Enables a channel interrupt on the calling core.
  *
  * @param[in] dmachp    pointer to a rp_dma_channel_t structure
  *
@@ -177,12 +200,7 @@ __STATIC_INLINE uint32_t dmaChannelGetAndClearInterrupts(const rp_dma_channel_t 
  */
 __STATIC_INLINE void dmaChannelEnableInterruptX(const rp_dma_channel_t *dmachp) {
 
-  if (SIO->CPUID == 0U) {
-    dmachp->dma->SET.INTE0 = dmachp->chnmask;
-  }
-  else {
-    dmachp->dma->SET.INTE1 = dmachp->chnmask;
-  }
+  dmaChannelEnableInterruptOnCoreX(dmachp, SIO->CPUID);
 }
 
 /**

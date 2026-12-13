@@ -244,8 +244,10 @@ void dmaInit(void) {
  *          of a channel are expected to be enabled from the core that
  *          allocated it, @p dmaChannelEnableInterruptX() routes them to
  *          the calling core while the vector priority is tracked for the
- *          allocating core. Allocations without a handling function also
- *          take part in the vector priority.
+ *          allocating core; a driver enabling them from another core uses
+ *          @p dmaChannelEnableInterruptOnCoreX() with the allocating core.
+ *          Allocations without a handling function also take part in the
+ *          vector priority.
  * @note    The DMA vectors are OS-aware IRQ handlers, so @p priority must
  *          always be a kernel-compatible priority, with or without a
  *          handling function, see @p CH_IRQ_IS_VALID_KERNEL_PRIORITY().
@@ -366,8 +368,10 @@ const rp_dma_channel_t *dmaChannelAllocI(uint32_t id,
  *          of a channel are expected to be enabled from the core that
  *          allocated it, @p dmaChannelEnableInterruptX() routes them to
  *          the calling core while the vector priority is tracked for the
- *          allocating core. Allocations without a handling function also
- *          take part in the vector priority.
+ *          allocating core; a driver enabling them from another core uses
+ *          @p dmaChannelEnableInterruptOnCoreX() with the allocating core.
+ *          Allocations without a handling function also take part in the
+ *          vector priority.
  * @note    The DMA vectors are OS-aware IRQ handlers, so @p priority must
  *          always be a kernel-compatible priority, with or without a
  *          handling function, see @p CH_IRQ_IS_VALID_KERNEL_PRIORITY().

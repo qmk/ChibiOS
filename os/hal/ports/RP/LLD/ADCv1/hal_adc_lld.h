@@ -241,6 +241,9 @@ typedef uint32_t adcerror_t;
      conversions, it stops the ADC at the end of the transfer and its       \
      completion terminates the conversion.*/                                \
   const rp_dma_channel_t    *dmastop;                                       \
+  /* Core which allocated the DMA channels, its DMA vector serves their    \
+     interrupts whichever core starts a conversion.*/                       \
+  uint32_t                  dmacore;                                        \
   /* DMA mode bit mask.*/                                                   \
   uint32_t                  dmamode;                                        \
   /* CS register value written by the stop channel.*/                       \

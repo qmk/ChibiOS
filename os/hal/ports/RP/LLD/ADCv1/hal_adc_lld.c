@@ -277,6 +277,10 @@ msg_t adc_lld_start(ADCDriver *adcp) {
         return HAL_RET_NO_RESOURCE;
       }
 
+      /* The allocation enabled this core's DMA vector, the channel
+         interrupts are routed to it by adc_lld_start_conversion().*/
+      adcp->dmacore = SIO->CPUID;
+
       /* Reset ADC peripheral.*/
       rp_peripheral_reset(RESETS_ALLREG_ADC);
       rp_peripheral_unreset(RESETS_ALLREG_ADC);
@@ -442,11 +446,12 @@ void adc_lld_start_conversion(ADCDriver *adcp) {
       DMA_CTRL_TRIG_CHAIN_TO(adcp->dmastop->chnidx);
 
     /* The stop channel completion terminates the conversion.*/
-    dmaChannelEnableInterruptX(adcp->dmastop);
+    dmaChannelEnableInterruptOnCoreX(adcp->dmastop, adcp->dmacore);
   }
 
-  /* Enable DMA channel interrupt.*/
-  dmaChannelEnableInterruptX(adcp->dma);
+  /* Enable DMA channel interrupt, on the core owning the DMA vector
+     which may not be the calling one.*/
+  dmaChannelEnableInterruptOnCoreX(adcp->dma, adcp->dmacore);
 
   /* Enable DMA channel.*/
   dmaChannelEnableX(adcp->dma);

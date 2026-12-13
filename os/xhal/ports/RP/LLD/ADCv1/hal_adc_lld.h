@@ -268,6 +268,9 @@ typedef uint32_t adcerror_t;
      ping-pong partner of circular conversions or the stop channel of      \
      linear conversions, whose completion terminates them.*/               \
   const rp_dma_channel_t    *dma2;                                          \
+  /* Core which allocated the DMA channels, its DMA vector serves their    \
+     interrupts whichever core starts a conversion.*/                       \
+  uint32_t                  dmacore;                                        \
   /* DMA mode bit mask.*/                                                   \
   uint32_t                  dmamode;                                        \
   /* CS register value written by the stop channel.*/                       \
