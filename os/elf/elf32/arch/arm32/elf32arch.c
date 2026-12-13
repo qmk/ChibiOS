@@ -90,7 +90,7 @@ static uint32_t get_const16(uintptr_t address) {
   return ((ins & 0x000000FFU) >> 0) |
          ((ins & 0x00007000U) >> 4) |
          ((ins & 0x000F0000U) >> 4) |
-         ((ins & 0x04000000U) >> 14);
+         ((ins & 0x04000000U) >> 15);
 }
 
 /*
@@ -101,7 +101,7 @@ static void set_const16(uintptr_t address, uint32_t val16) {
                   ((uint32_t)(((uint16_t *)address)[1]) << 0);
 
   ins &= ~0x040F70FFU;
-  ins |= ((val16 & 0x00000800U) << 14) |
+  ins |= ((val16 & 0x00000800U) << 15) |
          ((val16 & 0x0000F000U) << 4) |
          ((val16 & 0x00000700U) << 4) |
          ((val16 & 0x000000FFU) << 0);
