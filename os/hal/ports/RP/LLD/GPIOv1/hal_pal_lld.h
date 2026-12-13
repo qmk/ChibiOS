@@ -133,6 +133,12 @@
    *          application must call @p palRPEnableEventsIrqX() from the
    *          affinity core (e.g. from @p c1_main() after
    *          @p chInstanceObjectInit()) before PAL events can be served.
+   * @note    Under RT SMP, a line event disabled, or given another
+   *          callback, from the other core while the handler is serving
+   *          it can still invoke the previous callback once, with its own
+   *          parameter, after the disable has returned. Keep the object
+   *          that parameter points to valid until such a callback has
+   *          completed.
    */
   #define RP_PAL_EVENT_CORE_AFFINITY        0
 #endif

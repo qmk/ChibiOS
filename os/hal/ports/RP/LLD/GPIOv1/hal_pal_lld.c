@@ -113,6 +113,40 @@ static void rp_pal_pad_set_mode(ioportid_t port,
   PADS_BANK0->GPIO[abspad] = padbits;
 }
 
+#if (PAL_USE_WAIT || PAL_USE_CALLBACKS) || defined(__DOXYGEN__)
+/**
+ * @brief   Serves one line event.
+ * @details The callback and its parameter are sampled together, once,
+ *          under the system lock, where line events are set and cleared:
+ *          separate loads could see a disable from the other core in
+ *          between and call the previous callback with a NULL parameter.
+ *          A callback disabled from the other core after the sampling is
+ *          still invoked once, with its own parameter.  The callback runs
+ *          outside the lock, as before.
+ *
+ * @param[in] line      line identifier
+ */
+static void pal_lld_serve_line(int line) {
+#if PAL_USE_CALLBACKS == TRUE
+  palcallback_t cb;
+  void *arg;
+
+  osalSysLockFromISR();
+  cb  = _pal_events[line].cb;
+  arg = _pal_events[line].arg;
+  osalSysUnlockFromISR();
+  if (cb != NULL) {
+    cb(arg);
+  }
+#endif
+#if PAL_USE_WAIT == TRUE
+  osalSysLockFromISR();
+  osalThreadDequeueAllI(&_pal_events[line].threads, MSG_OK);
+  osalSysUnlockFromISR();
+#endif
+}
+#endif
+
 /*===========================================================================*/
 /* Driver interrupt handlers.                                                */
 /*===========================================================================*/
@@ -161,7 +195,7 @@ OSAL_IRQ_HANDLER(RP_IO_IRQ_BANK0_HANDLER) {
     line = i * 8;
     while (ints != 0U) {
       if (ints & 0x0FU) {
-        _pal_isr_code(line);
+        pal_lld_serve_line(line);
       }
       ints >>= 4;
       ++line;
