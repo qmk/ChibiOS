@@ -928,6 +928,11 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 
 ### Fixed
 
+- [RP] GPIOv1: under RT SMP, disabling a PAL line event from one core while
+  the other core's handler was serving it could call the old callback with a
+  NULL parameter, or call a NULL callback. The handler now reads a line's
+  callback and parameter together, under the system lock
+  ([#818](https://github.com/chibios-upstream/chibios/pull/818)).
 - [STM32] I2Cv4: `i2cStop()` right after a master transfer could cut short
   the STOP condition still being generated on the bus. The driver now waits,
   with a bound, for the bus to go idle before disabling the peripheral
