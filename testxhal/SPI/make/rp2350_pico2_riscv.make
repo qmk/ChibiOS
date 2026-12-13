@@ -9,11 +9,8 @@ ifeq ($(USE_OPT),)
 endif
 
 # C specific options here (added to USE_OPT).
-# NOTE: The boot ROM tables are read from page zero, min-pagesize=0 keeps
-#       GCC from flagging those fixed-address accesses with -Warray-bounds
-#       (arm-none-eabi already defaults this parameter to zero).
 ifeq ($(USE_COPT),)
-  USE_COPT = --param=min-pagesize=0
+  USE_COPT =
 endif
 
 # C++ specific options here (added to USE_OPT).
