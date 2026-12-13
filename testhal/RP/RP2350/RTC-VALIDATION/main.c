@@ -25,7 +25,9 @@
  *  - rtcSetAlarm(..., NULL) disables the alarm instead of faulting;
  *  - a specification with an all-zero mask disables the alarm;
  *  - both disable forms update the saved state read by rtcGetAlarm();
- *  - a disabled alarm no longer fires.
+ *  - a disabled alarm no longer fires;
+ *  - a repeating alarm on 29 February fires again four years later, and
+ *    not on the 1 March of a common year in between.
  *
  * Results are reported on SIO0 (GPIO0/GPIO1) at the default bit rate.
  */
@@ -74,6 +76,30 @@ static void make_datetime(RTCDateTime *dt, uint32_t seconds_past_noon) {
   dt->dayofweek   = 7U;
   dt->day         = 19U;
   dt->millisecond = ((12U * 3600U) + seconds_past_noon) * 1000U;
+}
+
+/* Sets the clock to a date and a time of day in seconds.*/
+static void set_clock(unsigned y, unsigned m, unsigned d,
+                      uint32_t second_of_day) {
+  RTCDateTime dt;
+
+  dt.year        = y - 1980U;
+  dt.month       = m;
+  dt.dstflag     = 0U;
+  dt.dayofweek   = 1U;
+  dt.day         = d;
+  dt.millisecond = second_of_day * 1000U;
+  rtcSetTime(&RTCD1, &dt);
+}
+
+/* Callbacks counted from now on during the given time, in 100ms steps.*/
+static unsigned events_within(unsigned ms) {
+  unsigned i;
+
+  for (i = 0U; i < ms / 100U; i++) {
+    chThdSleepMilliseconds(100);
+  }
+  return alarm_events;
 }
 
 int main(void) {
@@ -167,6 +193,41 @@ int main(void) {
   alarm_events = 0U;
   chThdSleepMilliseconds(4000);
   report("mask-zero-disabled alarm does not fire", alarm_events == 0U);
+
+  /* A repeating alarm on 29 February at noon: the handler re-arms it for
+     the next leap year, the comparator must not be left disarmed nor set
+     for 1 March of a common year.*/
+  rtcSetAlarm(&RTCD1, 0U, NULL);
+  set_clock(2028U, 2U, 29U, 12U * 3600U - 2U);
+  alarm_events = 0U;
+  alarmspec.alarm.year        = 0U;
+  alarmspec.alarm.month       = 2U;
+  alarmspec.alarm.dstflag     = 0U;
+  alarmspec.alarm.dayofweek   = 0U;
+  alarmspec.alarm.day         = 29U;
+  alarmspec.alarm.millisecond = 12U * 3600U * 1000U;
+  alarmspec.mask = RTC_ALARM_ENABLE_MATCH(RTC_DT_ALARM_HOUR)   |
+                   RTC_ALARM_ENABLE_MATCH(RTC_DT_ALARM_MINUTE) |
+                   RTC_ALARM_ENABLE_MATCH(RTC_DT_ALARM_SECOND) |
+                   RTC_ALARM_ENABLE_MATCH(RTC_DT_ALARM_DAY)    |
+                   RTC_ALARM_ENABLE_MATCH(RTC_DT_ALARM_MONTH);
+  rtcSetAlarm(&RTCD1, 0U, &alarmspec);
+  report("29 February alarm fires", events_within(4000U) != 0U);
+
+  /* Across the end of February 2029, a common year.*/
+  alarm_events = 0U;
+  set_clock(2029U, 2U, 28U, 24U * 3600U - 2U);
+  report("29 February alarm silent on 1 March 2029",
+         events_within(4000U) == 0U);
+
+  /* Two seconds before the next match: silent for a second, then the
+     callback.*/
+  alarm_events = 0U;
+  set_clock(2032U, 2U, 29U, 12U * 3600U - 2U);
+  report("29 February alarm not early in 2032", events_within(1000U) == 0U);
+  report("29 February alarm fires again in 2032",
+         events_within(3000U) != 0U);
+  rtcSetAlarm(&RTCD1, 0U, NULL);
 
   chprintf(chp, "RTC-VALIDATION complete: %u passed, %u failed\r\n",
           pass_count, fail_count);

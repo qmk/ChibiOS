@@ -44,6 +44,11 @@
    RTC_BASE_YEAR (1980-01-01, see hal_rtc.h).*/
 #define RTC_BASE_YEAR_EPOCH_DAYS     3652 /* Value of days_from_civil(1980, 1, 1).*/
 
+/* The Gregorian calendar, weekdays included, repeats every 400 years: a
+   date that does not match an alarm within this many months never
+   matches it.*/
+#define RTC_CALENDAR_CYCLE_MONTHS    (400U * 12U)
+
 /*===========================================================================*/
 /* Driver exported variables.                                               */
 /*===========================================================================*/
@@ -290,13 +295,97 @@ static bool date_matches(const RTCDateTime *candidate,
 }
 
 /**
+ * @brief   Finds the next day satisfying an alarm mask that matches the
+ *          day of the month.
+ * @details Searches the days starting at or after @p scan_start_ms that
+ *          have the wanted day of the month, one month at a time, or one
+ *          year at a time when the month is matched too. Such a day can be
+ *          years away: a 29 February, or a day of the month together with
+ *          a day of the week.
+ * @note    The search stops after 400 years, one cycle of the Gregorian
+ *          calendar, so it is bounded to 4800 months or 400 years.
+ *
+ * @return              The start of the matching day, or zero if the mask
+ *                      can never match again.
+ *
+ * @notapi
+ */
+static uint64_t next_day_match_ms(const RTCDateTime *wanted_time,
+                                  rtcdtmask_t mask,
+                                  uint64_t scan_start_ms) {
+  static const uint8_t month_max_days[12] = {
+    31U, 29U, 31U, 30U, 31U, 30U, 31U, 31U, 30U, 31U, 30U, 31U
+  };
+  RTCDateTime candidate;
+  uint64_t candidate_ms;
+  uint32_t year, month, step, months;
+  int civil_year;
+  unsigned civil_month, civil_day;
+
+  if (wanted_time->day < 1U) {
+    return 0;
+  }
+
+  /* The year is taken from the calendar: the year field of RTCDateTime
+     has 8 bits and wraps after 2235.*/
+  civil_from_days((int64_t)(scan_start_ms / MS_PER_DAY) +
+                  RTC_BASE_YEAR_EPOCH_DAYS,
+                  &civil_year, &civil_month, &civil_day);
+  year  = (uint32_t)(civil_year - RTC_BASE_YEAR);
+  month = civil_month;
+  step  = 1U;
+  if (RTC_ALARM_TEST_MATCH(mask, RTC_DT_ALARM_MONTH)) {
+    /* A day that the month never has, such as 30 February, would
+       otherwise be searched for 400 years.*/
+    if ((wanted_time->month < 1U) || (wanted_time->month > 12U) ||
+        (wanted_time->day > month_max_days[wanted_time->month - 1U])) {
+      return 0;
+    }
+    if (wanted_time->month < month) {
+      year++;
+    }
+    month = wanted_time->month;
+    step  = 12U;
+  }
+
+  for (months = 0U; months < RTC_CALENDAR_CYCLE_MONTHS; months += step) {
+    if (RTC_ALARM_TEST_MATCH(mask, RTC_DT_ALARM_YEAR) &&
+        (year > wanted_time->year)) {
+      return 0;
+    }
+
+    /* A day past the end of the month, such as 29 February in a common
+       year, converts to a day of the next month and does not match.*/
+    candidate_ms = (uint64_t)(days_from_civil((int64_t)year + RTC_BASE_YEAR,
+                                              month, wanted_time->day) -
+                              RTC_BASE_YEAR_EPOCH_DAYS) * MS_PER_DAY;
+    if (candidate_ms >= scan_start_ms) {
+      ms64_to_rtcdt(candidate_ms, &candidate);
+      if (date_matches(&candidate, wanted_time, mask)) {
+        return candidate_ms;
+      }
+    }
+
+    month += step;
+    if (month > 12U) {
+      month -= 12U;
+      year++;
+    }
+  }
+
+  return 0;
+}
+
+/**
  * @brief   Finds the next absolute AON time satisfying the alarm mask.
  * @details Searches strictly after @p from_ms for the next POWMAN
  *          timestamp (ms since RTC_BASE_YEAR) that satisfies the alarm
  *          mask against @p wanted_time.
- * @note    The search is limited to the current day plus the following
- *          366 days; alarm specifications that would next match farther
- *          than one year ahead are treated as unsatisfiable.
+ * @note    A mask matching the day of the month is searched month by
+ *          month, or year by year if it matches the month too, over one
+ *          400-year cycle of the calendar. Any other mask matches within
+ *          the current day and the following 366 days, which are searched
+ *          day by day.
  *
  * @return              The next matching timestamp, or zero if the
  *                      mask can never match again (e.g. a requested
@@ -311,6 +400,12 @@ static uint64_t next_match_ms(const RTCDateTime *wanted_time,
   uint32_t second_of_day, current_second_of_day, day_offset;
   uint64_t day_start_ms, scan_start_ms, year_start_ms, candidate_day_start_ms;
   RTCDateTime year_start;
+
+  /* Day of the week 0 is out of the range 1..7, it never matches.*/
+  if (RTC_ALARM_TEST_MATCH(mask, RTC_DT_ALARM_DOTW) &&
+      (wanted_time->dayofweek == 0U)) {
+    return 0;
+  }
 
   day_start_ms = (from_ms / MS_PER_DAY) * MS_PER_DAY;
   current_second_of_day = (uint32_t)((from_ms - day_start_ms) / 1000U);
@@ -343,6 +438,15 @@ static uint64_t next_match_ms(const RTCDateTime *wanted_time,
     if (year_start_ms > scan_start_ms) {
       scan_start_ms = year_start_ms;
     }
+  }
+
+  if (RTC_ALARM_TEST_MATCH(mask, RTC_DT_ALARM_DAY)) {
+    candidate_day_start_ms = next_day_match_ms(wanted_time, mask,
+                                               scan_start_ms);
+    if (candidate_day_start_ms == 0U) {
+      return 0;
+    }
+    return candidate_day_start_ms + (uint64_t)second_of_day * 1000U;
   }
 
   for (day_offset = 0U; day_offset <= 366U; day_offset++) {
@@ -542,9 +646,12 @@ void rtc_lld_get_time(RTCDriver *rtcp, RTCDateTime *timespec) {
  * @brief   Set alarm time.
  * @note    The alarm time can be partially specified by leaving fields as
  *          zero and excluding them from the mask.
- * @note    Alarm matching is limited to the current day plus the following
- *          366 days; specifications that would next match farther than one
- *          year ahead are not armed.
+ * @note    A specification that can never match again, such as a year
+ *          already past or a day that no month has, is not armed. A
+ *          specification matching the day of the month is searched over
+ *          one 400-year cycle of the calendar, so a repeating alarm on
+ *          29 February or on a day of the month and a day of the week is
+ *          re-armed however far its next match is.
  * @note    A specification with no matching fields enabled disables the
  *          alarm.
  * @note    The function can be called from any context.
@@ -584,8 +691,7 @@ void rtc_lld_set_alarm(RTCDriver *rtcp,
     rtc_arm_alarm(next_alarm_ms);
   }
   else {
-    /* The specification cannot match within the search window, the
-       current day and the following 366 days, the alarm is left
+    /* The specification can never match again, the alarm is left
        disabled. An interrupt pended by a previous alarm is discarded
        here too, the handler would otherwise report it against the new
        settings.*/
