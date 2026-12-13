@@ -1251,10 +1251,12 @@ macro GenerateClassPrivateConstructor(node=[])
     emit " {\n"
     emit "\n"
     local params = ccode.MakeCallParamsSequence(["self", "&__" + classname + "_vmt"], node.methods.objinit[0])
+    /* The impl returns void *; the cast keeps the generated inline valid C++,
+       where an implicit void * conversion is an error rather than a warning.*/
     ccode.GenerateFunctionCall(
       indent      = ccode.indentation,
       destination = "return",
-      name        = "__" + classnamespace + "_objinit_impl",
+      name        = "(" + classctype + " *)__" + classnamespace + "_objinit_impl",
       params      = params
     )
     emit "}\n"
@@ -1312,10 +1314,12 @@ macro GenerateClassPublicConstructor(node=[])
     emit "extern const struct ${classname}_vmt __${classname}_vmt;\n"
     emit "\n"
     local params = ccode.MakeCallParamsSequence(["self", "&__" + classname + "_vmt"], node.methods.objinit[0])
+    /* The impl returns void *; the cast keeps the generated inline valid C++,
+       where an implicit void * conversion is an error rather than a warning.*/
     ccode.GenerateFunctionCall(
       indent      = ccode.indentation,
       destination = "return",
-      name        = "__" + classnamespace + "_objinit_impl",
+      name        = "(" + classctype + " *)__" + classnamespace + "_objinit_impl",
       params      = params
     )
     emit "}\n"

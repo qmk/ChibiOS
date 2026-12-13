@@ -653,6 +653,8 @@ end
 
 /*
   -- Generates variable extern definitions from an XML node.
+  -- @note The caller encloses the declarations in a !defined(__DOXYGEN__)
+  --       block, the variables are documented at their definitions.
   */
 macro GenerateVariablesExternFromNode(indent="", node=[])
   list node.* as this
@@ -661,12 +663,9 @@ macro GenerateVariablesExternFromNode(indent="", node=[])
       GenerateVariableExternFromNode(indent, this)
     elseif this?node_name == "condition"
       local condcheck = (this.@check[0]!"1")?trim
-      emit "#if (${condcheck}) || defined (__DOXYGEN__)\n"
+      emit "#if ${condcheck}\n"
       GenerateVariablesExternFromNode(indent, this)
       emit "#endif /* ${condcheck} */\n"
-    end
-    if this?is_last && (node?node_name != "condition")
-      emit "\n"
     end
   end
 end
