@@ -1,0 +1,80 @@
+/*
+    ChibiOS - Copyright (C) 2006-2026 Giovanni Di Sirio.
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+*/
+
+/*
+ * CH32V205 drivers configuration.
+ * The following settings override the default settings present in
+ * the various device driver implementation headers.
+ * Note that the settings for each driver only have effect if the whole
+ * driver is enabled in xhalconf.h.
+ *
+ * IRQ priorities:
+ * 3...0        Lowest...Highest.
+ * In the advanced kernel mode levels 0 and 1 are the fast interrupts
+ * class, the drivers must use levels 2 and 3.
+ */
+
+#ifndef XMCUCONF_H
+#define XMCUCONF_H
+
+#define __CH32V205_XMCUCONF__
+
+/*
+ * HAL driver system settings.
+ */
+#define CH32_NO_INIT                        FALSE
+#define CH32_HSE_ENABLED                    TRUE
+#define CH32_SW                             CH32_SW_PLL
+#define CH32_PLLSRC                         CH32_PLLSRC_HSE
+#define CH32_PLLPRE_VALUE                   1
+#define CH32_PLLMUL_VALUE                   18
+#define CH32_HPRE                           CH32_HPRE_DIV1
+#define CH32_PPRE1                          CH32_PPRE1_DIV2
+#define CH32_PPRE2                          CH32_PPRE2_DIV2
+#define CH32_FLASH_PREFETCH                 TRUE
+#define CH32_PCLK_MAX                       144000000U
+#define CH32_CFG_OSCILLATORS_STARTUP_TIME   20000U
+
+/*
+ * IRQ system settings.
+ */
+#define CH32_IRQ_USART1_PRIORITY            3
+#define CH32_IRQ_USART2_PRIORITY            3
+#define CH32_IRQ_USART3_PRIORITY            3
+#define CH32_IRQ_USART4_PRIORITY            3
+#define CH32_IRQ_USART5_PRIORITY            3
+#define CH32_IRQ_USART6_PRIORITY            3
+#define CH32_IRQ_USART7_PRIORITY            3
+#define CH32_IRQ_USART8_PRIORITY            3
+
+/*
+ * ST driver system settings.
+ */
+#define QINGKE_ST_IRQ_PRIORITY              2
+
+/*
+ * SIO driver system settings.
+ */
+#define CH32_SIO_USE_USART1                 TRUE
+#define CH32_SIO_USE_USART2                 TRUE
+#define CH32_SIO_USE_USART3                 FALSE
+#define CH32_SIO_USE_USART4                 FALSE
+#define CH32_SIO_USE_USART5                 FALSE
+#define CH32_SIO_USE_USART6                 FALSE
+#define CH32_SIO_USE_USART7                 FALSE
+#define CH32_SIO_USE_USART8                 FALSE
+
+#endif /* XMCUCONF_H */

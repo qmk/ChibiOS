@@ -1,0 +1,69 @@
+/*
+    ChibiOS - Copyright (C) 2006-2026 Giovanni Di Sirio.
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+*/
+
+/**
+ * @file    CH32V205/ch32_registry.h
+ * @brief   CH32V205 capabilities registry.
+ *
+ * @addtogroup HAL
+ * @{
+ */
+
+#ifndef CH32_REGISTRY_H
+#define CH32_REGISTRY_H
+
+/*===========================================================================*/
+/* Platform capabilities.                                                    */
+/*===========================================================================*/
+
+/**
+ * @name    CH32V205 capabilities
+ * @{
+ */
+/* GPIO attributes. The ports exist on all the packages, the number of pads
+   bonded out depends on the package.*/
+#define CH32_HAS_GPIOA                      TRUE
+#define CH32_HAS_GPIOB                      TRUE
+#define CH32_HAS_GPIOC                      TRUE
+#define CH32_HAS_GPIOD                      TRUE
+#define CH32_HAS_GPIOE                      TRUE
+
+/* USART attributes. USART1 is on the PB2 bus, all the others on PB1.*/
+#define CH32_HAS_USART1                     TRUE
+#define CH32_USART1_CLOCK                   CH32_PCLK2
+#define CH32_HAS_USART2                     TRUE
+#define CH32_USART2_CLOCK                   CH32_PCLK1
+#define CH32_HAS_USART3                     TRUE
+#define CH32_USART3_CLOCK                   CH32_PCLK1
+#define CH32_HAS_USART4                     TRUE
+#define CH32_USART4_CLOCK                   CH32_PCLK1
+#define CH32_HAS_USART5                     TRUE
+#define CH32_USART5_CLOCK                   CH32_PCLK1
+#define CH32_HAS_USART6                     TRUE
+#define CH32_USART6_CLOCK                   CH32_PCLK1
+#define CH32_HAS_USART7                     TRUE
+#define CH32_USART7_CLOCK                   CH32_PCLK1
+#define CH32_HAS_USART8                     TRUE
+#define CH32_USART8_CLOCK                   CH32_PCLK1
+
+/* USB attributes. The high speed controller, which also operates at full
+   speed, is on PB6 (D+) and PB7 (D-).*/
+#define CH32_HAS_USBHS                      TRUE
+/** @} */
+
+#endif /* CH32_REGISTRY_H */
+
+/** @} */

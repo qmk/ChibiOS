@@ -1,0 +1,35 @@
+# Required platform files.
+PLATFORMSRC := $(CHIBIOS)/os/xhal/ports/common/RISCV-QINGKE/pfic.c \
+               $(CHIBIOS)/os/xhal/ports/common/RISCV-QINGKE/hal_st_lld.c \
+               $(CHIBIOS)/os/xhal/ports/WCH/CH32V205/ch32_isr.c \
+               $(CHIBIOS)/os/xhal/ports/WCH/CH32V205/hal_lld.c
+
+# Required include directories.
+PLATFORMINC := $(CHIBIOS)/os/common/ext/WCH/CH32V205 \
+               $(CHIBIOS)/os/xhal/ports/common/RISCV-QINGKE \
+               $(CHIBIOS)/os/xhal/ports/WCH/CH32V205
+
+# Optional platform files.
+ifeq ($(USE_SMART_BUILD),yes)
+
+# Configuration files directory
+ifeq ($(HALCONFDIR),)
+  ifeq ($(CONFDIR),)
+    HALCONFDIR = .
+  else
+    HALCONFDIR := $(CONFDIR)
+  endif
+endif
+
+HALCONF := $(strip $(shell cat $(HALCONFDIR)/xhalconf.h | grep -E "\#define"))
+
+else
+endif
+
+# Drivers compatible with the platform.
+include $(CHIBIOS)/os/xhal/ports/WCH/LLD/GPIOv1/driver.mk
+include $(CHIBIOS)/os/xhal/ports/WCH/LLD/USARTv1/driver.mk
+
+# Shared variables
+ALLCSRC += $(PLATFORMSRC)
+ALLINC  += $(PLATFORMINC)

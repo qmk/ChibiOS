@@ -1,0 +1,542 @@
+/*
+    ChibiOS - Copyright (C) 2006-2026 Giovanni Di Sirio.
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+*/
+
+/**
+ * @file    CH32V205/hal_lld.h
+ * @brief   CH32V205 HAL subsystem low level driver header.
+ * @pre     This module requires the following macros to be defined in the
+ *          @p board.h file:
+ *          - CH32_HSECLK, zero if there is no external oscillator.
+ *          - CH32_HSE_BYPASS, optional, the external source is a clock
+ *            signal and not a crystal.
+ *          .
+ *          One of the following macros must also be defined:
+ *          - CH32V205CC, CH32V205RC, CH32V205VC.
+ *          .
+ *
+ * @addtogroup HAL
+ * @{
+ */
+
+#ifndef HAL_LLD_H
+#define HAL_LLD_H
+
+#include "ch32v205.h"
+#include "ch32_registry.h"
+
+/*===========================================================================*/
+/* Driver constants.                                                         */
+/*===========================================================================*/
+
+/**
+ * @name    Platform identification
+ * @{
+ */
+#if defined(CH32V205CC) || defined(__DOXYGEN__)
+#define PLATFORM_NAME           "CH32V205CC"
+
+#elif defined(CH32V205RC)
+#define PLATFORM_NAME           "CH32V205RC"
+
+#elif defined(CH32V205VC)
+#define PLATFORM_NAME           "CH32V205VC"
+
+#else
+#error "CH32V205 device not specified"
+#endif
+/** @} */
+
+/**
+ * @name    Internal clock sources
+ * @{
+ */
+#define CH32_HSICLK             8000000U    /**< High speed internal clock. */
+#define CH32_LSICLK             40000U      /**< Low speed internal clock.  */
+/** @} */
+
+/**
+ * @name    Absolute maximum ratings
+ * @{
+ */
+#define CH32_SYSCLK_MAX         192000000U  /**< Maximum system clock.      */
+#define CH32_HSECLK_MAX         25000000U   /**< Maximum HSE frequency.     */
+#define CH32_HSECLK_MIN         3000000U    /**< Minimum HSE frequency.     */
+#define CH32_PLLIN_MAX          25000000U   /**< Maximum PLL input.         */
+#define CH32_PLLIN_MIN          3000000U    /**< Minimum PLL input.         */
+#define CH32_PLLOUT_MAX         208000000U  /**< Maximum PLL output.        */
+#define CH32_PLLOUT_MIN         24000000U   /**< Minimum PLL output.        */
+/**
+ * @brief   Maximum peripheral bus frequency.
+ * @note    Datasheet figure. The vendor code runs the peripheral buses at
+ *          the full system clock, 192MHz included, so the limit can be
+ *          raised from the configuration file by who trusts that more.
+ */
+#if !defined(CH32_PCLK_MAX) || defined(__DOXYGEN__)
+#define CH32_PCLK_MAX           144000000U
+#endif
+/** @} */
+
+/**
+ * @name    Flash wait states thresholds
+ * @{
+ */
+#define CH32_0WS_THRESHOLD      40000000U
+#define CH32_1WS_THRESHOLD      80000000U
+#define CH32_2WS_THRESHOLD      120000000U
+#define CH32_3WS_THRESHOLD      160000000U
+/** @} */
+
+/**
+ * @name    Configuration options values
+ * @{
+ */
+#define CH32_SW_HSI             RCC_CFGR0_SW_HSI    /**< SYSCLK from HSI.   */
+#define CH32_SW_HSE             RCC_CFGR0_SW_HSE    /**< SYSCLK from HSE.   */
+#define CH32_SW_PLL             RCC_CFGR0_SW_PLL    /**< SYSCLK from PLL.   */
+
+#define CH32_PLLSRC_HSI         0U                  /**< PLL from HSI.      */
+#define CH32_PLLSRC_HSE         RCC_CFGR0_PLLSRC    /**< PLL from HSE.      */
+
+#define CH32_HPRE_DIV1          RCC_CFGR0_HPRE_DIV1
+#define CH32_HPRE_DIV2          RCC_CFGR0_HPRE_DIV2
+#define CH32_HPRE_DIV4          RCC_CFGR0_HPRE_DIV4
+#define CH32_HPRE_DIV8          RCC_CFGR0_HPRE_DIV8
+#define CH32_HPRE_DIV16         RCC_CFGR0_HPRE_DIV16
+#define CH32_HPRE_DIV64         RCC_CFGR0_HPRE_DIV64
+#define CH32_HPRE_DIV128        RCC_CFGR0_HPRE_DIV128
+#define CH32_HPRE_DIV256        RCC_CFGR0_HPRE_DIV256
+#define CH32_HPRE_DIV512        RCC_CFGR0_HPRE_DIV512
+
+#define CH32_PPRE1_DIV1         RCC_CFGR0_PPRE1_DIV1
+#define CH32_PPRE1_DIV2         RCC_CFGR0_PPRE1_DIV2
+#define CH32_PPRE1_DIV4         RCC_CFGR0_PPRE1_DIV4
+#define CH32_PPRE1_DIV8         RCC_CFGR0_PPRE1_DIV8
+#define CH32_PPRE1_DIV16        RCC_CFGR0_PPRE1_DIV16
+
+#define CH32_PPRE2_DIV1         (0U << RCC_CFGR0_PPRE2_Pos)
+#define CH32_PPRE2_DIV2         (4U << RCC_CFGR0_PPRE2_Pos)
+#define CH32_PPRE2_DIV4         (5U << RCC_CFGR0_PPRE2_Pos)
+#define CH32_PPRE2_DIV8         (6U << RCC_CFGR0_PPRE2_Pos)
+#define CH32_PPRE2_DIV16        (7U << RCC_CFGR0_PPRE2_Pos)
+/** @} */
+
+/**
+ * @name    Clock points
+ * @{
+ */
+#define CLK_SYSCLK              0U
+#define CLK_HSI                 1U
+#define CLK_HSE                 2U
+#define CLK_PLL                 3U
+#define CLK_HCLK                4U
+#define CLK_PCLK1               5U
+#define CLK_PCLK1TIM            6U
+#define CLK_PCLK2               7U
+#define CLK_PCLK2TIM            8U
+/** @} */
+
+/*===========================================================================*/
+/* Driver pre-compile time settings.                                         */
+/*===========================================================================*/
+
+/**
+ * @name    Configuration options
+ * @{
+ */
+/**
+ * @brief   Disables the clock initialization in the HAL.
+ */
+#if !defined(CH32_NO_INIT) || defined(__DOXYGEN__)
+#define CH32_NO_INIT                        FALSE
+#endif
+
+/**
+ * @brief   Enables or disables the HSE clock source.
+ */
+#if !defined(CH32_HSE_ENABLED) || defined(__DOXYGEN__)
+#define CH32_HSE_ENABLED                    TRUE
+#endif
+
+/**
+ * @brief   Main clock source selection.
+ * @note    The PLL is started only if selected here.
+ */
+#if !defined(CH32_SW) || defined(__DOXYGEN__)
+#define CH32_SW                             CH32_SW_PLL
+#endif
+
+/**
+ * @brief   Clock source for the PLL.
+ */
+#if !defined(CH32_PLLSRC) || defined(__DOXYGEN__)
+#define CH32_PLLSRC                         CH32_PLLSRC_HSE
+#endif
+
+/**
+ * @brief   Divider of the clock entering the PLL.
+ * @note    The allowed values are 1 and 2. It is the HSE divider in the RCC
+ *          or the HSI divider in the EXTEN block depending on the source.
+ */
+#if !defined(CH32_PLLPRE_VALUE) || defined(__DOXYGEN__)
+#define CH32_PLLPRE_VALUE                   1
+#endif
+
+/**
+ * @brief   PLL multiplier value.
+ * @note    The allowed range is 2...33.
+ * @note    The default value is calculated for a 144MHz system clock from
+ *          a 8MHz crystal.
+ */
+#if !defined(CH32_PLLMUL_VALUE) || defined(__DOXYGEN__)
+#define CH32_PLLMUL_VALUE                   18
+#endif
+
+/**
+ * @brief   HB prescaler value.
+ */
+#if !defined(CH32_HPRE) || defined(__DOXYGEN__)
+#define CH32_HPRE                           CH32_HPRE_DIV1
+#endif
+
+/**
+ * @brief   PB1 prescaler value.
+ */
+#if !defined(CH32_PPRE1) || defined(__DOXYGEN__)
+#define CH32_PPRE1                          CH32_PPRE1_DIV2
+#endif
+
+/**
+ * @brief   PB2 prescaler value.
+ */
+#if !defined(CH32_PPRE2) || defined(__DOXYGEN__)
+#define CH32_PPRE2                          CH32_PPRE2_DIV2
+#endif
+
+/**
+ * @brief   Flash prefetch enable.
+ */
+#if !defined(CH32_FLASH_PREFETCH) || defined(__DOXYGEN__)
+#define CH32_FLASH_PREFETCH                 TRUE
+#endif
+
+/**
+ * @brief   Oscillators and PLL startup timeout in microseconds.
+ * @note    The timeout is counted on a clock that can be slower than
+ *          assumed while the clock tree is being set up, the real time can
+ *          be longer, never shorter.
+ */
+#if !defined(CH32_CFG_OSCILLATORS_STARTUP_TIME) || defined(__DOXYGEN__)
+#define CH32_CFG_OSCILLATORS_STARTUP_TIME   20000U
+#endif
+/** @} */
+
+/*===========================================================================*/
+/* Derived constants and error checks.                                       */
+/*===========================================================================*/
+
+/*
+ * Configuration-related checks.
+ */
+#if !defined(__CH32V205_XMCUCONF__)
+#error "Using a wrong xmcuconf.h file, __CH32V205_XMCUCONF__ not defined"
+#endif
+
+#if !defined(CH32_HSECLK)
+#error "CH32_HSECLK not defined in board.h"
+#endif
+
+/*
+ * HSE related checks.
+ */
+#if CH32_HSE_ENABLED == TRUE
+  #if CH32_HSECLK == 0
+    #error "HSE frequency not defined"
+  #elif (CH32_HSECLK < CH32_HSECLK_MIN) || (CH32_HSECLK > CH32_HSECLK_MAX)
+    #error "CH32_HSECLK outside acceptable range (CH32_HSECLK_MIN...CH32_HSECLK_MAX)"
+  #endif
+
+#else /* CH32_HSE_ENABLED == FALSE */
+  #if CH32_SW == CH32_SW_HSE
+    #error "HSE not enabled, required by CH32_SW"
+  #endif
+  #if (CH32_SW == CH32_SW_PLL) && (CH32_PLLSRC == CH32_PLLSRC_HSE)
+    #error "HSE not enabled, required by CH32_SW and CH32_PLLSRC"
+  #endif
+#endif /* CH32_HSE_ENABLED == FALSE */
+
+/**
+ * @brief   PLL activation flag.
+ */
+#if (CH32_SW == CH32_SW_PLL) || defined(__DOXYGEN__)
+#define CH32_ACTIVATE_PLL                   TRUE
+#else
+#define CH32_ACTIVATE_PLL                   FALSE
+#endif
+
+/* PLL input divider.*/
+#if (CH32_PLLPRE_VALUE != 1) && (CH32_PLLPRE_VALUE != 2)
+#error "invalid CH32_PLLPRE_VALUE value specified"
+#endif
+
+/**
+ * @brief   PLLMUL field.
+ */
+#if ((CH32_PLLMUL_VALUE >= 2) && (CH32_PLLMUL_VALUE <= 33)) ||              \
+    defined(__DOXYGEN__)
+#define CH32_PLLMUL                                                         \
+  ((uint32_t)(CH32_PLLMUL_VALUE - 2) << RCC_CFGR0_PLLMUL_Pos)
+#else
+#error "invalid CH32_PLLMUL_VALUE value specified"
+#endif
+
+/**
+ * @brief   PLL input clock frequency.
+ */
+#if (CH32_PLLSRC == CH32_PLLSRC_HSE) || defined(__DOXYGEN__)
+#define CH32_PLLCLKIN                       (CH32_HSECLK / CH32_PLLPRE_VALUE)
+#elif CH32_PLLSRC == CH32_PLLSRC_HSI
+#define CH32_PLLCLKIN                       (CH32_HSICLK / CH32_PLLPRE_VALUE)
+#else
+#error "invalid CH32_PLLSRC value specified"
+#endif
+
+/**
+ * @brief   PLL output clock frequency.
+ */
+#if (CH32_PLLSRC == CH32_PLLSRC_HSE) || defined(__DOXYGEN__)
+#define CH32_PLLCLKOUT                                                      \
+  ((CH32_HSECLK * CH32_PLLMUL_VALUE) / CH32_PLLPRE_VALUE)
+#else
+#define CH32_PLLCLKOUT                                                      \
+  ((CH32_HSICLK * CH32_PLLMUL_VALUE) / CH32_PLLPRE_VALUE)
+#endif
+
+#if CH32_ACTIVATE_PLL == TRUE
+  #if (CH32_PLLCLKIN < CH32_PLLIN_MIN) || (CH32_PLLCLKIN > CH32_PLLIN_MAX)
+    #error "CH32_PLLCLKIN outside acceptable range (CH32_PLLIN_MIN...CH32_PLLIN_MAX)"
+  #endif
+  #if (CH32_PLLCLKOUT < CH32_PLLOUT_MIN) || (CH32_PLLCLKOUT > CH32_PLLOUT_MAX)
+    #error "CH32_PLLCLKOUT outside acceptable range (CH32_PLLOUT_MIN...CH32_PLLOUT_MAX)"
+  #endif
+#endif
+
+/**
+ * @brief   System clock source.
+ */
+#if (CH32_SW == CH32_SW_PLL) || defined(__DOXYGEN__)
+#define CH32_SYSCLK                         CH32_PLLCLKOUT
+#elif CH32_SW == CH32_SW_HSI
+#define CH32_SYSCLK                         CH32_HSICLK
+#elif CH32_SW == CH32_SW_HSE
+#define CH32_SYSCLK                         CH32_HSECLK
+#else
+#error "invalid CH32_SW value specified"
+#endif
+
+#if CH32_SYSCLK > CH32_SYSCLK_MAX
+#error "CH32_SYSCLK above maximum rated frequency (CH32_SYSCLK_MAX)"
+#endif
+
+/**
+ * @brief   HB frequency.
+ */
+#if (CH32_HPRE == CH32_HPRE_DIV1) || defined(__DOXYGEN__)
+#define CH32_HCLK                           (CH32_SYSCLK / 1U)
+#elif CH32_HPRE == CH32_HPRE_DIV2
+#define CH32_HCLK                           (CH32_SYSCLK / 2U)
+#elif CH32_HPRE == CH32_HPRE_DIV4
+#define CH32_HCLK                           (CH32_SYSCLK / 4U)
+#elif CH32_HPRE == CH32_HPRE_DIV8
+#define CH32_HCLK                           (CH32_SYSCLK / 8U)
+#elif CH32_HPRE == CH32_HPRE_DIV16
+#define CH32_HCLK                           (CH32_SYSCLK / 16U)
+#elif CH32_HPRE == CH32_HPRE_DIV64
+#define CH32_HCLK                           (CH32_SYSCLK / 64U)
+#elif CH32_HPRE == CH32_HPRE_DIV128
+#define CH32_HCLK                           (CH32_SYSCLK / 128U)
+#elif CH32_HPRE == CH32_HPRE_DIV256
+#define CH32_HCLK                           (CH32_SYSCLK / 256U)
+#elif CH32_HPRE == CH32_HPRE_DIV512
+#define CH32_HCLK                           (CH32_SYSCLK / 512U)
+#else
+#error "invalid CH32_HPRE value specified"
+#endif
+
+/**
+ * @brief   PB1 frequency and the multiplier applied to its timers clock.
+ */
+#if (CH32_PPRE1 == CH32_PPRE1_DIV1) || defined(__DOXYGEN__)
+#define CH32_PCLK1                          (CH32_HCLK / 1U)
+#define CH32_TIMCLK1                        (CH32_PCLK1 * 1U)
+#elif CH32_PPRE1 == CH32_PPRE1_DIV2
+#define CH32_PCLK1                          (CH32_HCLK / 2U)
+#define CH32_TIMCLK1                        (CH32_PCLK1 * 2U)
+#elif CH32_PPRE1 == CH32_PPRE1_DIV4
+#define CH32_PCLK1                          (CH32_HCLK / 4U)
+#define CH32_TIMCLK1                        (CH32_PCLK1 * 2U)
+#elif CH32_PPRE1 == CH32_PPRE1_DIV8
+#define CH32_PCLK1                          (CH32_HCLK / 8U)
+#define CH32_TIMCLK1                        (CH32_PCLK1 * 2U)
+#elif CH32_PPRE1 == CH32_PPRE1_DIV16
+#define CH32_PCLK1                          (CH32_HCLK / 16U)
+#define CH32_TIMCLK1                        (CH32_PCLK1 * 2U)
+#else
+#error "invalid CH32_PPRE1 value specified"
+#endif
+
+#if CH32_PCLK1 > CH32_PCLK_MAX
+#error "CH32_PCLK1 exceeding maximum frequency (CH32_PCLK_MAX)"
+#endif
+
+/**
+ * @brief   PB2 frequency and the multiplier applied to its timers clock.
+ */
+#if (CH32_PPRE2 == CH32_PPRE2_DIV1) || defined(__DOXYGEN__)
+#define CH32_PCLK2                          (CH32_HCLK / 1U)
+#define CH32_TIMCLK2                        (CH32_PCLK2 * 1U)
+#elif CH32_PPRE2 == CH32_PPRE2_DIV2
+#define CH32_PCLK2                          (CH32_HCLK / 2U)
+#define CH32_TIMCLK2                        (CH32_PCLK2 * 2U)
+#elif CH32_PPRE2 == CH32_PPRE2_DIV4
+#define CH32_PCLK2                          (CH32_HCLK / 4U)
+#define CH32_TIMCLK2                        (CH32_PCLK2 * 2U)
+#elif CH32_PPRE2 == CH32_PPRE2_DIV8
+#define CH32_PCLK2                          (CH32_HCLK / 8U)
+#define CH32_TIMCLK2                        (CH32_PCLK2 * 2U)
+#elif CH32_PPRE2 == CH32_PPRE2_DIV16
+#define CH32_PCLK2                          (CH32_HCLK / 16U)
+#define CH32_TIMCLK2                        (CH32_PCLK2 * 2U)
+#else
+#error "invalid CH32_PPRE2 value specified"
+#endif
+
+#if CH32_PCLK2 > CH32_PCLK_MAX
+#error "CH32_PCLK2 exceeding maximum frequency (CH32_PCLK_MAX)"
+#endif
+
+/**
+ * @brief   Flash settings.
+ */
+#if (CH32_HCLK <= CH32_0WS_THRESHOLD) || defined(__DOXYGEN__)
+#define CH32_FLASH_LATENCY                  0U
+#elif CH32_HCLK <= CH32_1WS_THRESHOLD
+#define CH32_FLASH_LATENCY                  1U
+#elif CH32_HCLK <= CH32_2WS_THRESHOLD
+#define CH32_FLASH_LATENCY                  2U
+#elif CH32_HCLK <= CH32_3WS_THRESHOLD
+#define CH32_FLASH_LATENCY                  3U
+#else
+#define CH32_FLASH_LATENCY                  4U
+#endif
+
+#if (CH32_FLASH_PREFETCH == TRUE) || defined(__DOXYGEN__)
+#define CH32_FLASHBITS                      (CH32_FLASH_LATENCY |           \
+                                             FLASH_ACTLR_PFEN)
+#else
+#define CH32_FLASHBITS                      CH32_FLASH_LATENCY
+#endif
+
+/*===========================================================================*/
+/* Driver data structures and types.                                         */
+/*===========================================================================*/
+
+/**
+ * @brief   Counter type for safety timeouts.
+ */
+typedef uint32_t halcnt_t;
+
+/*===========================================================================*/
+/* Driver macros.                                                            */
+/*===========================================================================*/
+
+/**
+ * @name    Safety module counter support
+ * @note    The counter is the core SysTick, free running on the HB clock. It
+ *          is also the realtime counter of the kernel port.
+ * @note    The frequency reported is the configured one. While the clock
+ *          tree is being set up the counter runs slower than that, timeouts
+ *          taken in that phase are longer than specified.
+ * @{
+ */
+/**
+ * @brief   Returns the counter frequency in Hz.
+ */
+#define HAL_LLD_GET_CNT_FREQUENCY()         CH32_HCLK
+
+/**
+ * @brief   Returns the current counter value.
+ */
+#define HAL_LLD_GET_CNT_VALUE()                                             \
+  ((halcnt_t)QINGKE_STK(QINGKE_STK_CNT))
+/** @} */
+
+/* Sources that the clock initialization leaves off have no frequency. When
+   the initialization is not performed by the HAL the settings describe a
+   clock tree set up by someone else and are reported as they are.*/
+#if (CH32_HSE_ENABLED == TRUE) || (CH32_NO_INIT == TRUE)
+#define CH32_HSE_CLOCK_POINT                CH32_HSECLK
+#else
+#define CH32_HSE_CLOCK_POINT                0U
+#endif
+#if (CH32_ACTIVATE_PLL == TRUE) || (CH32_NO_INIT == TRUE)
+#define CH32_PLL_CLOCK_POINT                CH32_PLLCLKOUT
+#else
+#define CH32_PLL_CLOCK_POINT                0U
+#endif
+
+/**
+ * @brief   Returns the frequency of a clock point in Hz.
+ * @note    Static implementation, the clock tree is fixed at compile time.
+ *
+ * @param[in] clkpt     clock point to be returned
+ * @return              The clock point frequency in Hz or zero if the
+ *                      frequency is unknown.
+ *
+ * @notapi
+ */
+#define hal_lld_get_clock_point(clkpt)                                      \
+  ((clkpt) == CLK_SYSCLK   ? CH32_SYSCLK    :                               \
+   (clkpt) == CLK_HSI      ? CH32_HSICLK    :                               \
+   (clkpt) == CLK_HSE      ? CH32_HSE_CLOCK_POINT :                         \
+   (clkpt) == CLK_PLL      ? CH32_PLL_CLOCK_POINT :                         \
+   (clkpt) == CLK_HCLK     ? CH32_HCLK      :                               \
+   (clkpt) == CLK_PCLK1    ? CH32_PCLK1     :                               \
+   (clkpt) == CLK_PCLK1TIM ? CH32_TIMCLK1   :                               \
+   (clkpt) == CLK_PCLK2    ? CH32_PCLK2     :                               \
+   (clkpt) == CLK_PCLK2TIM ? CH32_TIMCLK2   :                               \
+   0U)
+
+/*===========================================================================*/
+/* External declarations.                                                    */
+/*===========================================================================*/
+
+/* Various helpers.*/
+#include "pfic.h"
+#include "ch32_isr.h"
+#include "ch32_rcc.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+  void hal_lld_init(void);
+  void ch32_clock_init(void);
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* HAL_LLD_H */
+
+/** @} */
