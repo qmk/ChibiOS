@@ -54,9 +54,13 @@
  */
 /**
  * @brief   SysTick interrupt priority level.
+ * @note    The default is the most urgent level the kernel class has in
+ *          the advanced mode: 2 with two priority bits, 4 with three. In
+ *          the simplified mode every level is of the kernel class.
  */
 #if !defined(QINGKE_ST_IRQ_PRIORITY) || defined(__DOXYGEN__)
-#define QINGKE_ST_IRQ_PRIORITY              2
+#define QINGKE_ST_IRQ_PRIORITY                                              \
+  (RISCV_QINGKE_KERNEL_THRESHOLD >> (8 - RISCV_PFIC_PRIORITY_BITS))
 #endif
 
 /**
@@ -69,7 +73,10 @@
  *          serves all the ticks it has missed, the tick never stops for a
  *          full counter wrap.
  * @note    The interrupt must be served within half a counter wrap, 2^31
- *          cycles, of its deadline.
+ *          cycles, of its deadline. Later, with a 32 bits SysTick the ticks
+ *          stop until the counter wraps back to the compare value; with a
+ *          64 bits SysTick, after 2^30 cycles, one tick is served and the
+ *          missed ones are lost.
  */
 #if !defined(QINGKE_ST_COMPARE_MARGIN) || defined(__DOXYGEN__)
 #define QINGKE_ST_COMPARE_MARGIN            16U

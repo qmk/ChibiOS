@@ -1,0 +1,67 @@
+/*
+    ChibiOS - Copyright (C) 2006-2026 Giovanni Di Sirio.
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+*/
+
+/*
+ * CH32X035 drivers configuration.
+ * The following settings override the default settings present in
+ * the various device driver implementation headers.
+ * Note that the settings for each driver only have effect if the whole
+ * driver is enabled in xhalconf.h.
+ *
+ * IRQ priorities:
+ * 7...0        Lowest...Highest.
+ * The kernel runs in the simplified mode on this core, every level is a
+ * kernel level.
+ */
+
+#ifndef XMCUCONF_H
+#define XMCUCONF_H
+
+#define __CH32X035_XMCUCONF__
+
+/*
+ * HAL driver system settings.
+ * The 48MHz internal oscillator divided by the HB prescaler.
+ */
+#define CH32_NO_INIT                        FALSE
+#define CH32_HPRE                           CH32_HPRE_DIV1
+
+/*
+ * IRQ system settings.
+ */
+#define CH32_IRQ_USART1_PRIORITY            6
+#define CH32_IRQ_USART2_PRIORITY            6
+#define CH32_IRQ_USART3_PRIORITY            6
+#define CH32_IRQ_USART4_PRIORITY            6
+
+/*
+ * ST driver system settings.
+ */
+#define QINGKE_ST_IRQ_PRIORITY              4
+
+/*
+ * SIO driver system settings.
+ */
+#define CH32_SIO_USE_USART1                 TRUE
+#define CH32_SIO_USE_USART2                 TRUE
+#define CH32_SIO_USE_USART3                 TRUE
+#define CH32_SIO_USE_USART4                 TRUE
+#define CH32_SIO_USE_USART5                 FALSE
+#define CH32_SIO_USE_USART6                 FALSE
+#define CH32_SIO_USE_USART7                 FALSE
+#define CH32_SIO_USE_USART8                 FALSE
+
+#endif /* XMCUCONF_H */

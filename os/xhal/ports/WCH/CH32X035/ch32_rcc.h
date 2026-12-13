@@ -1,0 +1,287 @@
+/*
+    ChibiOS - Copyright (C) 2006-2026 Giovanni Di Sirio.
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+*/
+
+/**
+ * @file    CH32X035/ch32_rcc.h
+ * @brief   RCC helper driver header.
+ * @note    This file requires definitions from the device header
+ *          @p ch32x035.h.
+ * @note    The helpers modify registers shared by all the peripherals with
+ *          read-modify-write sequences that are not atomic, as the STM32
+ *          ones do: callers that can run concurrently must be serialized.
+ *
+ * @addtogroup CH32X035_RCC
+ * @{
+ */
+
+#ifndef CH32_RCC_H
+#define CH32_RCC_H
+
+/*===========================================================================*/
+/* Driver constants.                                                         */
+/*===========================================================================*/
+
+/*===========================================================================*/
+/* Driver pre-compile time settings.                                         */
+/*===========================================================================*/
+
+/*===========================================================================*/
+/* Derived constants and error checks.                                       */
+/*===========================================================================*/
+
+/*===========================================================================*/
+/* Driver data structures and types.                                         */
+/*===========================================================================*/
+
+/*===========================================================================*/
+/* Driver macros.                                                            */
+/*===========================================================================*/
+
+/**
+ * @name    Generic RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the clock of one or more peripherals on the PB1 bus.
+ * @note    The register is read back, the clock is running on return.
+ *
+ * @param[in] mask      PB1 peripherals mask
+ * @param[in] lp        low power enable flag, not used by this device
+ *
+ * @api
+ */
+#define rccEnablePB1(mask, lp) {                                            \
+  RCC->APB1PCENR |= (mask);                                                  \
+  (void)RCC->APB1PCENR;                                                      \
+  (void)(lp);                                                               \
+}
+
+/**
+ * @brief   Disables the clock of one or more peripherals on the PB1 bus.
+ *
+ * @param[in] mask      PB1 peripherals mask
+ *
+ * @api
+ */
+#define rccDisablePB1(mask) {                                               \
+  RCC->APB1PCENR &= ~(mask);                                                 \
+  (void)RCC->APB1PCENR;                                                      \
+}
+
+/**
+ * @brief   Resets one or more peripherals on the PB1 bus.
+ *
+ * @param[in] mask      PB1 peripherals mask
+ *
+ * @api
+ */
+#define rccResetPB1(mask) {                                                 \
+  RCC->APB1PRSTR |= (mask);                                                  \
+  RCC->APB1PRSTR &= ~(mask);                                                 \
+  (void)RCC->APB1PRSTR;                                                      \
+}
+
+/**
+ * @brief   Enables the clock of one or more peripherals on the PB2 bus.
+ * @note    The register is read back, the clock is running on return.
+ *
+ * @param[in] mask      PB2 peripherals mask
+ * @param[in] lp        low power enable flag, not used by this device
+ *
+ * @api
+ */
+#define rccEnablePB2(mask, lp) {                                            \
+  RCC->APB2PCENR |= (mask);                                                  \
+  (void)RCC->APB2PCENR;                                                      \
+  (void)(lp);                                                               \
+}
+
+/**
+ * @brief   Disables the clock of one or more peripherals on the PB2 bus.
+ *
+ * @param[in] mask      PB2 peripherals mask
+ *
+ * @api
+ */
+#define rccDisablePB2(mask) {                                               \
+  RCC->APB2PCENR &= ~(mask);                                                 \
+  (void)RCC->APB2PCENR;                                                      \
+}
+
+/**
+ * @brief   Resets one or more peripherals on the PB2 bus.
+ *
+ * @param[in] mask      PB2 peripherals mask
+ *
+ * @api
+ */
+#define rccResetPB2(mask) {                                                 \
+  RCC->APB2PRSTR |= (mask);                                                  \
+  RCC->APB2PRSTR &= ~(mask);                                                 \
+  (void)RCC->APB2PRSTR;                                                      \
+}
+
+/**
+ * @brief   Enables the clock of one or more peripherals on the HB bus.
+ * @note    The register is read back, the clock is running on return.
+ *
+ * @param[in] mask      HB peripherals mask
+ * @param[in] lp        low power enable flag, not used by this device
+ *
+ * @api
+ */
+#define rccEnableHB(mask, lp) {                                             \
+  RCC->AHBPCENR |= (mask);                                                   \
+  (void)RCC->AHBPCENR;                                                       \
+  (void)(lp);                                                               \
+}
+
+/**
+ * @brief   Disables the clock of one or more peripherals on the HB bus.
+ *
+ * @param[in] mask      HB peripherals mask
+ *
+ * @api
+ */
+#define rccDisableHB(mask) {                                                \
+  RCC->AHBPCENR &= ~(mask);                                                  \
+  (void)RCC->AHBPCENR;                                                       \
+}
+/** @} */
+
+/**
+ * @name    GPIO and AFIO peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the clock of the AFIO block and of all the GPIO ports.
+ *
+ * @api
+ */
+#define rccEnableGPIO(lp)                                                   \
+  rccEnablePB2(RCC_APB2PCENR_AFIOEN | RCC_APB2PCENR_IOPAEN |                \
+               RCC_APB2PCENR_IOPBEN | RCC_APB2PCENR_IOPCEN, lp)
+/** @} */
+
+/**
+ * @name    USART peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the USART1 peripheral clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableUSART1(lp) rccEnablePB2(RCC_APB2PCENR_USART1EN, lp)
+
+/**
+ * @brief   Disables the USART1 peripheral clock.
+ *
+ * @api
+ */
+#define rccDisableUSART1() rccDisablePB2(RCC_APB2PCENR_USART1EN)
+
+/**
+ * @brief   Resets the USART1 peripheral.
+ *
+ * @api
+ */
+#define rccResetUSART1() rccResetPB2(RCC_APB2PRSTR_USART1RST)
+
+/**
+ * @brief   Enables the USART2 peripheral clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableUSART2(lp) rccEnablePB1(RCC_APB1PCENR_USART2EN, lp)
+
+/**
+ * @brief   Disables the USART2 peripheral clock.
+ *
+ * @api
+ */
+#define rccDisableUSART2() rccDisablePB1(RCC_APB1PCENR_USART2EN)
+
+/**
+ * @brief   Resets the USART2 peripheral.
+ *
+ * @api
+ */
+#define rccResetUSART2() rccResetPB1(RCC_APB1PRSTR_USART2RST)
+
+/**
+ * @brief   Enables the USART3 peripheral clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableUSART3(lp) rccEnablePB1(RCC_APB1PCENR_USART3EN, lp)
+
+/**
+ * @brief   Disables the USART3 peripheral clock.
+ *
+ * @api
+ */
+#define rccDisableUSART3() rccDisablePB1(RCC_APB1PCENR_USART3EN)
+
+/**
+ * @brief   Resets the USART3 peripheral.
+ *
+ * @api
+ */
+#define rccResetUSART3() rccResetPB1(RCC_APB1PRSTR_USART3RST)
+
+/**
+ * @brief   Enables the USART4 peripheral clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableUSART4(lp) rccEnablePB1(RCC_APB1PCENR_USART4EN, lp)
+
+/**
+ * @brief   Disables the USART4 peripheral clock.
+ *
+ * @api
+ */
+#define rccDisableUSART4() rccDisablePB1(RCC_APB1PCENR_USART4EN)
+
+/**
+ * @brief   Resets the USART4 peripheral.
+ *
+ * @api
+ */
+#define rccResetUSART4() rccResetPB1(RCC_APB1PRSTR_USART4RST)
+
+/** @} */
+
+/*===========================================================================*/
+/* External declarations.                                                    */
+/*===========================================================================*/
+
+/*===========================================================================*/
+/* Driver inline functions.                                                  */
+/*===========================================================================*/
+
+#endif /* CH32_RCC_H */
+
+/** @} */

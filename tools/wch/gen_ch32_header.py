@@ -32,8 +32,8 @@ core peripherals (PFIC, SysTick) are left out: the kernel port has its own
 definitions for them.
 
 Corrections applied on top of ch32-data are listed in each chip's FIXUPS,
-REG_FIXUPS and EXTRA_FIELDS, each with the reference manual location that
-justifies it.
+REG_FIXUPS, EXTRA_FIELDS and EXTRA_REGS, each with the reference manual
+location that justifies it.
 """
 import sys, os, re, subprocess, yaml
 
@@ -97,6 +97,47 @@ CHIPS = {
             ],
         },
     },
+    "ch32x035": {
+        # The superset package. The CH32X033 is the same family without the
+        # USB PD controller, the header serves both.
+        "chip": "CH32X035R8T6",
+        "name": "CH32X035",
+        # DMA is left out until a driver uses it: the data describes it with
+        # the STM32 BDMA register names and the 11 channel CH32V30x layout,
+        # the X035 has 8 channels 20 bytes apart with no M1ADDR register
+        # (X035 RM section 9.3).
+        "skip_kinds": {"dma"},
+        "fixups": {
+            # X035 RM section 20.3.5, FLASH_CTLR: bits 4:3 are reserved, there
+            # is no option byte programming bit; WCH's header has none either.
+            ("flash", "x0", "CTLR", "OBPG"): None,
+        },
+        "reg_fixups": {
+            # X035 RM sections 11.2 and 11.3: IDATAR1, 0x4001243C, is also the touch key
+            # charge offset register, TKEY_CHGOFFSET, written by software;
+            # WCH's header has the four registers read and write.
+            ("adc", "x0", "ADC", "IDATAR"): {"access": "ReadWrite"},
+            # X035 RM table 20-2: the register is R32_BOOT_MODEKEYR.
+            ("flash", "x0", "FLASH", "BOOT_MODEKEYP"): {"name": "BOOT_MODEKEYR"},
+        },
+        "extra_fields": {},
+        # (kind, version, block) -> registers appended to the block, each
+        # with its fieldset.
+        "extra_regs": {
+            # X035 RM sections 10.3.16 to 10.3.18: the watchdog threshold
+            # registers of channels 1 to 3, high threshold [27:16], low
+            # threshold [11:0].
+            ("adc", "x0", "ADC"): [
+                {"name": "WDTR%d" % n, "description": "watchdog %d threshold register." % n,
+                 "byte_offset": 0x50 + 4 * n, "fieldset": "WDTR%d" % n,
+                 "fields": [
+                     {"name": "LTR%d" % n, "description": "Low threshold.", "bit_offset": 0, "bit_size": 12},
+                     {"name": "HTR%d" % n, "description": "High threshold.", "bit_offset": 16, "bit_size": 12},
+                 ]}
+                for n in (1, 2, 3)
+            ],
+        },
+    },
 }
 
 if len(sys.argv) != 4 or sys.argv[1] not in CHIPS:
@@ -111,6 +152,7 @@ SKIP_KINDS = {"pfic", "systick"} | prof["skip_kinds"]
 FIXUPS = prof["fixups"]
 REG_FIXUPS = prof["reg_fixups"]
 EXTRA_FIELDS = prof["extra_fields"]
+EXTRA_REGS = prof.get("extra_regs", {})
 
 # The revision of ch32-data, recorded in the header.
 try:
@@ -363,6 +405,16 @@ def emit_fields(key, done_fs):
                             w("#define %-39s (%dU << %s_Pos)" % ("%s_%s" % (name, v["name"]), v["value"], name))
             w("")
 
+
+for (kind, version, block), items in EXTRA_REGS.items():
+    y = regs[(kind, version)]
+    for it in items:
+        it = dict(it)
+        if "fieldset/" + it["fieldset"] in y:
+            raise SystemExit("extra register %s.%s already described" % (block, it["name"]))
+        y["fieldset/" + it["fieldset"]] = {"description": it["description"],
+                                           "fields": it.pop("fields")}
+        y["block/" + block]["items"].append(it)
 
 for (kind, version, block, name), attrs in REG_FIXUPS.items():
     hits = [it for it in regs[(kind, version)]["block/" + block]["items"] if it["name"] == name]

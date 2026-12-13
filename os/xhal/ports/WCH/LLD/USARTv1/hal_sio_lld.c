@@ -32,8 +32,14 @@
 
 /* Bits owned by the driver in the control registers. The eight times
    oversampling mode is not supported, the baud rate divider is always
-   calculated for sixteen samples per bit.*/
-#define USART_CTLR1_CFG_FORBIDDEN           (USART_CTLR1_OSMOD          |   \
+   calculated for sixteen samples per bit. Devices without that mode, the
+   CH32X035 for example, have the bit reserved.*/
+#if defined(USART_CTLR1_OSMOD)
+#define USART_CTLR1_OSMOD_FORBIDDEN         USART_CTLR1_OSMOD
+#else
+#define USART_CTLR1_OSMOD_FORBIDDEN         0U
+#endif
+#define USART_CTLR1_CFG_FORBIDDEN           (USART_CTLR1_OSMOD_FORBIDDEN |  \
                                              USART_CTLR1_PEIE           |   \
                                              USART_CTLR1_TXEIE          |   \
                                              USART_CTLR1_TCIE           |   \
