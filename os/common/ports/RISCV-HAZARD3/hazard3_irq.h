@@ -54,6 +54,7 @@
  * @{
  */
 #define MEINEXT_NOIRQ           (1U << 31)  /**< No IRQ pending flag       */
+#define MEINEXT_IRQ_MASK        0x7FCU      /**< IRQ field, bits 10:2      */
 
 #define MEICONTEXT_NOIRQ        (1U << 15)  /**< Not in an external IRQ    */
 #define MEICONTEXT_CLEARTS      (1U << 1)   /**< Save and clear MTIE/MSIE  */

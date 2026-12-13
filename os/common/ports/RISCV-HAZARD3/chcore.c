@@ -106,9 +106,10 @@ _Static_assert(sizeof (bool) == 1U,
  * @brief   Flags indicating a pending context switch.
  * @note    In SMP mode each core has its own preemption flag indexed
  *          by SIO->CPUID.
- * @note    The trap code indexes by SIO->CPUID in all modes. Without SMP
- *          the kernel only uses the element of core zero, the other
- *          element is for a core started by the application.
+ * @note    The trap code indexes by the core number in all modes, read
+ *          from @p mhartid, which returns the same value as SIO->CPUID.
+ *          Without SMP the kernel only uses the element of core zero,
+ *          the other element is for a core started by the application.
  * @note    Non-static: accessed directly from assembly in vectors_hazard3.S
  *          and chcoreasm.S for inline preemption check/clear.
  */

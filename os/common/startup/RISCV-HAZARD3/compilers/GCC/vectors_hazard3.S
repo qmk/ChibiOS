@@ -179,8 +179,7 @@ _vectors:
  * Uses a0-a4 as scratch (already saved to frame).
  */
 .macro NESTING_ENTRY
-                lui     a0, 0xD0000
-                lw      a0, 0(a0)               /* SIO->CPUID */
+                csrr    a0, mhartid             /* Same value as SIO->CPUID */
                 la      a1, port_isr_nesting
                 add     a2, a0, a1              /* &nesting[cpuid] */
                 lbu     a3, 0(a2)               /* old_nesting */
@@ -222,8 +221,7 @@ _vectors:
  */
 .macro NESTING_EXIT
                 csrci   mstatus, 0x8            /* Ensure MIE=0 */
-                lui     a0, 0xD0000
-                lw      a0, 0(a0)               /* SIO->CPUID */
+                csrr    a0, mhartid             /* Same value as SIO->CPUID */
                 la      a1, port_isr_nesting
                 add     a2, a0, a1              /* &nesting[cpuid] */
                 lbu     a3, 0(a2)
@@ -245,7 +243,7 @@ _vectors:
                 bnez    a3, .Lnested_\@
 
                 /* Outermost exit — now on thread stack. Check preemption.
-                   a0 = CPUID from NESTING_EXIT (avoids redundant SIO read). */
+                   a0 = CPUID from NESTING_EXIT (avoids a second mhartid read). */
                 la      a1, port_preemption_pending
                 add     a0, a0, a1
                 lbu     a0, 0(a0)
@@ -309,8 +307,7 @@ _exception_entry:
                    interrupt from attempting another first-level stack swap. */
                 lw      t1, TRAP_FRAME_ORIGINAL_SP(sp)
                 csrw    mscratch, t1
-                lui     a0, 0xD0000
-                lw      a0, 0(a0)               /* SIO->CPUID */
+                csrr    a0, mhartid             /* Same value as SIO->CPUID */
                 la      a1, port_isr_nesting
                 add     a2, a0, a1
                 lbu     a3, 0(a2)
@@ -341,8 +338,7 @@ _exception_entry:
 
                 /* Close the nesting window and restore thread-mode mscratch. */
                 csrci   mstatus, 0x8
-                lui     a0, 0xD0000
-                lw      a0, 0(a0)
+                csrr    a0, mhartid             /* Same value as SIO->CPUID */
                 la      a1, port_isr_nesting
                 add     a2, a0, a1
                 lbu     a3, 0(a2)
@@ -487,7 +483,7 @@ _ext_irq_entry:
                 bnez    a3, .Lnested_ext
 
                 /* Outermost exit — now on thread stack. Check preemption.
-                   a0 = CPUID from NESTING_EXIT (avoids redundant SIO read). */
+                   a0 = CPUID from NESTING_EXIT (avoids a second mhartid read). */
                 la      a1, port_preemption_pending
                 add     a0, a0, a1
                 lbu     a0, 0(a0)

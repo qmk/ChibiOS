@@ -45,13 +45,19 @@
 /**
  * @brief   Number of external interrupt sources.
  * @note    RP2350 has 52 external interrupts (IRQ 0-51).
+ * @note    Must equal the number of Xh3irq lines of the device: the
+ *          interrupt dispatcher indexes the vector table with the IRQ
+ *          number read from MEINEXT and checks the bound only when
+ *          @p CH_DBG_ENABLE_ASSERTS is enabled.
  */
 #define RISCV_NUM_INTERRUPTS        52
 
 /**
  * @brief   Number of cores.
- * @note    The trap handlers index their per-core state by the SIO CPUID
- *          register, also when the kernel runs on a single core.
+ * @note    The trap handlers index their per-core state by the core
+ *          number read from @p mhartid, which returns the same value as
+ *          the SIO CPUID register, also when the kernel runs on a single
+ *          core.
  */
 #define RISCV_NUM_CORES             2
 

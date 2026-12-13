@@ -179,13 +179,15 @@ void _ext_irq_dispatch(void) {
       break;
     }
 
-    irq = (meinext >> 2) & 0x1FFU;
+    /* MEINEXT only shows interrupt lines the core has, and the table has
+       one entry per line (see RISCV_NUM_INTERRUPTS), so the bounds check
+       is only done when CH_DBG_ENABLE_ASSERTS is enabled.*/
+    irq = (meinext & MEINEXT_IRQ_MASK) >> 2;
+    chDbgAssert(irq < RISCV_NUM_INTERRUPTS, "invalid IRQ");
 
-    if (irq < RISCV_NUM_INTERRUPTS) {
-      __asm__ volatile ("csrsi mstatus, 0x8" : : : "memory");
-      _ext_vectors[irq]();
-      __asm__ volatile ("csrci mstatus, 0x8" : : : "memory");
-    }
+    __asm__ volatile ("csrsi mstatus, 0x8" : : : "memory");
+    _ext_vectors[irq]();
+    __asm__ volatile ("csrci mstatus, 0x8" : : : "memory");
   }
 }
 

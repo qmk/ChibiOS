@@ -150,8 +150,7 @@ __port_switch_from_isr:
                    switch resumes through the selected thread's saved
                    continuation, not necessarily through the code below. */
 #if CH_CFG_SMP_MODE == TRUE
-                lui     a5, 0xD0000
-                lw      a5, 0(a5)             /* SIO->CPUID */
+                csrr    a5, mhartid           /* Same value as SIO->CPUID */
                 la      a4, port_preemption_pending
                 add     a5, a5, a4
                 sb      zero, 0(a5)
