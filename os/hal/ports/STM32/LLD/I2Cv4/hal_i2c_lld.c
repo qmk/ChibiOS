@@ -69,6 +69,12 @@
 
 #define I2C_MAX_XFR_BYTES   (I2C_CR2_NBYTES >> I2C_CR2_NBYTES_Pos)
 
+#if defined(HAL_LLD_GET_CNT_VALUE) && defined(HAL_LLD_GET_CNT_FREQUENCY)
+#define I2C_STOP_IDLE_TIMEOUT_US            1000U
+#else
+#define I2C_STOP_IDLE_TIMEOUT_LOOPS         10000U
+#endif
+
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
@@ -261,6 +267,43 @@ static void i2c_lld_setup_tx_transfer(I2CDriver *i2cp) {
      settings.*/
   dp->CR2 = (dp->CR2 & ~(I2C_CR2_NBYTES | I2C_CR2_RELOAD)) | i2cp->config->cr2 |
             (n << I2C_CR2_NBYTES_Pos) | reload;
+}
+
+/**
+ * @brief   Waits for the I2C bus to become idle before disabling the unit.
+ * @details Called under system lock from @p i2c_lld_stop() so an in-flight
+ *          STOP condition can complete on the wire before @p PE is cleared.
+ *          Bounded using the platform timeout counter (or an iteration limit
+ *          where no counter is available) so a stuck or externally busy bus
+ *          never blocks indefinitely.
+ *
+ * @param[in] i2cp      pointer to the @p I2CDriver object
+ *
+ * @notapi
+ */
+static void i2c_lld_wait_bus_idle(I2CDriver *i2cp) {
+  I2C_TypeDef *dp = i2cp->i2c;
+
+  if (((dp->CR1 & I2C_CR1_PE) != 0U) && ((dp->ISR & I2C_ISR_BUSY) != 0U)) {
+#if defined(HAL_LLD_GET_CNT_VALUE) && defined(HAL_LLD_GET_CNT_FREQUENCY)
+    halcnt_t start = halSftGetCounterX();
+    halcnt_t end = start + HAL_SFT_US2CNT(halSftGetCounterFrequencyX(),
+                                          I2C_STOP_IDLE_TIMEOUT_US) +
+                   (halcnt_t)1;
+
+    while ((dp->ISR & I2C_ISR_BUSY) != 0U) {
+      if (!halSftIsCounterWithinX(start, end)) {
+        break;
+      }
+    }
+#else
+    uint32_t loops = I2C_STOP_IDLE_TIMEOUT_LOOPS;
+
+    while (((dp->ISR & I2C_ISR_BUSY) != 0U) && (loops > 0U)) {
+      loops--;
+    }
+#endif
+  }
 }
 
 /**
@@ -745,6 +788,9 @@ void i2c_lld_stop(I2CDriver *i2cp) {
 
   /* If not in stopped state then disables the I2C clock.*/
   if (i2cp->state != I2C_STOP) {
+
+    /* Wait for any in-flight STOP condition to complete on the wire.*/
+    i2c_lld_wait_bus_idle(i2cp);
 
     /* I2C disable.*/
     i2c_lld_abort_operation(i2cp);

@@ -68,6 +68,16 @@ reference the bugs of the former SourceForge tracker.
 
 ### Fixed
 
+- [STM32] STM32 FDCANv1 (G4, H5, U3): stopping one controller stopped the
+  FDCAN clock shared with the running ones, which then neither sent nor
+  received. The clock is now reference-counted, and `canStart()` returns
+  configuration errors and handshake timeouts instead of reporting a start
+  that did not happen
+  ([#807](https://github.com/chibios-upstream/chibios/pull/807)).
+- [STM32] I2Cv4: `i2cStop()` right after a master transfer could cut short
+  the STOP condition still being generated on the bus. The driver now waits,
+  with a bound, for the bus to go idle before disabling the peripheral
+  ([#805](https://github.com/chibios-upstream/chibios/pull/805)).
 - [STM32] `DCTL_TCTL()` in the STM32 OTGv1 `stm32_otg.h` was missing its
   closing parenthesis, so any use of it failed to compile
   ([#734](https://github.com/chibios-upstream/chibios/pull/734)).
