@@ -27,6 +27,12 @@ oslib:
       - 'os/oslib/**'
       - 'test/oslib/**'
 
+arch:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'os/common/ports/**'
+      - 'os/common/startup/**'
+
 # ── HAL ─────────────────────────────────────────────────────────────────────
 hal:
   - changed-files:
@@ -51,6 +57,9 @@ port/STM32:
   - changed-files:
     - any-glob-to-any-file:
       - 'os/hal/ports/STM32/**'
+      - 'os/xhal/ports/STM32/**'
+      - 'os/common/ext/ST/**'
+      - 'os/hal/boards/ST_*/**'
       - 'demos/STM32/**'
       - 'testhal/STM32/**'
 
@@ -66,6 +75,11 @@ port/RP:
     - any-glob-to-any-file:
       - 'os/hal/ports/RP/**'
       - 'os/xhal/ports/RP/**'
+      - 'os/common/ext/RP/**'
+      - 'os/common/ports/RISCV-HAZARD3/**'
+      - 'os/common/startup/RISCV-HAZARD3/**'
+      - 'os/xhal/ports/common/RISCV-HAZARD3/**'
+      - 'os/hal/boards/RP_*/**'
       - 'demos/RP/**'
       - 'testhal/RP/**'
 
@@ -75,6 +89,25 @@ port/SPC5:
       - 'os/hal/ports/SPC5/**'
       - 'demos/SPC5/**'
 
+port/TI:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'os/xhal/ports/TI/**'
+      - 'os/hal/boards/T3_GEM_O1/**'
+      - 'demos/various/RT-XHAL-T3-GEM-O1/**'
+
+port/WCH:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'os/common/ext/WCH/**'
+      - 'os/common/ports/RISCV-QINGKE/**'
+      - 'os/common/startup/RISCV-QINGKE/**'
+      - 'os/xhal/ports/WCH/**'
+      - 'os/xhal/ports/common/RISCV-QINGKE/**'
+      - 'os/hal/boards/WCH_*/**'
+      - 'demos/WCH/**'
+      - 'tools/wch/**'
+
 # ── Sandbox (SB / VIO) ───────────────────────────────────────────────────────
 sandbox:
   - changed-files:
@@ -82,6 +115,12 @@ sandbox:
       - 'os/sb/**'
       - 'testsb/**'
       - 'os/xhal/ports/SB/**'
+
+# ── ELF loader ──────────────────────────────────────────────────────────────
+elf:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'os/elf/**'
 
 # ── VFS ─────────────────────────────────────────────────────────────────────
 vfs:

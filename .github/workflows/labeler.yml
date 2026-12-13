@@ -26,6 +26,7 @@ jobs:
           gh label create "rt"     --color "0075ca" --description "RT RTOS core"        --force --repo "$GITHUB_REPOSITORY"
           gh label create "nil"    --color "0075ca" --description "NIL RTOS core"       --force --repo "$GITHUB_REPOSITORY"
           gh label create "oslib"  --color "0075ca" --description "OSLIB shared modules" --force --repo "$GITHUB_REPOSITORY"
+          gh label create "arch"   --color "0075ca" --description "Kernel architecture ports and start-up code" --force --repo "$GITHUB_REPOSITORY"
 
           # ── HAL (green) ───────────────────────────────────────────────────
           gh label create "hal"    --color "0e8a16" --description "HAL component"       --force --repo "$GITHUB_REPOSITORY"
@@ -36,10 +37,13 @@ jobs:
           gh label create "port/AVR"   --color "006b75" --description "AVR port"    --force --repo "$GITHUB_REPOSITORY"
           gh label create "port/RP"    --color "006b75" --description "RP2xxx port" --force --repo "$GITHUB_REPOSITORY"
           gh label create "port/SPC5"  --color "006b75" --description "SPC5 port"   --force --repo "$GITHUB_REPOSITORY"
+          gh label create "port/TI"    --color "006b75" --description "TI port"     --force --repo "$GITHUB_REPOSITORY"
+          gh label create "port/WCH"   --color "006b75" --description "WCH port"    --force --repo "$GITHUB_REPOSITORY"
 
           # ── Subsystems (orange) ───────────────────────────────────────────
           gh label create "sandbox"    --color "e4900d" --description "SB/VIO sandbox subsystem"    --force --repo "$GITHUB_REPOSITORY"
           gh label create "vfs"        --color "e4900d" --description "VFS/VNS subsystem"           --force --repo "$GITHUB_REPOSITORY"
+          gh label create "elf"        --color "e4900d" --description "ELF loader"                  --force --repo "$GITHUB_REPOSITORY"
           gh label create "ex"         --color "e4900d" --description "EX external-device drivers"  --force --repo "$GITHUB_REPOSITORY"
           gh label create "codegen"    --color "e4900d" --description "FTL templates / code gen"    --force --repo "$GITHUB_REPOSITORY"
 
