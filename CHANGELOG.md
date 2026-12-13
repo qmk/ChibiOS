@@ -8,6 +8,11 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 
 ### Added
 
+- [STM32] I2Cv4: optional `STM32_I2C_WAIT_STOP` setting (default `FALSE`).
+  With it, master transfers return only after the STOP condition has
+  completed on the bus, so the peripheral, its pins or its clock can be
+  changed right after a transfer
+  ([#805](https://github.com/chibios-upstream/chibios/pull/805)).
 - [RISCV] RT and NIL port for the WCH QingKe V3B (CH32V205) and V4C
   (CH32X035, CH32X033) RISC-V cores, `RISCV-QINGKE`: a compact mode, where
   the kernel lock is the global interrupt enable, and on the V3B an advanced
@@ -923,6 +928,10 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 
 ### Fixed
 
+- [STM32] I2Cv4: `i2cStop()` right after a master transfer could cut short
+  the STOP condition still being generated on the bus. The driver now waits,
+  with a bound, for the bus to go idle before disabling the peripheral
+  ([#805](https://github.com/chibios-upstream/chibios/pull/805)).
 - [STM32] STM32 FDCANv1 (G4, H5, U3, U5, C5): stopping one controller
   stopped the FDCAN clock shared with the running ones, which then neither
   sent nor received. The clock is now reference-counted, and `canStart()`
