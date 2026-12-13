@@ -178,6 +178,10 @@ typedef struct {
    * @brief   Data PID used by next transfer.
    */
   uint8_t                       next_pid;
+  /**
+   * @brief   A transfer has been started and its completion is expected.
+   */
+  bool                          armed;
 } rp_usb_ep_side_t;
 
 /**

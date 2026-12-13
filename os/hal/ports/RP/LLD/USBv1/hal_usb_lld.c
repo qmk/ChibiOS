@@ -262,6 +262,14 @@ static uint16_t usb_buffer_next_offset(USBDriver *usbp, uint16_t size, bool is_d
  *          RP2040, where RP2040-E2 makes it unusable on RP2040B0 and
  *          RP2040B1: there the buffer controls are cleared without the
  *          acknowledge.
+ * @note    No completion is expected on endpoint zero from here until the
+ *          upper layer starts the next transfer: the callers clear the
+ *          armed flags of endpoint zero, @p reset_ep0() directly and
+ *          @p usb_lld_reset() through @p usb_lld_init_endpoint(). One
+ *          that the controller raises anyway, for a transaction that
+ *          outlived the revocation, is discarded by
+ *          @p usb_serve_endpoint() if no transfer has been started again
+ *          in its direction by then.
  */
 static void usb_revoke_ep0_buffers(void) {
   const uint32_t available = USB_BUFFER_BUFFER0_AVAILABLE |
@@ -319,6 +327,8 @@ static void reset_ep0(USBDriver *usbp) {
 
   usbp->epc[0]->out_state->next_pid = 1U;
   usbp->epc[0]->in_state->next_pid = 1U;
+  usbp->epc[0]->out_state->armed = false;
+  usbp->epc[0]->in_state->armed = false;
 }
 
 #if (RP_USB_E15_WORKAROUND == TRUE) || defined(__DOXYGEN__)
@@ -547,9 +557,23 @@ static void usb_serve_endpoint(USBDriver *usbp, usbep_t ep, bool is_in) {
     return;
   }
 
+  /* A completion is served only for a transfer that the upper layer has
+     started and that has not been completed or revoked since. Any other
+     one is discarded: the upper layer does not expect it, on endpoint
+     zero it would be served against the state of another transfer. One
+     can be raised by a transaction that the controller completed after
+     its buffer was taken back without the acknowledge, on RP2040 or on
+     RP2350 past the bound of the wait, see usb_revoke_ep0_buffers(). It
+     is discarded only while no transfer has been started again in its
+     direction: a late completion in a direction that the upper layer has
+     already restarted cannot be told apart from the completion of the
+     new transfer and is served as one.*/
   if (is_in) {
     /* IN endpoint */
     iesp = usbp->epc[ep]->in_state;
+    if (!iesp->armed) {
+      return;
+    }
 
     /* txlast is size sent + size of last buffer */
     iesp->txcnt = iesp->txlast;
@@ -559,11 +583,15 @@ static void usb_serve_endpoint(USBDriver *usbp, usbep_t ep, bool is_in) {
       usb_prepare_in_ep(usbp, ep);
     } else {
       /* Transfer complete */
+      iesp->armed = false;
       _usb_isr_invoke_in_cb(usbp, ep);
     }
   } else {
     /* OUT endpoint */
     oesp = usbp->epc[ep]->out_state;
+    if (!oesp->armed) {
+      return;
+    }
 
     /* Length received */
     n = BUF_CTRL(ep).OUT & USB_BUFFER_BUFFER0_TRANS_LENGTH_Msk;
@@ -592,6 +620,7 @@ static void usb_serve_endpoint(USBDriver *usbp, usbep_t ep, bool is_in) {
     /* Short packet or all packets have been received. */
     if (oesp->rxpkts == 0 || n < epcp->out_maxsize) {
       /* Transfer complete */
+      oesp->armed = false;
       _usb_isr_invoke_out_cb(usbp, ep);
     } else {
       /* Receive remained data */
@@ -939,9 +968,11 @@ void usb_lld_init_endpoint(USBDriver *usbp, usbep_t ep) {
         epcp->in_state->hw_buf    = (uint8_t *)&USB_DPSRAM->EP0BUF0;
         epcp->in_state->buf_size  = 64;
         epcp->in_state->next_pid  = 0U;
+        epcp->in_state->armed     = false;
         epcp->out_state->hw_buf   = (uint8_t *)&USB_DPSRAM->EP0BUF0;
         epcp->out_state->buf_size = 64;
         epcp->out_state->next_pid = 0U;
+        epcp->out_state->armed    = false;
         USB->SET.SIECTRL = USB_EP_BUFFER_IRQ_EN;
         return;
     }
@@ -956,6 +987,7 @@ void usb_lld_init_endpoint(USBDriver *usbp, usbep_t ep) {
         buf_ctrl                 = 0U;
         BUF_CTRL(ep).IN          = buf_ctrl;
         epcp->in_state->next_pid = 0U;
+        epcp->in_state->armed    = false;
 
         if (epcp->ep_mode == USB_EP_MODE_TYPE_ISOC) {
             buf_size = usb_isochronous_buffer_size(epcp->in_maxsize);
@@ -975,6 +1007,7 @@ void usb_lld_init_endpoint(USBDriver *usbp, usbep_t ep) {
         buf_ctrl                  = 0U;
         BUF_CTRL(ep).OUT          = buf_ctrl;
         epcp->out_state->next_pid = 0U;
+        epcp->out_state->armed    = false;
 
         if (epcp->ep_mode == USB_EP_MODE_TYPE_ISOC) {
             buf_size = usb_isochronous_buffer_size(epcp->out_maxsize);
@@ -1146,6 +1179,7 @@ void usb_lld_start_out(USBDriver *usbp, usbep_t ep) {
                    usbp->epc[ep]->out_maxsize;
   }
 
+  oesp->armed = true;
   usb_prepare_out_ep(usbp, ep);
 }
 
@@ -1160,6 +1194,7 @@ void usb_lld_start_out(USBDriver *usbp, usbep_t ep) {
 void usb_lld_start_in(USBDriver *usbp, usbep_t ep) {
   USBInEndpointState *iesp = usbp->epc[ep]->in_state;
   iesp->txlast = 0;
+  iesp->armed = true;
 
   /* Prepare IN endpoint. */
   usb_prepare_in_ep(usbp, ep);
