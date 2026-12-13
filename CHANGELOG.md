@@ -8,6 +8,13 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 
 ### Added
 
+- [RISCV] RT and NIL port for the WCH QingKe V3B (CH32V205) and V4C
+  (CH32X035, CH32X033) RISC-V cores, `RISCV-QINGKE`: a compact mode, where
+  the kernel lock is the global interrupt enable, and on the V3B an advanced
+  mode with hardware stacking, interrupt nesting and a fast interrupt class
+  above the kernel lock. Start-up code, linker rules and kernel test
+  applications for both devices are included
+  ([#785](https://github.com/chibios-upstream/chibios/pull/785)).
 - [HAL] Buffered SIO: optional receive readiness watermarks,
   `BSIO_USE_RX_FLOW_CONTROL` (default `FALSE`). An application callback
   is asked to stop the sender before the software receive queue fills,
@@ -916,6 +923,17 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 
 ### Fixed
 
+- [STM32] STM32 FDCANv1 (G4, H5, U3, U5, C5): stopping one controller
+  stopped the FDCAN clock shared with the running ones, which then neither
+  sent nor received. The clock is now reference-counted, and `canStart()`
+  returns configuration errors and handshake timeouts instead of reporting
+  a start that did not happen
+  ([#807](https://github.com/chibios-upstream/chibios/pull/807)).
+- [OOP] The headers of generated classes did not compile as C++: their
+  inline constructors assigned the `void *` returned by the object
+  initializer without a cast. This affected the OOP memory and null
+  streams, the classic HAL xSNOR devices and the VFS drivers
+  ([#789](https://github.com/chibios-upstream/chibios/pull/789)).
 - [RP] RTCv1: an alarm interrupt still pending when the alarm was changed
   acted on the new settings and disabled a newly set one-shot alarm, and
   on the RP2040 the interrupt line, still asserted after the match, called
