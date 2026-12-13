@@ -931,13 +931,15 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 - [STM32] I2Cv4: `i2cStop()` right after a master transfer could cut short
   the STOP condition still being generated on the bus. The driver now waits,
   with a bound, for the bus to go idle before disabling the peripheral
-  ([#805](https://github.com/chibios-upstream/chibios/pull/805)).
+  ([#805](https://github.com/chibios-upstream/chibios/pull/805))
+  *(backported to 21.11.6)*.
 - [STM32] STM32 FDCANv1 (G4, H5, U3, U5, C5): stopping one controller
   stopped the FDCAN clock shared with the running ones, which then neither
   sent nor received. The clock is now reference-counted, and `canStart()`
   returns configuration errors and handshake timeouts instead of reporting
   a start that did not happen
-  ([#807](https://github.com/chibios-upstream/chibios/pull/807)).
+  ([#807](https://github.com/chibios-upstream/chibios/pull/807))
+  *(backported to 21.11.6)*.
 - [OOP] The headers of generated classes did not compile as C++: their
   inline constructors assigned the `void *` returned by the object
   initializer without a cast. This affected the OOP memory and null
