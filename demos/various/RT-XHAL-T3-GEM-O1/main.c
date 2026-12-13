@@ -88,6 +88,14 @@ static const PWMConfig pwm_ecap0_config = {
 };
 
 /*
+ * WDG configuration: 1.3 s timeout, close to the 1.34 s limit of the RTI
+ * at 25 MHz, serviced every 500 ms by the heartbeat thread.
+ */
+static const WDGConfig wdg_config = {
+  .timeout_ms           = 1300U
+};
+
+/*
  * Writes a string to the console, blocking until the last character has
  * left the transmitter.
  */
@@ -911,6 +919,31 @@ static void pwm_probe_servo(void) {
 }
 
 /*
+ * Set once by main() before the heartbeat thread starts.
+ */
+static bool wdg_armed;
+
+/*
+ * Arms the watchdog, the heartbeat thread services it only if the start
+ * succeeded. Once armed it cannot be stopped.
+ */
+static bool wdg_probe_arm(void) {
+  msg_t msg = drvStart(&WDGD1, &wdg_config);
+
+  if (msg == HAL_RET_SUCCESS) {
+    trace_printf("WDG: armed, %u ms timeout, WDSTATUS = 0x%08x\n",
+                 (unsigned)wdg_config.timeout_ms,
+                 (unsigned)wdg_lld_status(&WDGD1));
+  }
+  else {
+    trace_printf("WDG: NOT ARMED, drvStart failed msg=%d\n", (int)msg);
+  }
+  console_write("WDG probe done\r\n");
+
+  return msg == HAL_RET_SUCCESS;
+}
+
+/*
  * Blinker thread, proves the scheduler preempts and the tick advances.
  */
 static THD_WORKING_AREA(waHeartbeat, 512);
@@ -924,8 +957,15 @@ static THD_FUNCTION(heartbeat, arg) {
   while (true) {
     trace_printf("heartbeat %u t=%u ms\n", n, (unsigned)chVTGetSystemTimeX());
     console_write("heartbeat\r\n");
+    if (wdg_armed) {
+      wdgReset(&WDGD1);
+    }
+    chThdSleepMilliseconds(500);
+    if (wdg_armed) {
+      wdgReset(&WDGD1);
+    }
     n++;
-    chThdSleepMilliseconds(1000);
+    chThdSleepMilliseconds(500);
   }
 }
 
@@ -1003,6 +1043,7 @@ int main(void) {
   spi_probe_icm20948();
   i2c_probe_bus();
   pwm_probe_servo();
+  wdg_armed = wdg_probe_arm();
 
   chThdCreateStatic(waHeartbeat, sizeof (waHeartbeat),
                     NORMALPRIO + 1, heartbeat, NULL);

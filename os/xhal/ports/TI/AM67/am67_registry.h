@@ -80,6 +80,8 @@
 /* RTI watchdog attributes.*/
 #define AM67_HAS_MCU_RTI0                   TRUE
 #define AM67_MCU_RTI0_BASE                  0x04880000U
+/* TI-SCI dev 131 clock 0, also measured on hardware.*/
+#define AM67_MCU_RTI0_CLOCK                 25000000U
 
 /* Mailbox attributes.*/
 #define AM67_HAS_MAILBOX0                   TRUE
