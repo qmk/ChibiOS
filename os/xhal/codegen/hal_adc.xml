@@ -520,6 +520,7 @@ return msg;]]></implementation>
               <brief>Stops an ongoing conversion.</brief>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert((self->state == HAL_DRV_STATE_READY) ||
@@ -544,6 +545,7 @@ if (self->state != HAL_DRV_STATE_READY) {
               <brief>Stops an ongoing conversion.</brief>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -666,6 +668,7 @@ return msg;]]></implementation>
               <return>The current cached event flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->events;]]></implementation>
             </method>
             <method name="adcGetAndClearEventsX" ctype="adceventflags_t">
@@ -691,6 +694,7 @@ return flags;]]></implementation>
               <return>The current cached error flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->errors;]]></implementation>
             </method>
             <method name="adcGetAndClearErrorsX" ctype="adcerror_t">
@@ -763,14 +767,17 @@ chSysUnlock();
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
+
 return (const void *)adc_lld_setcfg(self, (const hal_adc_config_t *)config);]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 return (const void *)adc_lld_selcfg(self, cfgnum);]]></implementation>
             </method>
             <method shortname="oncbset">
               <implementation><![CDATA[
+
 adc_lld_set_callback(self, cb);]]></implementation>
             </method>
           </override>
@@ -782,6 +789,7 @@ adc_lld_set_callback(self, cb);]]></implementation>
         <brief>ADC Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 adc_lld_init();]]></implementation>
       </function>
     </functions>

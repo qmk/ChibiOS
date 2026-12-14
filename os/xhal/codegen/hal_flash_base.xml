@@ -260,6 +260,7 @@ self->state = HAL_DRV_STATE_UNINIT;]]></implementation>
               <brief>Waits until the current erase operation is finished.</brief>
               <return>An error code.</return>
               <implementation><![CDATA[
+
 while (true) {
   flash_error_t err;
   unsigned msec;

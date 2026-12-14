@@ -336,6 +336,7 @@ static inline hal_gpt_driver_c *gptObjectInit(hal_gpt_driver_c *self) {
 CC_FORCE_INLINE
 static inline gptcnt_t gptGetIntervalX(void *ip) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   return gpt_lld_get_interval(self);
 }
 
@@ -350,6 +351,7 @@ static inline gptcnt_t gptGetIntervalX(void *ip) {
 CC_FORCE_INLINE
 static inline gptcnt_t gptGetCounterX(void *ip) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   return gpt_lld_get_counter(self);
 }
 /** @} */

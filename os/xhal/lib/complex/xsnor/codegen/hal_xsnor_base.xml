@@ -67,7 +67,7 @@
           </macro>
           <macro name="__xsnor_bus_select">
             <param name="self"></param>
-            <implementation>((void)(self), HAL_RET_SUCCESS)</implementation>
+            <implementation><![CDATA[((void)(self), HAL_RET_SUCCESS)]]></implementation>
           </macro>
           <macro name="__xsnor_bus_release">
             <param name="self"></param>
@@ -646,10 +646,10 @@ else {
                 <retval value="FLASH_NO_ERROR">Operation successful.</retval>
                 <retval value="FLASH_ERROR_HW_FAILURE">If memory mapped mode failed.</retval>
                 <api />
-                <implementation>
+                <implementation><![CDATA[
 flash_error_t err;
 
-chDbgCheck((self != NULL) &amp;&amp; (addrp != NULL));
+chDbgCheck((self != NULL) && (addrp != NULL));
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "invalid state");
 
 __xsnor_bus_acquire(self);
@@ -667,19 +667,20 @@ if (err != FLASH_NO_ERROR) {
   __xsnor_bus_release(self);
 }
 
-return err;</implementation>
+return err;]]></implementation>
               </method>
               <method name="xsnorMemoryUnmap" ctype="void">
                 <brief>Leaves the memory mapped mode.</brief>
                 <api />
-                <implementation>
+                <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == FLASH_MMAP, "invalid state");
 
 xsnor_device_mmap_off(self);
 
 self->state = HAL_DRV_STATE_READY;
-__xsnor_bus_release(self);</implementation>
+__xsnor_bus_release(self);]]></implementation>
               </method>
             </condition>
           </regular>
@@ -867,6 +868,7 @@ return xcfg;]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 (void)self;
 (void)cfgnum;
 

@@ -520,6 +520,7 @@ static inline hal_i2s_driver_c *i2sObjectInit(hal_i2s_driver_c *self) {
 CC_FORCE_INLINE
 static inline i2seventflags_t i2sGetEventsX(void *ip) {
   hal_i2s_driver_c *self = (hal_i2s_driver_c *)ip;
+
   return self->events;
 }
 
@@ -558,6 +559,7 @@ static inline i2seventflags_t i2sGetAndClearEventsX(void *ip,
 CC_FORCE_INLINE
 static inline i2serror_t i2sGetErrorsX(void *ip) {
   hal_i2s_driver_c *self = (hal_i2s_driver_c *)ip;
+
   return self->errors;
 }
 

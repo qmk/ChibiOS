@@ -396,6 +396,7 @@ static inline hal_rtc_driver_c *rtcObjectInit(hal_rtc_driver_c *self) {
 CC_FORCE_INLINE
 static inline rtceventflags_t rtcGetEventsX(void *ip) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   return self->events;
 }
 

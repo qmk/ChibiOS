@@ -338,6 +338,7 @@ const void *__xsnor_setcfg_impl(void *ip, const void *config) {
  */
 const void *__xsnor_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_xsnor_base_c *self = (hal_xsnor_base_c *)ip;
+
   (void)self;
   (void)cfgnum;
 
@@ -875,6 +876,7 @@ flash_error_t xsnorMemoryMap(void *ip, uint8_t **addrp) {
  */
 void xsnorMemoryUnmap(void *ip) {
   hal_xsnor_base_c *self = (hal_xsnor_base_c *)ip;
+
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == FLASH_MMAP, "invalid state");
 

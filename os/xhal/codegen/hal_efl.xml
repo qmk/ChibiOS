@@ -58,6 +58,7 @@ efl_lld_driver_fields;]]></verbatim>
           <override>
             <method shortname="start">
               <implementation><![CDATA[
+
 if (config != NULL) {
   self->config = __efl_setcfg_impl(self, config);
 }
@@ -104,26 +105,32 @@ return NULL;]]></implementation>
             </method>
             <method shortname="read">
               <implementation><![CDATA[
+
 return efl_lld_read(self, offset, n, rp);]]></implementation>
             </method>
             <method shortname="program">
               <implementation><![CDATA[
+
 return efl_lld_program(self, offset, n, pp);]]></implementation>
             </method>
             <method shortname="start_erase_all">
               <implementation><![CDATA[
+
 return efl_lld_start_erase_all(self);]]></implementation>
             </method>
             <method shortname="start_erase_sector">
               <implementation><![CDATA[
+
 return efl_lld_start_erase_sector(self, sector);]]></implementation>
             </method>
             <method shortname="query_erase">
               <implementation><![CDATA[
+
 return efl_lld_query_erase(self, msec);]]></implementation>
             </method>
             <method shortname="verify_erase">
               <implementation><![CDATA[
+
 return efl_lld_verify_erase(self, sector);]]></implementation>
             </method>
           </override>
@@ -135,6 +142,7 @@ return efl_lld_verify_erase(self, sector);]]></implementation>
         <brief>Embedded Flash Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 efl_lld_init();]]></implementation>
       </function>
     </functions>

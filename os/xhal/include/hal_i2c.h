@@ -402,6 +402,7 @@ static inline hal_i2c_driver_c *i2cObjectInit(hal_i2c_driver_c *self) {
 CC_FORCE_INLINE
 static inline i2cflags_t i2cGetErrorsX(void *ip) {
   hal_i2c_driver_c *self = (hal_i2c_driver_c *)ip;
+
   return self->errors;
 }
 
@@ -440,6 +441,7 @@ static inline i2cflags_t i2cGetAndClearErrorsX(void *ip) {
 CC_FORCE_INLINE
 static inline void __i2c_wakeup_isr(void *ip, msg_t msg) {
   hal_i2c_driver_c *self = (hal_i2c_driver_c *)ip;
+
   chSysLockFromISR();
   chThdResumeI(&self->sync_transfer, msg);
   chSysUnlockFromISR();
@@ -451,6 +453,7 @@ static inline void __i2c_wakeup_isr(void *ip, msg_t msg) {
 CC_FORCE_INLINE
 static inline void __i2c_wakeup_isr(void *ip, msg_t msg) {
   hal_i2c_driver_c *self = (hal_i2c_driver_c *)ip;
+
   (void)msg;
 
   __cbdrv_invoke_cb(self);
@@ -470,6 +473,7 @@ static inline void __i2c_wakeup_isr(void *ip, msg_t msg) {
 CC_FORCE_INLINE
 static inline void __i2c_complete_isr(void *ip) {
   hal_i2c_driver_c *self = (hal_i2c_driver_c *)ip;
+
   self->state = HAL_DRV_STATE_READY;
   __i2c_wakeup_isr(self, MSG_OK);
 }
@@ -487,6 +491,7 @@ static inline void __i2c_complete_isr(void *ip) {
 CC_FORCE_INLINE
 static inline void __i2c_error_isr(void *ip) {
   hal_i2c_driver_c *self = (hal_i2c_driver_c *)ip;
+
   self->state = HAL_DRV_STATE_READY;
   __i2c_wakeup_isr(self, MSG_RESET);
 }

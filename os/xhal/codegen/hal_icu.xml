@@ -205,6 +205,7 @@ ICU_DRIVER_EXT_INIT_HOOK(self);
               <brief>Starts the input capture.</brief>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -219,6 +220,7 @@ icu_lld_start_capture(self);]]></implementation>
               <brief>Starts the input capture.</brief>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -260,6 +262,7 @@ return status;]]></implementation>
               <brief>Stops the input capture.</brief>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert((self->state == ICU_WAITING) ||
@@ -274,6 +277,7 @@ self->state = HAL_DRV_STATE_READY;]]></implementation>
               <brief>Stops the input capture.</brief>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -287,6 +291,7 @@ chSysUnlock();]]></implementation>
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert((self->state == ICU_WAITING) ||
@@ -305,6 +310,7 @@ icu_lld_enable_events(self, events);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -318,6 +324,7 @@ chSysUnlock();]]></implementation>
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert((self->state == ICU_WAITING) ||
@@ -335,6 +342,7 @@ icu_lld_disable_events(self, events);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -345,12 +353,14 @@ chSysUnlock();]]></implementation>
               <brief>Enables ICU notifications for all event kinds.</brief>
               <api />
               <implementation><![CDATA[
+
 icuEnableEvents(self, ICU_EVENT_ALL);]]></implementation>
             </method>
             <method name="icuDisableNotifications" ctype="void">
               <brief>Disables ICU notifications.</brief>
               <api />
               <implementation><![CDATA[
+
 icuDisableEvents(self, ICU_EVENT_ALL);]]></implementation>
             </method>
           </regular>
@@ -359,12 +369,14 @@ icuDisableEvents(self, ICU_EVENT_ALL);]]></implementation>
               <brief>Enables ICU notifications for all event kinds.</brief>
               <iclass />
               <implementation><![CDATA[
+
 icuEnableEventsI(self, ICU_EVENT_ALL);]]></implementation>
             </method>
             <method name="icuDisableNotificationsI" ctype="void">
               <brief>Disables ICU notifications.</brief>
               <iclass />
               <implementation><![CDATA[
+
 icuDisableEventsI(self, ICU_EVENT_ALL);]]></implementation>
             </method>
             <method name="icuAreNotificationsEnabledX" ctype="bool">
@@ -372,6 +384,7 @@ icuDisableEventsI(self, ICU_EVENT_ALL);]]></implementation>
               <return>The notifications status.</return>
               <xclass />
               <implementation><![CDATA[
+
 return icu_lld_are_notifications_enabled(self);]]></implementation>
             </method>
             <method name="icuGetWidthX" ctype="icucnt_t">
@@ -379,6 +392,7 @@ return icu_lld_are_notifications_enabled(self);]]></implementation>
               <return>The number of ticks.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->width;]]></implementation>
             </method>
             <method name="icuGetPeriodX" ctype="icucnt_t">
@@ -386,6 +400,7 @@ return self->width;]]></implementation>
               <return>The number of ticks.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->period;]]></implementation>
             </method>
             <method name="icuGetEventsX" ctype="icu_events_t">
@@ -393,6 +408,7 @@ return self->period;]]></implementation>
               <return>The current cached event flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->events;]]></implementation>
             </method>
             <method name="icuGetAndClearEventsX" ctype="icu_events_t">
@@ -450,15 +466,18 @@ self->events = 0U;]]></implementation>
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
+
 return (const void *)icu_lld_setcfg(self,
                                     (const hal_icu_config_t *)config);]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 return (const void *)icu_lld_selcfg(self, cfgnum);]]></implementation>
             </method>
             <method shortname="oncbset">
               <implementation><![CDATA[
+
 icu_lld_set_callback(self, cb);]]></implementation>
             </method>
           </override>
@@ -470,6 +489,7 @@ icu_lld_set_callback(self, cb);]]></implementation>
         <brief>ICU Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 icu_lld_init();]]></implementation>
       </function>
     </functions>

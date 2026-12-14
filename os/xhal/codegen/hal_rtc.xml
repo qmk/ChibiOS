@@ -192,6 +192,7 @@ self->events = 0U;]]></implementation>
                 invalid wakeup configuration.</retval>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -215,6 +216,7 @@ return HAL_RET_CONFIG_ERROR;
                 supported by the low level driver.</retval>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (wakeupspec != NULL));
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -234,6 +236,7 @@ return HAL_RET_CONFIG_ERROR;
               <return>The operation status.</return>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (timespec != NULL));
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -251,6 +254,7 @@ return rtc_lld_set_datetime(self, timespec);]]></implementation>
               <return>The operation status.</return>
               <xclass />
               <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (timespec != NULL));
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -264,6 +268,7 @@ return rtc_lld_get_datetime(self, timespec);]]></implementation>
               <return>The operation status.</return>
               <api />
               <implementation><![CDATA[
+
 return rtcGetDateTimeX(self, timespec);]]></implementation>
             </method>
             <method name="rtcSetTime64" ctype="msg_t">
@@ -314,6 +319,7 @@ return rtcConvertDateTimeToTime64(&dt, timespec);]]></implementation>
               <return>The operation status.</return>
               <api />
               <implementation><![CDATA[
+
 return rtcGetTime64X(self, timespec);]]></implementation>
             </method>
             <method name="rtcSetAlarm" ctype="msg_t">
@@ -327,6 +333,7 @@ return rtcGetTime64X(self, timespec);]]></implementation>
               <return>The operation status.</return>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -347,6 +354,7 @@ return rtc_lld_set_alarm(self, alarm, alarmspec);]]></implementation>
               <return>The operation status.</return>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (alarmspec != NULL));
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -363,6 +371,7 @@ return rtc_lld_get_alarm(self, alarm, alarmspec);]]></implementation>
               <return>The current cached event flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->events;]]></implementation>
             </method>
             <method name="rtcGetAndClearEventsX" ctype="rtceventflags_t">
@@ -412,14 +421,17 @@ rtc_lld_stop(self);]]></implementation>
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
+
 return (const void *)rtc_lld_setcfg(self, (const hal_rtc_config_t *)config);]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 return (const void *)rtc_lld_selcfg(self, cfgnum);]]></implementation>
             </method>
             <method shortname="oncbset">
               <implementation><![CDATA[
+
 rtc_lld_set_callback(self, cb);]]></implementation>
             </method>
           </override>
@@ -435,6 +447,7 @@ extern hal_rtc_driver_c RTCD1;
         <brief>RTC Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 rtc_lld_init();]]></implementation>
       </function>
       <function name="rtcConvertDateTimeToTime64" ctype="msg_t">
@@ -525,6 +538,7 @@ return HAL_RET_SUCCESS;]]></implementation>
         <param name="year" ctype="unsigned" dir="in">Year to be checked.</param>
         <return>The leap-year check result.</return>
         <implementation><![CDATA[
+
 return ((((year % 4U) == 0U) && ((year % 100U) != 0U)) ||
         ((year % 400U) == 0U));]]></implementation>
       </function>

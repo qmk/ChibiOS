@@ -285,6 +285,7 @@ WSPI_DRIVER_EXT_INIT_HOOK(self);
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck((self != NULL) && (cmdp != NULL));
 chDbgCheck((cmdp->cfg & WSPI_CFG_DATA_MODE_MASK) == WSPI_CFG_DATA_MODE_NONE);
@@ -300,6 +301,7 @@ wspi_lld_command(self, cmdp);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (cmdp != NULL));
 
 chSysLock();
@@ -319,6 +321,7 @@ chSysUnlock();]]></implementation>
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck((self != NULL) && (cmdp != NULL) && (n > 0U) && (txbuf != NULL));
 chDbgCheck((cmdp->cfg & WSPI_CFG_DATA_MODE_MASK) != WSPI_CFG_DATA_MODE_NONE);
@@ -340,6 +343,7 @@ wspi_lld_send(self, cmdp, n, txbuf);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (cmdp != NULL) && (n > 0U) && (txbuf != NULL));
 
 chSysLock();
@@ -359,6 +363,7 @@ chSysUnlock();]]></implementation>
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck((self != NULL) && (cmdp != NULL) && (n > 0U) && (rxbuf != NULL));
 chDbgCheck((cmdp->cfg & WSPI_CFG_DATA_MODE_MASK) != WSPI_CFG_DATA_MODE_NONE);
@@ -380,6 +385,7 @@ wspi_lld_receive(self, cmdp, n, rxbuf);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (cmdp != NULL) && (n > 0U) && (rxbuf != NULL));
 
 chSysLock();
@@ -582,6 +588,7 @@ return msg;]]></implementation>
                 </param>
                 <iclass />
                 <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck((self != NULL) && (cmdp != NULL));
 chDbgCheck((cmdp->cfg & WSPI_CFG_DATA_MODE_MASK) != WSPI_CFG_DATA_MODE_NONE);
@@ -600,6 +607,7 @@ wspi_lld_map_flash(self, cmdp, addrp);]]></implementation>
                 </param>
                 <api />
                 <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (cmdp != NULL));
 
 chSysLock();
@@ -610,6 +618,7 @@ chSysUnlock();]]></implementation>
                 <brief>Unmaps a WSPI flash device from memory space.</brief>
                 <iclass />
                 <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == WSPI_STATE_MEMMAP, "not mapped");
@@ -621,6 +630,7 @@ self->state = HAL_DRV_STATE_READY;]]></implementation>
                 <brief>Unmaps a WSPI flash device from memory space.</brief>
                 <api />
                 <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -663,11 +673,13 @@ chSysUnlock();
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
+
 return (const void *)wspi_lld_setcfg(self,
                                      (const hal_wspi_config_t *)config);]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 return (const void *)wspi_lld_selcfg(self, cfgnum);]]></implementation>
             </method>
           </override>
@@ -679,6 +691,7 @@ return (const void *)wspi_lld_selcfg(self, cfgnum);]]></implementation>
         <brief>WSPI Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 wspi_lld_init();]]></implementation>
       </function>
     </functions>

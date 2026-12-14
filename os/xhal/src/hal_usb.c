@@ -1017,6 +1017,7 @@ void usbInit(void) {
  * @iclass
  */
 void _usb_error_i(hal_usb_driver_c *usbp) {
+
 #if USB_USE_SYNCHRONIZATION == TRUE
   unsigned i;
 #endif

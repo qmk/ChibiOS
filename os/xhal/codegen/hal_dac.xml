@@ -343,6 +343,7 @@ self->sync_state = HAL_DRV_STATE_STOP;
               </param>
               <xclass />
               <implementation><![CDATA[
+
 chDbgCheck(channel < (dacchannel_t)DAC_MAX_CHANNELS);
 chDbgAssert((self->state == HAL_DRV_STATE_READY)  ||
               (self->state == HAL_DRV_STATE_ACTIVE) ||
@@ -415,6 +416,7 @@ return msg;]]></implementation>
               <brief>Stops an ongoing DAC conversion.</brief>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert((self->state == HAL_DRV_STATE_READY)  ||
@@ -437,6 +439,7 @@ if (self->state != HAL_DRV_STATE_READY) {
               <brief>Stops an ongoing DAC conversion.</brief>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -554,6 +557,7 @@ return msg;]]></implementation>
               <return>The current cached event flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->events;]]></implementation>
             </method>
             <method name="dacGetAndClearEventsX" ctype="daceventflags_t">
@@ -579,6 +583,7 @@ return flags;]]></implementation>
               <return>The current cached error flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->errors;]]></implementation>
             </method>
             <method name="dacGetAndClearErrorsX" ctype="dacerror_t">
@@ -639,15 +644,18 @@ self->errors  = 0U;]]></implementation>
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
+
 return (const void *)dac_lld_setcfg(self,
                                     (const hal_dac_config_t *)config);]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 return (const void *)dac_lld_selcfg(self, cfgnum);]]></implementation>
             </method>
             <method shortname="oncbset">
               <implementation><![CDATA[
+
 dac_lld_set_callback(self, cb);]]></implementation>
             </method>
           </override>
@@ -659,6 +667,7 @@ dac_lld_set_callback(self, cb);]]></implementation>
         <brief>DAC Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 dac_lld_init();]]></implementation>
       </function>
     </functions>

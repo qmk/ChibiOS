@@ -375,6 +375,7 @@ void __flash_dispose_impl(void *ip) {
  */
 flash_error_t flashWaitErase(void *ip) {
   hal_flash_base_c *self = (hal_flash_base_c *)ip;
+
   while (true) {
     flash_error_t err;
     unsigned msec;

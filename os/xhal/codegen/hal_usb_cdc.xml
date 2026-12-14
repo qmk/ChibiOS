@@ -229,7 +229,9 @@ cdcsvc_set_default_linecoding(self);]]></implementation>
                 endpoints have been initialized and the service state marked
                 connected.]]></details>
               <iclass />
-              <implementation><![CDATA[(void)self;]]></implementation>
+              <implementation><![CDATA[
+
+(void)self;]]></implementation>
             </method>
             <method name="usbCdcServiceOnDisconnectedI" shortname="disconnected"
               ctype="void">
@@ -237,19 +239,25 @@ cdcsvc_set_default_linecoding(self);]]></implementation>
               <details><![CDATA[Called with the system lock held after the CDC
                 service has been marked disconnected.]]></details>
               <iclass />
-              <implementation><![CDATA[(void)self;]]></implementation>
+              <implementation><![CDATA[
+
+(void)self;]]></implementation>
             </method>
             <method name="usbCdcServiceOnWakeupHookI" shortname="wakehook"
               ctype="void">
               <brief>Derived hook after bus wake-up.</brief>
               <iclass />
-              <implementation><![CDATA[(void)self;]]></implementation>
+              <implementation><![CDATA[
+
+(void)self;]]></implementation>
             </method>
             <method name="usbCdcServiceOnSOFHookI" shortname="sofhook"
               ctype="void">
               <brief>Derived hook on each SOF notification.</brief>
               <iclass />
-              <implementation><![CDATA[(void)self;]]></implementation>
+              <implementation><![CDATA[
+
+(void)self;]]></implementation>
             </method>
             <method name="usbCdcServiceOnDataTransmittedI"
               shortname="data_transmitted" ctype="void">
@@ -257,6 +265,7 @@ cdcsvc_set_default_linecoding(self);]]></implementation>
               <param name="ep" ctype="usbep_t" dir="in">Endpoint number.</param>
               <iclass />
               <implementation><![CDATA[
+
 (void)self;
 (void)ep;]]></implementation>
             </method>
@@ -266,6 +275,7 @@ cdcsvc_set_default_linecoding(self);]]></implementation>
               <param name="ep" ctype="usbep_t" dir="in">Endpoint number.</param>
               <iclass />
               <implementation><![CDATA[
+
 (void)self;
 (void)ep;]]></implementation>
             </method>
@@ -275,18 +285,22 @@ cdcsvc_set_default_linecoding(self);]]></implementation>
               <param name="ep" ctype="usbep_t" dir="in">Endpoint number.</param>
               <iclass />
               <implementation><![CDATA[
+
 (void)self;
 (void)ep;]]></implementation>
             </method>
             <method name="usbCdcServiceOnControlLineState"
               shortname="control_line_state" ctype="void">
               <brief>Derived hook after control line state changes.</brief>
-              <implementation><![CDATA[(void)self;]]></implementation>
+              <implementation><![CDATA[
+
+(void)self;]]></implementation>
             </method>
           </virtual>
           <override>
             <method shortname="bind">
               <implementation><![CDATA[
+
 if ((self->state != USB_CDC_SERVICE_READY) || (binderp == NULL)) {
   return HAL_RET_INV_STATE;
 }
@@ -298,15 +312,18 @@ return HAL_RET_SUCCESS;]]></implementation>
             </method>
             <method shortname="unbind">
               <implementation><![CDATA[
+
 self->connected = false;]]></implementation>
             </method>
             <method shortname="reset">
               <implementation><![CDATA[
+
 self->connected = false;
 usbCdcServiceOnDisconnectedI(self);]]></implementation>
             </method>
             <method shortname="configure">
               <implementation><![CDATA[
+
 chDbgAssert(self->state == USB_CDC_SERVICE_READY, "service not started");
 
 usbInitEndpointI(self->config->usbp, self->config->bulk_in,
@@ -324,25 +341,30 @@ usbCdcServiceOnConfiguredI(self);]]></implementation>
             </method>
             <method shortname="unconfigure">
               <implementation><![CDATA[
+
 self->connected = false;
 usbCdcServiceOnDisconnectedI(self);]]></implementation>
             </method>
             <method shortname="suspend">
               <implementation><![CDATA[
+
 self->connected = false;
 usbCdcServiceOnDisconnectedI(self);]]></implementation>
             </method>
             <method shortname="wakeup">
               <implementation><![CDATA[
+
 self->connected = true;
 usbCdcServiceOnWakeupHookI(self);]]></implementation>
             </method>
             <method shortname="sof">
               <implementation><![CDATA[
+
 usbCdcServiceOnSOFHookI(self);]]></implementation>
             </method>
             <method shortname="in">
               <implementation><![CDATA[
+
 if ((self->config != NULL) && (ep == self->config->bulk_in)) {
   usbCdcServiceOnDataTransmittedI(self, ep);
 }
@@ -353,6 +375,7 @@ else if ((self->config != NULL) && (self->config->int_in > 0U) &&
             </method>
             <method shortname="out">
               <implementation><![CDATA[
+
 if ((self->config != NULL) && (ep == self->config->bulk_out)) {
   usbCdcServiceOnDataReceivedI(self, ep);
 }]]></implementation>
@@ -567,6 +590,7 @@ return self->connected;]]></implementation>
       <function name="cdcsvc_set_default_linecoding" ctype="void">
         <param name="self" ctype="hal_usb_cdc_service_c *" dir="both"></param>
         <implementation><![CDATA[
+
 self->linecoding.dwDTERate[0] = (uint8_t)(CDC_DEFAULT_DTE_RATE);
 self->linecoding.dwDTERate[1] = (uint8_t)(CDC_DEFAULT_DTE_RATE >> 8);
 self->linecoding.dwDTERate[2] = (uint8_t)(CDC_DEFAULT_DTE_RATE >> 16);

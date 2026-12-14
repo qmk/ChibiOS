@@ -552,6 +552,7 @@ static inline hal_dac_driver_c *dacObjectInit(hal_dac_driver_c *self) {
 CC_FORCE_INLINE
 static inline daceventflags_t dacGetEventsX(void *ip) {
   hal_dac_driver_c *self = (hal_dac_driver_c *)ip;
+
   return self->events;
 }
 
@@ -590,6 +591,7 @@ static inline daceventflags_t dacGetAndClearEventsX(void *ip,
 CC_FORCE_INLINE
 static inline dacerror_t dacGetErrorsX(void *ip) {
   hal_dac_driver_c *self = (hal_dac_driver_c *)ip;
+
   return self->errors;
 }
 

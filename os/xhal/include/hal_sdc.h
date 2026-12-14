@@ -681,6 +681,7 @@ static inline hal_sdc_driver_c *sdcObjectInit(hal_sdc_driver_c *self) {
 CC_FORCE_INLINE
 static inline sdcflags_t sdcGetErrorsX(void *ip) {
   hal_sdc_driver_c *self = (hal_sdc_driver_c *)ip;
+
   return self->errors;
 }
 

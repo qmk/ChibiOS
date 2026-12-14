@@ -169,6 +169,7 @@ typedef enum {
  * @return                      The error check result.
  */
 static bool sdc_r1_error(uint32_t resp) {
+
   return ((resp & MMCSD_R1_ERROR_MASK) != 0U);
 }
 
@@ -238,6 +239,7 @@ static uint32_t sdc_get_capacity(const uint32_t *csd) {
  * @return                      The card capacity in logical blocks.
  */
 static uint32_t sdc_get_capacity_ext(const uint8_t *ext_csd) {
+
   chDbgCheck(ext_csd != NULL);
 
   return ((uint32_t)ext_csd[215] << 24U) +
@@ -364,6 +366,7 @@ static bool sdc_sd_init(hal_sdc_driver_c *sdcp) {
  */
 static uint32_t sdc_mmc_cmd6_construct(mmc_switch_t access, uint32_t idx,
                                        uint32_t value, uint32_t cmd_set) {
+
   chDbgAssert(idx <= 191U, "field is not writable");
   chDbgAssert(cmd_set < 8U, "field has only 3 bits");
 
@@ -611,6 +614,7 @@ static bool _sdc_wait_for_transfer_state_nocrc(hal_sdc_driver_c *sdcp) {
  */
 static bool sdc_sync_read_aligned(hal_sdc_driver_c *sdcp, uint32_t startblk,
                                   uint8_t *buf, uint32_t n) {
+
   if (sdcStartRead(sdcp, startblk, buf, n) != HAL_RET_SUCCESS) {
     return HAL_FAILED;
   }
@@ -635,6 +639,7 @@ static bool sdc_sync_read_aligned(hal_sdc_driver_c *sdcp, uint32_t startblk,
  */
 static bool sdc_sync_write_aligned(hal_sdc_driver_c *sdcp, uint32_t startblk,
                                    const uint8_t *buf, uint32_t n) {
+
   if (sdcStartWrite(sdcp, startblk, buf, n) != HAL_RET_SUCCESS) {
     return HAL_FAILED;
   }
@@ -657,6 +662,7 @@ static bool sdc_sync_write_aligned(hal_sdc_driver_c *sdcp, uint32_t startblk,
  * @init
  */
 void sdcInit(void) {
+
   sdc_lld_init();
 }
 
@@ -929,6 +935,7 @@ void __sdc_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__sdc_setcfg_impl(void *ip, const void *config) {
   hal_sdc_driver_c *self = (hal_sdc_driver_c *)ip;
+
   return (const void *)sdc_lld_setcfg(self, (const hal_sdc_config_t *)config);
 }
 
@@ -941,6 +948,7 @@ const void *__sdc_setcfg_impl(void *ip, const void *config) {
  */
 const void *__sdc_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_sdc_driver_c *self = (hal_sdc_driver_c *)ip;
+
   return (const void *)sdc_lld_selcfg(self, cfgnum);
 }
 
@@ -953,6 +961,7 @@ const void *__sdc_selcfg_impl(void *ip, unsigned cfgnum) {
  */
 void __sdc_oncbset_impl(void *ip, drv_cb_t cb) {
   hal_sdc_driver_c *self = (hal_sdc_driver_c *)ip;
+
   sdc_lld_set_callback(self, cb);
 }
 /** @} */
@@ -1116,6 +1125,7 @@ bool sdcConnect(void *ip) {
  */
 bool sdcDisconnect(void *ip) {
   hal_sdc_driver_c *self = (hal_sdc_driver_c *)ip;
+
   chDbgCheck(self != NULL);
   chDbgAssert((self->state == HAL_DRV_STATE_ACTIVE) ||
                 (self->state == HAL_DRV_STATE_READY),
@@ -1325,6 +1335,7 @@ msg_t sdcSynchronize(void *ip, sysinterval_t timeout) {
  */
 bool sdcRead(void *ip, uint32_t startblk, uint8_t *buf, uint32_t n) {
   hal_sdc_driver_c *self = (hal_sdc_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (buf != NULL) && (n > 0U));
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "invalid state");
 
@@ -1369,6 +1380,7 @@ bool sdcRead(void *ip, uint32_t startblk, uint8_t *buf, uint32_t n) {
  */
 bool sdcWrite(void *ip, uint32_t startblk, const uint8_t *buf, uint32_t n) {
   hal_sdc_driver_c *self = (hal_sdc_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (buf != NULL) && (n > 0U));
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "invalid state");
 
@@ -1461,6 +1473,7 @@ bool sdcSync(void *ip) {
  */
 bool sdcGetInfo(void *ip, hal_blk_info_t *bdip) {
   hal_sdc_driver_c *self = (hal_sdc_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (bdip != NULL));
 
   if (self->state != HAL_DRV_STATE_READY) {

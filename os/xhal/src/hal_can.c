@@ -61,6 +61,7 @@
  * @init
  */
 void canInit(void) {
+
   can_lld_init();
 }
 
@@ -186,6 +187,7 @@ void __can_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__can_setcfg_impl(void *ip, const void *config) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   return (const void *)can_lld_setcfg(self,
                                       (const hal_can_config_t *)config);
 }
@@ -199,6 +201,7 @@ const void *__can_setcfg_impl(void *ip, const void *config) {
  */
 const void *__can_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   return (const void *)can_lld_selcfg(self, cfgnum);
 }
 
@@ -211,6 +214,7 @@ const void *__can_selcfg_impl(void *ip, unsigned cfgnum) {
  */
 void __can_oncbset_impl(void *ip, drv_cb_t cb) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   can_lld_set_callback(self, cb);
 }
 /** @} */
@@ -246,6 +250,7 @@ const struct hal_can_driver_vmt __hal_can_driver_vmt = {
  */
 bool canTryTransmitI(void *ip, canmbx_t mailbox, const CANTxFrame *ctfp) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck((self != NULL) && (ctfp != NULL) &&
                (mailbox <= (canmbx_t)CAN_TX_MAILBOXES));
@@ -276,6 +281,7 @@ bool canTryTransmitI(void *ip, canmbx_t mailbox, const CANTxFrame *ctfp) {
  */
 bool canTryReceiveI(void *ip, canmbx_t mailbox, CANRxFrame *crfp) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck((self != NULL) && (crfp != NULL) &&
                (mailbox <= (canmbx_t)CAN_RX_MAILBOXES));
@@ -302,6 +308,7 @@ bool canTryReceiveI(void *ip, canmbx_t mailbox, CANRxFrame *crfp) {
  */
 void canTryAbortX(void *ip, canmbx_t mailbox) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   chDbgCheck((self != NULL) &&
                (mailbox != CAN_ANY_MAILBOX) &&
                (mailbox <= (canmbx_t)CAN_TX_MAILBOXES));
@@ -324,6 +331,7 @@ void canTryAbortX(void *ip, canmbx_t mailbox) {
 msg_t canTransmitTimeout(void *ip, canmbx_t mailbox, const CANTxFrame *ctfp,
                          sysinterval_t timeout) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (ctfp != NULL) &&
                (mailbox <= (canmbx_t)CAN_TX_MAILBOXES));
 
@@ -360,6 +368,7 @@ msg_t canTransmitTimeout(void *ip, canmbx_t mailbox, const CANTxFrame *ctfp,
 msg_t canReceiveTimeout(void *ip, canmbx_t mailbox, CANRxFrame *crfp,
                         sysinterval_t timeout) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (crfp != NULL) &&
                (mailbox <= (canmbx_t)CAN_RX_MAILBOXES));
 
@@ -393,6 +402,7 @@ msg_t canReceiveTimeout(void *ip, canmbx_t mailbox, CANRxFrame *crfp,
  */
 void canSleep(void *ip) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -416,6 +426,7 @@ void canSleep(void *ip) {
  */
 void canWakeup(void *ip) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();

@@ -560,6 +560,7 @@ return HAL_FAILED;]]></implementation>
               <retval value="true">Operation failed.</retval>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 chDbgAssert((self->state == HAL_DRV_STATE_ACTIVE) ||
               (self->state == HAL_DRV_STATE_READY),
@@ -750,6 +751,7 @@ return msg;]]></implementation>
                 <retval value="true">Operation failed.</retval>
                 <api />
                 <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (buf != NULL) && (n > 0U));
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "invalid state");
 
@@ -794,6 +796,7 @@ return sdc_sync_read_aligned(self, startblk, buf, n);]]></implementation>
                 <retval value="true">Operation failed.</retval>
                 <api />
                 <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (buf != NULL) && (n > 0U));
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "invalid state");
 
@@ -870,6 +873,7 @@ return result;]]></implementation>
               <retval value="true">Operation failed.</retval>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (bdip != NULL));
 
 if (self->state != HAL_DRV_STATE_READY) {
@@ -953,6 +957,7 @@ return HAL_FAILED;]]></implementation>
               <return>The current cached error flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->errors;]]></implementation>
             </method>
             <method name="sdcGetAndClearErrorsX" ctype="sdcflags_t">
@@ -1019,14 +1024,17 @@ chSysUnlock();
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
+
 return (const void *)sdc_lld_setcfg(self, (const hal_sdc_config_t *)config);]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 return (const void *)sdc_lld_selcfg(self, cfgnum);]]></implementation>
             </method>
             <method shortname="oncbset">
               <implementation><![CDATA[
+
 sdc_lld_set_callback(self, cb);]]></implementation>
             </method>
           </override>
@@ -1047,6 +1055,7 @@ extern hal_sdc_driver_c SDCD2;
         <brief>SDC Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 sdc_lld_init();]]></implementation>
       </function>
     </functions>
@@ -1135,6 +1144,7 @@ typedef enum {
         <param name="resp" ctype="uint32_t" dir="in">Response word.</param>
         <return>The error check result.</return>
         <implementation><![CDATA[
+
 return ((resp & MMCSD_R1_ERROR_MASK) != 0U);]]></implementation>
       </function>
       <function name="sdc_get_slice" ctype="uint32_t">
@@ -1196,6 +1206,7 @@ return 0U;]]></implementation>
         </param>
         <return>The card capacity in logical blocks.</return>
         <implementation><![CDATA[
+
 chDbgCheck(ext_csd != NULL);
 
 return ((uint32_t)ext_csd[215] << 24U) +
@@ -1315,6 +1326,7 @@ return HAL_SUCCESS;]]></implementation>
         <param name="cmd_set" ctype="uint32_t" dir="in">Command set.</param>
         <return>The CMD6 argument.</return>
         <implementation><![CDATA[
+
 chDbgAssert(idx <= 191U, "field is not writable");
 chDbgAssert(cmd_set < 8U, "field has only 3 bits");
 
@@ -1555,6 +1567,7 @@ while (true) {
           <retval value="false">Operation succeeded.</retval>
           <retval value="true">Operation failed.</retval>
           <implementation><![CDATA[
+
 if (sdcStartRead(sdcp, startblk, buf, n) != HAL_RET_SUCCESS) {
   return HAL_FAILED;
 }
@@ -1583,6 +1596,7 @@ return HAL_SUCCESS;]]></implementation>
           <retval value="false">Operation succeeded.</retval>
           <retval value="true">Operation failed.</retval>
           <implementation><![CDATA[
+
 if (sdcStartWrite(sdcp, startblk, buf, n) != HAL_RET_SUCCESS) {
   return HAL_FAILED;
 }

@@ -61,6 +61,7 @@
  * @init
  */
 void trngInit(void) {
+
   trng_lld_init();
 }
 
@@ -118,6 +119,7 @@ void __trng_dispose_impl(void *ip) {
  */
 msg_t __trng_start_impl(void *ip, const void *config) {
   hal_trng_driver_c *self = (hal_trng_driver_c *)ip;
+
   if (config != NULL) {
     self->config = __trng_setcfg_impl(self, config);
   }
@@ -157,6 +159,7 @@ void __trng_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__trng_setcfg_impl(void *ip, const void *config) {
   hal_trng_driver_c *self = (hal_trng_driver_c *)ip;
+
   return trng_lld_setcfg(self, (const hal_trng_config_t *)config);
 }
 
@@ -169,6 +172,7 @@ const void *__trng_setcfg_impl(void *ip, const void *config) {
  */
 const void *__trng_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_trng_driver_c *self = (hal_trng_driver_c *)ip;
+
   return trng_lld_selcfg(self, cfgnum);
 }
 /** @} */

@@ -61,6 +61,7 @@
  * @init
  */
 void icuInit(void) {
+
   icu_lld_init();
 }
 
@@ -176,6 +177,7 @@ void __icu_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__icu_setcfg_impl(void *ip, const void *config) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   return (const void *)icu_lld_setcfg(self,
                                       (const hal_icu_config_t *)config);
 }
@@ -189,6 +191,7 @@ const void *__icu_setcfg_impl(void *ip, const void *config) {
  */
 const void *__icu_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   return (const void *)icu_lld_selcfg(self, cfgnum);
 }
 
@@ -201,6 +204,7 @@ const void *__icu_selcfg_impl(void *ip, unsigned cfgnum) {
  */
 void __icu_oncbset_impl(void *ip, drv_cb_t cb) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   icu_lld_set_callback(self, cb);
 }
 /** @} */
@@ -231,6 +235,7 @@ const struct hal_icu_driver_vmt __hal_icu_driver_vmt = {
  */
 void icuStartCaptureI(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -251,6 +256,7 @@ void icuStartCaptureI(void *ip) {
  */
 void icuStartCapture(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -304,6 +310,7 @@ bool icuWaitCapture(void *ip) {
  */
 void icuStopCaptureI(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert((self->state == ICU_WAITING) ||
@@ -324,6 +331,7 @@ void icuStopCaptureI(void *ip) {
  */
 void icuStopCapture(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -341,6 +349,7 @@ void icuStopCapture(void *ip) {
  */
 void icuEnableEventsI(void *ip, icu_events_t events) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert((self->state == ICU_WAITING) ||
@@ -363,6 +372,7 @@ void icuEnableEventsI(void *ip, icu_events_t events) {
  */
 void icuEnableEvents(void *ip, icu_events_t events) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -380,6 +390,7 @@ void icuEnableEvents(void *ip, icu_events_t events) {
  */
 void icuDisableEventsI(void *ip, icu_events_t events) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert((self->state == ICU_WAITING) ||
@@ -401,6 +412,7 @@ void icuDisableEventsI(void *ip, icu_events_t events) {
  */
 void icuDisableEvents(void *ip, icu_events_t events) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -417,6 +429,7 @@ void icuDisableEvents(void *ip, icu_events_t events) {
  */
 void icuEnableNotifications(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   icuEnableEvents(self, ICU_EVENT_ALL);
 }
 
@@ -429,6 +442,7 @@ void icuEnableNotifications(void *ip) {
  */
 void icuDisableNotifications(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   icuDisableEvents(self, ICU_EVENT_ALL);
 }
 /** @} */

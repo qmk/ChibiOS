@@ -407,6 +407,7 @@ static inline hal_icu_driver_c *icuObjectInit(hal_icu_driver_c *self) {
 CC_FORCE_INLINE
 static inline void icuEnableNotificationsI(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   icuEnableEventsI(self, ICU_EVENT_ALL);
 }
 
@@ -420,6 +421,7 @@ static inline void icuEnableNotificationsI(void *ip) {
 CC_FORCE_INLINE
 static inline void icuDisableNotificationsI(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   icuDisableEventsI(self, ICU_EVENT_ALL);
 }
 
@@ -434,6 +436,7 @@ static inline void icuDisableNotificationsI(void *ip) {
 CC_FORCE_INLINE
 static inline bool icuAreNotificationsEnabledX(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   return icu_lld_are_notifications_enabled(self);
 }
 
@@ -448,6 +451,7 @@ static inline bool icuAreNotificationsEnabledX(void *ip) {
 CC_FORCE_INLINE
 static inline icucnt_t icuGetWidthX(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   return self->width;
 }
 
@@ -462,6 +466,7 @@ static inline icucnt_t icuGetWidthX(void *ip) {
 CC_FORCE_INLINE
 static inline icucnt_t icuGetPeriodX(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   return self->period;
 }
 
@@ -476,6 +481,7 @@ static inline icucnt_t icuGetPeriodX(void *ip) {
 CC_FORCE_INLINE
 static inline icu_events_t icuGetEventsX(void *ip) {
   hal_icu_driver_c *self = (hal_icu_driver_c *)ip;
+
   return self->events;
 }
 

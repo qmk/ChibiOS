@@ -992,6 +992,7 @@ if (self->sync_state == state) {
                 state, @p HAL_DRV_STATE_HALF or @p HAL_DRV_STATE_FULL.</param>
               <notapi />
               <implementation><![CDATA[
+
 #if (SPI_SUPPORTS_CIRCULAR == TRUE) && (SPI_USE_SYNCHRONIZATION == TRUE)
 uint32_t sequence = self->sequence;
 #endif

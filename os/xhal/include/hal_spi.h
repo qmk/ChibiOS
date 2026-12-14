@@ -694,6 +694,7 @@ static inline void __spi_wakeup_state_i(void *ip, driver_state_t state) {
 CC_FORCE_INLINE
 static inline void __spi_isr_buffer_code_i(void *ip, driver_state_t state) {
   hal_spi_driver_c *self = (hal_spi_driver_c *)ip;
+
 #if (SPI_SUPPORTS_CIRCULAR == TRUE) && (SPI_USE_SYNCHRONIZATION == TRUE)
   uint32_t sequence = self->sequence;
 #endif

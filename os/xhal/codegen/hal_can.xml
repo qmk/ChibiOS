@@ -345,6 +345,7 @@ CAN_DRIVER_EXT_INIT_HOOK(self);
               <retval value="true">If the mailbox is full.</retval>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck((self != NULL) && (ctfp != NULL) &&
              (mailbox <= (canmbx_t)CAN_TX_MAILBOXES));
@@ -373,6 +374,7 @@ return false;]]></implementation>
               <retval value="true">If the mailbox is empty.</retval>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck((self != NULL) && (crfp != NULL) &&
              (mailbox <= (canmbx_t)CAN_RX_MAILBOXES));
@@ -395,6 +397,7 @@ return false;]]></implementation>
               </param>
               <xclass />
               <implementation><![CDATA[
+
 chDbgCheck((self != NULL) &&
              (mailbox != CAN_ANY_MAILBOX) &&
              (mailbox <= (canmbx_t)CAN_TX_MAILBOXES));
@@ -416,6 +419,7 @@ can_lld_abort(self, mailbox);]]></implementation>
                 <return>The operation status.</return>
                 <api />
                 <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (ctfp != NULL) &&
              (mailbox <= (canmbx_t)CAN_TX_MAILBOXES));
 
@@ -451,6 +455,7 @@ return MSG_OK;]]></implementation>
                 <return>The operation status.</return>
                 <api />
                 <implementation><![CDATA[
+
 chDbgCheck((self != NULL) && (crfp != NULL) &&
              (mailbox <= (canmbx_t)CAN_RX_MAILBOXES));
 
@@ -478,6 +483,7 @@ return MSG_OK;]]></implementation>
                 <brief>Enters CAN sleep mode.</brief>
                 <api />
                 <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -495,6 +501,7 @@ chSysUnlock();]]></implementation>
                 <brief>Forces CAN wakeup from sleep mode.</brief>
                 <api />
                 <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -521,6 +528,7 @@ chSysUnlock();]]></implementation>
               <return>The current cached event flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->events;]]></implementation>
             </method>
             <method name="canGetAndClearEventsX" ctype="can_events_t">
@@ -643,15 +651,18 @@ chSysUnlock();
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
+
 return (const void *)can_lld_setcfg(self,
                                     (const hal_can_config_t *)config);]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 return (const void *)can_lld_selcfg(self, cfgnum);]]></implementation>
             </method>
             <method shortname="oncbset">
               <implementation><![CDATA[
+
 can_lld_set_callback(self, cb);]]></implementation>
             </method>
           </override>
@@ -663,6 +674,7 @@ can_lld_set_callback(self, cb);]]></implementation>
         <brief>CAN Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 can_lld_init();]]></implementation>
       </function>
     </functions>

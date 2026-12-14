@@ -344,6 +344,7 @@ return msg;]]></implementation>
               <brief>Stops the ongoing I2S data exchange.</brief>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert((self->state == HAL_DRV_STATE_READY)  ||
@@ -363,6 +364,7 @@ if (self->state != HAL_DRV_STATE_READY) {
               <brief>Stops the ongoing I2S data exchange.</brief>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -449,6 +451,7 @@ return msg;]]></implementation>
               <return>The current cached event flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->events;]]></implementation>
             </method>
             <method name="i2sGetAndClearEventsX" ctype="i2seventflags_t">
@@ -474,6 +477,7 @@ return flags;]]></implementation>
               <return>The current cached error flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->errors;]]></implementation>
             </method>
             <method name="i2sGetAndClearErrorsX" ctype="i2serror_t">
@@ -498,6 +502,7 @@ return errors;]]></implementation>
           <override>
             <method shortname="start">
               <implementation><![CDATA[
+
 if (config != NULL) {
   self->config = __i2s_setcfg_impl(self, config);
   if (self->config == NULL) {
@@ -525,11 +530,13 @@ self->errors = I2S_NO_ERROR;]]></implementation>
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
+
 return (const void *)i2s_lld_setcfg(self,
                                     (const hal_i2s_config_t *)config);]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 return (const void *)i2s_lld_selcfg(self, cfgnum);]]></implementation>
             </method>
           </override>
@@ -541,6 +548,7 @@ return (const void *)i2s_lld_selcfg(self, cfgnum);]]></implementation>
         <brief>I2S Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 i2s_lld_init();]]></implementation>
       </function>
     </functions>

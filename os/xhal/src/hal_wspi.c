@@ -83,6 +83,7 @@ static bool wspi_status_match(const wspi_status_poll_t *pollp) {
  * @init
  */
 void wspiInit(void) {
+
   wspi_lld_init();
 }
 
@@ -196,6 +197,7 @@ void __wspi_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__wspi_setcfg_impl(void *ip, const void *config) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   return (const void *)wspi_lld_setcfg(self,
                                        (const hal_wspi_config_t *)config);
 }
@@ -209,6 +211,7 @@ const void *__wspi_setcfg_impl(void *ip, const void *config) {
  */
 const void *__wspi_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   return (const void *)wspi_lld_selcfg(self, cfgnum);
 }
 /** @} */
@@ -240,6 +243,7 @@ const struct hal_wspi_driver_vmt __hal_wspi_driver_vmt = {
  */
 void wspiStartCommandI(void *ip, const wspi_command_t *cmdp) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck((self != NULL) && (cmdp != NULL));
   chDbgCheck((cmdp->cfg & WSPI_CFG_DATA_MODE_MASK) == WSPI_CFG_DATA_MODE_NONE);
@@ -259,6 +263,7 @@ void wspiStartCommandI(void *ip, const wspi_command_t *cmdp) {
  */
 void wspiStartCommand(void *ip, const wspi_command_t *cmdp) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (cmdp != NULL));
 
   chSysLock();
@@ -279,6 +284,7 @@ void wspiStartCommand(void *ip, const wspi_command_t *cmdp) {
 void wspiStartSendI(void *ip, const wspi_command_t *cmdp, size_t n,
                     const uint8_t *txbuf) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck((self != NULL) && (cmdp != NULL) && (n > 0U) && (txbuf != NULL));
   chDbgCheck((cmdp->cfg & WSPI_CFG_DATA_MODE_MASK) != WSPI_CFG_DATA_MODE_NONE);
@@ -301,6 +307,7 @@ void wspiStartSendI(void *ip, const wspi_command_t *cmdp, size_t n,
 void wspiStartSend(void *ip, const wspi_command_t *cmdp, size_t n,
                    const uint8_t *txbuf) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (cmdp != NULL) && (n > 0U) && (txbuf != NULL));
 
   chSysLock();
@@ -321,6 +328,7 @@ void wspiStartSend(void *ip, const wspi_command_t *cmdp, size_t n,
 void wspiStartReceiveI(void *ip, const wspi_command_t *cmdp, size_t n,
                        uint8_t *rxbuf) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck((self != NULL) && (cmdp != NULL) && (n > 0U) && (rxbuf != NULL));
   chDbgCheck((cmdp->cfg & WSPI_CFG_DATA_MODE_MASK) != WSPI_CFG_DATA_MODE_NONE);
@@ -343,6 +351,7 @@ void wspiStartReceiveI(void *ip, const wspi_command_t *cmdp, size_t n,
 void wspiStartReceive(void *ip, const wspi_command_t *cmdp, size_t n,
                       uint8_t *rxbuf) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (cmdp != NULL) && (n > 0U) && (rxbuf != NULL));
 
   chSysLock();
@@ -556,6 +565,7 @@ msg_t wspiPollStatusTimeout(void *ip, const wspi_command_t *cmdp,
  */
 void wspiMapFlashI(void *ip, const wspi_command_t *cmdp, uint8_t **addrp) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck((self != NULL) && (cmdp != NULL));
   chDbgCheck((cmdp->cfg & WSPI_CFG_DATA_MODE_MASK) != WSPI_CFG_DATA_MODE_NONE);
@@ -577,6 +587,7 @@ void wspiMapFlashI(void *ip, const wspi_command_t *cmdp, uint8_t **addrp) {
  */
 void wspiMapFlash(void *ip, const wspi_command_t *cmdp, uint8_t **addrp) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (cmdp != NULL));
 
   chSysLock();
@@ -593,6 +604,7 @@ void wspiMapFlash(void *ip, const wspi_command_t *cmdp, uint8_t **addrp) {
  */
 void wspiUnmapFlashI(void *ip) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == WSPI_STATE_MEMMAP, "not mapped");
@@ -610,6 +622,7 @@ void wspiUnmapFlashI(void *ip) {
  */
 void wspiUnmapFlash(void *ip) {
   hal_wspi_driver_c *self = (hal_wspi_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();

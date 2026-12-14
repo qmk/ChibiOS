@@ -61,6 +61,7 @@
  * @init
  */
 void eflInit(void) {
+
   efl_lld_init();
 }
 
@@ -118,6 +119,7 @@ void __efl_dispose_impl(void *ip) {
  */
 msg_t __efl_start_impl(void *ip, const void *config) {
   hal_efl_driver_c *self = (hal_efl_driver_c *)ip;
+
   if (config != NULL) {
     self->config = __efl_setcfg_impl(self, config);
   }
@@ -200,6 +202,7 @@ const void *__efl_selcfg_impl(void *ip, unsigned cfgnum) {
 flash_error_t __efl_read_impl(void *ip, flash_offset_t offset, size_t n,
                               uint8_t *rp) {
   hal_efl_driver_c *self = (hal_efl_driver_c *)ip;
+
   return efl_lld_read(self, offset, n, rp);
 }
 
@@ -215,6 +218,7 @@ flash_error_t __efl_read_impl(void *ip, flash_offset_t offset, size_t n,
 flash_error_t __efl_program_impl(void *ip, flash_offset_t offset, size_t n,
                                  const uint8_t *pp) {
   hal_efl_driver_c *self = (hal_efl_driver_c *)ip;
+
   return efl_lld_program(self, offset, n, pp);
 }
 
@@ -226,6 +230,7 @@ flash_error_t __efl_program_impl(void *ip, flash_offset_t offset, size_t n,
  */
 flash_error_t __efl_start_erase_all_impl(void *ip) {
   hal_efl_driver_c *self = (hal_efl_driver_c *)ip;
+
   return efl_lld_start_erase_all(self);
 }
 
@@ -238,6 +243,7 @@ flash_error_t __efl_start_erase_all_impl(void *ip) {
  */
 flash_error_t __efl_start_erase_sector_impl(void *ip, flash_sector_t sector) {
   hal_efl_driver_c *self = (hal_efl_driver_c *)ip;
+
   return efl_lld_start_erase_sector(self, sector);
 }
 
@@ -251,6 +257,7 @@ flash_error_t __efl_start_erase_sector_impl(void *ip, flash_sector_t sector) {
  */
 flash_error_t __efl_query_erase_impl(void *ip, unsigned *msec) {
   hal_efl_driver_c *self = (hal_efl_driver_c *)ip;
+
   return efl_lld_query_erase(self, msec);
 }
 
@@ -263,6 +270,7 @@ flash_error_t __efl_query_erase_impl(void *ip, unsigned *msec) {
  */
 flash_error_t __efl_verify_erase_impl(void *ip, flash_sector_t sector) {
   hal_efl_driver_c *self = (hal_efl_driver_c *)ip;
+
   return efl_lld_verify_erase(self, sector);
 }
 /** @} */

@@ -2776,6 +2776,7 @@ usb_lld_init();]]></implementation>
         </param>
         <iclass />
         <implementation><![CDATA[
+
 #if USB_USE_SYNCHRONIZATION == TRUE
 unsigned i;
 #endif

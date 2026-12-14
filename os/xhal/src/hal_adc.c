@@ -61,6 +61,7 @@
  * @init
  */
 void adcInit(void) {
+
   adc_lld_init();
 }
 
@@ -192,6 +193,7 @@ void __adc_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__adc_setcfg_impl(void *ip, const void *config) {
   hal_adc_driver_c *self = (hal_adc_driver_c *)ip;
+
   return (const void *)adc_lld_setcfg(self, (const hal_adc_config_t *)config);
 }
 
@@ -204,6 +206,7 @@ const void *__adc_setcfg_impl(void *ip, const void *config) {
  */
 const void *__adc_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_adc_driver_c *self = (hal_adc_driver_c *)ip;
+
   return (const void *)adc_lld_selcfg(self, cfgnum);
 }
 
@@ -216,6 +219,7 @@ const void *__adc_selcfg_impl(void *ip, unsigned cfgnum) {
  */
 void __adc_oncbset_impl(void *ip, drv_cb_t cb) {
   hal_adc_driver_c *self = (hal_adc_driver_c *)ip;
+
   adc_lld_set_callback(self, cb);
 }
 /** @} */
@@ -372,6 +376,7 @@ msg_t adcStartConversionCircular(void *ip, unsigned grpnum,
  */
 void adcStopConversionI(void *ip) {
   hal_adc_driver_c *self = (hal_adc_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert((self->state == HAL_DRV_STATE_READY) ||
@@ -402,6 +407,7 @@ void adcStopConversionI(void *ip) {
  */
 void adcStopConversion(void *ip) {
   hal_adc_driver_c *self = (hal_adc_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();

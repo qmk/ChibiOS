@@ -61,6 +61,7 @@
  * @init
  */
 void wdgInit(void) {
+
   wdg_lld_init();
 }
 
@@ -118,6 +119,7 @@ void __wdg_dispose_impl(void *ip) {
  */
 msg_t __wdg_start_impl(void *ip, const void *config) {
   hal_wdg_driver_c *self = (hal_wdg_driver_c *)ip;
+
   if (config != NULL) {
     self->config = __wdg_setcfg_impl(self, config);
   }
@@ -157,6 +159,7 @@ void __wdg_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__wdg_setcfg_impl(void *ip, const void *config) {
   hal_wdg_driver_c *self = (hal_wdg_driver_c *)ip;
+
   return wdg_lld_setcfg(self, (const hal_wdg_config_t *)config);
 }
 
@@ -169,6 +172,7 @@ const void *__wdg_setcfg_impl(void *ip, const void *config) {
  */
 const void *__wdg_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_wdg_driver_c *self = (hal_wdg_driver_c *)ip;
+
   return wdg_lld_selcfg(self, cfgnum);
 }
 /** @} */
@@ -198,6 +202,7 @@ const struct hal_wdg_driver_vmt __hal_wdg_driver_vmt = {
  */
 void wdgReset(void *ip) {
   hal_wdg_driver_c *self = (hal_wdg_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();

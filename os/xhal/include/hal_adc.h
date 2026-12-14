@@ -644,6 +644,7 @@ static inline hal_adc_driver_c *adcObjectInit(hal_adc_driver_c *self) {
 CC_FORCE_INLINE
 static inline adceventflags_t adcGetEventsX(void *ip) {
   hal_adc_driver_c *self = (hal_adc_driver_c *)ip;
+
   return self->events;
 }
 
@@ -682,6 +683,7 @@ static inline adceventflags_t adcGetAndClearEventsX(void *ip,
 CC_FORCE_INLINE
 static inline adcerror_t adcGetErrorsX(void *ip) {
   hal_adc_driver_c *self = (hal_adc_driver_c *)ip;
+
   return self->errors;
 }
 

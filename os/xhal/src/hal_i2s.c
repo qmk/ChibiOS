@@ -61,6 +61,7 @@
  * @init
  */
 void i2sInit(void) {
+
   i2s_lld_init();
 }
 
@@ -124,6 +125,7 @@ void __i2s_dispose_impl(void *ip) {
  */
 msg_t __i2s_start_impl(void *ip, const void *config) {
   hal_i2s_driver_c *self = (hal_i2s_driver_c *)ip;
+
   if (config != NULL) {
     self->config = __i2s_setcfg_impl(self, config);
     if (self->config == NULL) {
@@ -168,6 +170,7 @@ void __i2s_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__i2s_setcfg_impl(void *ip, const void *config) {
   hal_i2s_driver_c *self = (hal_i2s_driver_c *)ip;
+
   return (const void *)i2s_lld_setcfg(self,
                                       (const hal_i2s_config_t *)config);
 }
@@ -181,6 +184,7 @@ const void *__i2s_setcfg_impl(void *ip, const void *config) {
  */
 const void *__i2s_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_i2s_driver_c *self = (hal_i2s_driver_c *)ip;
+
   return (const void *)i2s_lld_selcfg(self, cfgnum);
 }
 /** @} */
@@ -258,6 +262,7 @@ msg_t i2sStartExchange(void *ip) {
  */
 void i2sStopExchangeI(void *ip) {
   hal_i2s_driver_c *self = (hal_i2s_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert((self->state == HAL_DRV_STATE_READY)  ||
@@ -283,6 +288,7 @@ void i2sStopExchangeI(void *ip) {
  */
 void i2sStopExchange(void *ip) {
   hal_i2s_driver_c *self = (hal_i2s_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();

@@ -61,6 +61,7 @@
  * @init
  */
 void i2cInit(void) {
+
   i2c_lld_init();
 }
 
@@ -175,6 +176,7 @@ void __i2c_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__i2c_setcfg_impl(void *ip, const void *config) {
   hal_i2c_driver_c *self = (hal_i2c_driver_c *)ip;
+
   return (const void *)i2c_lld_setcfg(self,
                                       (const hal_i2c_config_t *)config);
 }
@@ -188,6 +190,7 @@ const void *__i2c_setcfg_impl(void *ip, const void *config) {
  */
 const void *__i2c_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_i2c_driver_c *self = (hal_i2c_driver_c *)ip;
+
   return (const void *)i2c_lld_selcfg(self, cfgnum);
 }
 
@@ -200,6 +203,7 @@ const void *__i2c_selcfg_impl(void *ip, unsigned cfgnum) {
  */
 void __i2c_oncbset_impl(void *ip, drv_cb_t cb) {
   hal_i2c_driver_c *self = (hal_i2c_driver_c *)ip;
+
   i2c_lld_set_callback(self, cb);
 }
 /** @} */

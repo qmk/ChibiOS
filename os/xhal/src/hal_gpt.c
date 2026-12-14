@@ -61,6 +61,7 @@
  * @init
  */
 void gptInit(void) {
+
   gpt_lld_init();
 }
 
@@ -160,6 +161,7 @@ void __gpt_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__gpt_setcfg_impl(void *ip, const void *config) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   return (const void *)gpt_lld_setcfg(self,
                                       (const hal_gpt_config_t *)config);
 }
@@ -173,6 +175,7 @@ const void *__gpt_setcfg_impl(void *ip, const void *config) {
  */
 const void *__gpt_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   return (const void *)gpt_lld_selcfg(self, cfgnum);
 }
 
@@ -185,6 +188,7 @@ const void *__gpt_selcfg_impl(void *ip, unsigned cfgnum) {
  */
 void __gpt_oncbset_impl(void *ip, drv_cb_t cb) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   gpt_lld_set_callback(self, cb);
 }
 /** @} */
@@ -216,6 +220,7 @@ const struct hal_gpt_driver_vmt __hal_gpt_driver_vmt = {
  */
 void gptChangeIntervalI(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == GPT_CONTINUOUS, "invalid state");
@@ -233,6 +238,7 @@ void gptChangeIntervalI(void *ip, gptcnt_t interval) {
  */
 void gptChangeInterval(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -250,6 +256,7 @@ void gptChangeInterval(void *ip, gptcnt_t interval) {
  */
 void gptStartContinuousI(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -268,6 +275,7 @@ void gptStartContinuousI(void *ip, gptcnt_t interval) {
  */
 void gptStartContinuous(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -285,6 +293,7 @@ void gptStartContinuous(void *ip, gptcnt_t interval) {
  */
 void gptStartOneShotI(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert(drvGetCallbackX(self) != NULL, "callback not set");
@@ -304,6 +313,7 @@ void gptStartOneShotI(void *ip, gptcnt_t interval) {
  */
 void gptStartOneShot(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -320,6 +330,7 @@ void gptStartOneShot(void *ip, gptcnt_t interval) {
  */
 void gptStopTimerI(void *ip) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert((self->state == HAL_DRV_STATE_READY) ||
@@ -341,6 +352,7 @@ void gptStopTimerI(void *ip) {
  */
 void gptStopTimer(void *ip) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -360,6 +372,7 @@ void gptStopTimer(void *ip) {
  */
 void gptPolledDelayX(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 

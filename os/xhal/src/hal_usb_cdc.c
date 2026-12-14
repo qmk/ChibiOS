@@ -53,6 +53,7 @@
 /*===========================================================================*/
 
 static void cdcsvc_set_default_linecoding(hal_usb_cdc_service_c *self) {
+
   self->linecoding.dwDTERate[0] = (uint8_t)(CDC_DEFAULT_DTE_RATE);
   self->linecoding.dwDTERate[1] = (uint8_t)(CDC_DEFAULT_DTE_RATE >> 8);
   self->linecoding.dwDTERate[2] = (uint8_t)(CDC_DEFAULT_DTE_RATE >> 16);
@@ -334,6 +335,7 @@ void __cdcsvc_dispose_impl(void *ip) {
  */
 msg_t __cdcsvc_bind_impl(void *ip, struct hal_usb_binder *binderp) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   if ((self->state != USB_CDC_SERVICE_READY) || (binderp == NULL)) {
     return HAL_RET_INV_STATE;
   }
@@ -351,6 +353,7 @@ msg_t __cdcsvc_bind_impl(void *ip, struct hal_usb_binder *binderp) {
  */
 void __cdcsvc_unbind_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   self->connected = false;
 }
 
@@ -361,6 +364,7 @@ void __cdcsvc_unbind_impl(void *ip) {
  */
 void __cdcsvc_reset_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   self->connected = false;
   usbCdcServiceOnDisconnectedI(self);
 }
@@ -372,6 +376,7 @@ void __cdcsvc_reset_impl(void *ip) {
  */
 void __cdcsvc_configure_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   chDbgAssert(self->state == USB_CDC_SERVICE_READY, "service not started");
 
   usbInitEndpointI(self->config->usbp, self->config->bulk_in,
@@ -395,6 +400,7 @@ void __cdcsvc_configure_impl(void *ip) {
  */
 void __cdcsvc_unconfigure_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   self->connected = false;
   usbCdcServiceOnDisconnectedI(self);
 }
@@ -406,6 +412,7 @@ void __cdcsvc_unconfigure_impl(void *ip) {
  */
 void __cdcsvc_suspend_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   self->connected = false;
   usbCdcServiceOnDisconnectedI(self);
 }
@@ -417,6 +424,7 @@ void __cdcsvc_suspend_impl(void *ip) {
  */
 void __cdcsvc_wakeup_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   self->connected = true;
   usbCdcServiceOnWakeupHookI(self);
 }
@@ -428,6 +436,7 @@ void __cdcsvc_wakeup_impl(void *ip) {
  */
 void __cdcsvc_sof_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   usbCdcServiceOnSOFHookI(self);
 }
 
@@ -439,6 +448,7 @@ void __cdcsvc_sof_impl(void *ip) {
  */
 void __cdcsvc_in_impl(void *ip, usbep_t ep) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   if ((self->config != NULL) && (ep == self->config->bulk_in)) {
     usbCdcServiceOnDataTransmittedI(self, ep);
   }
@@ -456,6 +466,7 @@ void __cdcsvc_in_impl(void *ip, usbep_t ep) {
  */
 void __cdcsvc_out_impl(void *ip, usbep_t ep) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   if ((self->config != NULL) && (ep == self->config->bulk_out)) {
     usbCdcServiceOnDataReceivedI(self, ep);
   }
@@ -549,6 +560,7 @@ msg_t __cdcsvc_setup_impl(void *ip, bool *handledp) {
  */
 void __cdcsvc_configured_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   (void)self;
 }
 
@@ -560,6 +572,7 @@ void __cdcsvc_configured_impl(void *ip) {
  */
 void __cdcsvc_disconnected_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   (void)self;
 }
 
@@ -571,6 +584,7 @@ void __cdcsvc_disconnected_impl(void *ip) {
  */
 void __cdcsvc_wakehook_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   (void)self;
 }
 
@@ -582,6 +596,7 @@ void __cdcsvc_wakehook_impl(void *ip) {
  */
 void __cdcsvc_sofhook_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   (void)self;
 }
 
@@ -594,6 +609,7 @@ void __cdcsvc_sofhook_impl(void *ip) {
  */
 void __cdcsvc_data_transmitted_impl(void *ip, usbep_t ep) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   (void)self;
   (void)ep;
 }
@@ -607,6 +623,7 @@ void __cdcsvc_data_transmitted_impl(void *ip, usbep_t ep) {
  */
 void __cdcsvc_data_received_impl(void *ip, usbep_t ep) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   (void)self;
   (void)ep;
 }
@@ -621,6 +638,7 @@ void __cdcsvc_data_received_impl(void *ip, usbep_t ep) {
  */
 void __cdcsvc_irq_transmitted_impl(void *ip, usbep_t ep) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   (void)self;
   (void)ep;
 }
@@ -633,6 +651,7 @@ void __cdcsvc_irq_transmitted_impl(void *ip, usbep_t ep) {
  */
 void __cdcsvc_control_line_state_impl(void *ip) {
   hal_usb_cdc_service_c *self = (hal_usb_cdc_service_c *)ip;
+
   (void)self;
 }
 /** @} */

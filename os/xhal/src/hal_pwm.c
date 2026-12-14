@@ -61,6 +61,7 @@
  * @init
  */
 void pwmInit(void) {
+
   pwm_lld_init();
 }
 
@@ -177,6 +178,7 @@ void __pwm_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__pwm_setcfg_impl(void *ip, const void *config) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   return (const void *)pwm_lld_setcfg(self,
                                       (const hal_pwm_config_t *)config);
 }
@@ -190,6 +192,7 @@ const void *__pwm_setcfg_impl(void *ip, const void *config) {
  */
 const void *__pwm_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   return (const void *)pwm_lld_selcfg(self, cfgnum);
 }
 
@@ -202,6 +205,7 @@ const void *__pwm_selcfg_impl(void *ip, unsigned cfgnum) {
  */
 void __pwm_oncbset_impl(void *ip, drv_cb_t cb) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   pwm_lld_set_callback(self, cb);
 }
 /** @} */
@@ -233,6 +237,7 @@ const struct hal_pwm_driver_vmt __hal_pwm_driver_vmt = {
  */
 void pwmChangePeriodI(void *ip, pwmcnt_t period) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -251,6 +256,7 @@ void pwmChangePeriodI(void *ip, pwmcnt_t period) {
  */
 void pwmChangePeriod(void *ip, pwmcnt_t period) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -269,6 +275,7 @@ void pwmChangePeriod(void *ip, pwmcnt_t period) {
  */
 void pwmEnableChannelI(void *ip, pwmchannel_t channel, pwmcnt_t width) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck((self != NULL) && (channel < self->channels));
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -288,6 +295,7 @@ void pwmEnableChannelI(void *ip, pwmchannel_t channel, pwmcnt_t width) {
  */
 void pwmEnableChannel(void *ip, pwmchannel_t channel, pwmcnt_t width) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -305,6 +313,7 @@ void pwmEnableChannel(void *ip, pwmchannel_t channel, pwmcnt_t width) {
  */
 void pwmDisableChannelI(void *ip, pwmchannel_t channel) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck((self != NULL) && (channel < self->channels));
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -324,6 +333,7 @@ void pwmDisableChannelI(void *ip, pwmchannel_t channel) {
  */
 void pwmDisableChannel(void *ip, pwmchannel_t channel) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -341,6 +351,7 @@ void pwmDisableChannel(void *ip, pwmchannel_t channel) {
  */
 void pwmEnableEventsI(void *ip, pwm_events_t events) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -360,6 +371,7 @@ void pwmEnableEventsI(void *ip, pwm_events_t events) {
  */
 void pwmEnableEvents(void *ip, pwm_events_t events) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -377,6 +389,7 @@ void pwmEnableEvents(void *ip, pwm_events_t events) {
  */
 void pwmDisableEventsI(void *ip, pwm_events_t events) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -395,6 +408,7 @@ void pwmDisableEventsI(void *ip, pwm_events_t events) {
  */
 void pwmDisableEvents(void *ip, pwm_events_t events) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -411,6 +425,7 @@ void pwmDisableEvents(void *ip, pwm_events_t events) {
  */
 void pwmEnablePeriodicNotification(void *ip) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   pwmEnableEvents(self, PWM_EVENT_PERIOD);
 }
 
@@ -423,6 +438,7 @@ void pwmEnablePeriodicNotification(void *ip) {
  */
 void pwmDisablePeriodicNotification(void *ip) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   pwmDisableEvents(self, PWM_EVENT_PERIOD);
 }
 
@@ -436,6 +452,7 @@ void pwmDisablePeriodicNotification(void *ip) {
  */
 void pwmEnableChannelNotification(void *ip, pwmchannel_t channel) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();
@@ -457,6 +474,7 @@ void pwmEnableChannelNotification(void *ip, pwmchannel_t channel) {
  */
 void pwmDisableChannelNotification(void *ip, pwmchannel_t channel) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();

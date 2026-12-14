@@ -61,6 +61,7 @@
  * @init
  */
 void dacInit(void) {
+
   dac_lld_init();
 }
 
@@ -180,6 +181,7 @@ void __dac_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__dac_setcfg_impl(void *ip, const void *config) {
   hal_dac_driver_c *self = (hal_dac_driver_c *)ip;
+
   return (const void *)dac_lld_setcfg(self,
                                       (const hal_dac_config_t *)config);
 }
@@ -193,6 +195,7 @@ const void *__dac_setcfg_impl(void *ip, const void *config) {
  */
 const void *__dac_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_dac_driver_c *self = (hal_dac_driver_c *)ip;
+
   return (const void *)dac_lld_selcfg(self, cfgnum);
 }
 
@@ -205,6 +208,7 @@ const void *__dac_selcfg_impl(void *ip, unsigned cfgnum) {
  */
 void __dac_oncbset_impl(void *ip, drv_cb_t cb) {
   hal_dac_driver_c *self = (hal_dac_driver_c *)ip;
+
   dac_lld_set_callback(self, cb);
 }
 /** @} */
@@ -237,6 +241,7 @@ const struct hal_dac_driver_vmt __hal_dac_driver_vmt = {
  */
 msg_t dacPutChannelX(void *ip, dacchannel_t channel, dacsample_t sample) {
   hal_dac_driver_c *self = (hal_dac_driver_c *)ip;
+
   chDbgCheck(channel < (dacchannel_t)DAC_MAX_CHANNELS);
   chDbgAssert((self->state == HAL_DRV_STATE_READY)  ||
                 (self->state == HAL_DRV_STATE_ACTIVE) ||
@@ -317,6 +322,7 @@ msg_t dacStartConversion(void *ip, const dac_conversion_group_t *grpp,
  */
 void dacStopConversionI(void *ip) {
   hal_dac_driver_c *self = (hal_dac_driver_c *)ip;
+
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert((self->state == HAL_DRV_STATE_READY)  ||
@@ -345,6 +351,7 @@ void dacStopConversionI(void *ip) {
  */
 void dacStopConversion(void *ip) {
   hal_dac_driver_c *self = (hal_dac_driver_c *)ip;
+
   chDbgCheck(self != NULL);
 
   chSysLock();

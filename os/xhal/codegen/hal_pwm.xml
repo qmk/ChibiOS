@@ -271,6 +271,7 @@ PWM_DRIVER_EXT_INIT_HOOK(self);
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -285,6 +286,7 @@ pwm_lld_change_period(self, period);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -301,6 +303,7 @@ chSysUnlock();]]></implementation>
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck((self != NULL) && (channel < self->channels));
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -318,6 +321,7 @@ pwm_lld_enable_channel(self, channel, width);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -331,6 +335,7 @@ chSysUnlock();]]></implementation>
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck((self != NULL) && (channel < self->channels));
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -346,6 +351,7 @@ pwm_lld_disable_channel(self, channel);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -359,6 +365,7 @@ chSysUnlock();]]></implementation>
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -374,6 +381,7 @@ pwm_lld_enable_events(self, events);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -387,6 +395,7 @@ chSysUnlock();]]></implementation>
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
@@ -401,6 +410,7 @@ pwm_lld_disable_events(self, events);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -411,12 +421,14 @@ chSysUnlock();]]></implementation>
               <brief>Enables the periodic activation edge notification.</brief>
               <api />
               <implementation><![CDATA[
+
 pwmEnableEvents(self, PWM_EVENT_PERIOD);]]></implementation>
             </method>
             <method name="pwmDisablePeriodicNotification" ctype="void">
               <brief>Disables the periodic activation edge notification.</brief>
               <api />
               <implementation><![CDATA[
+
 pwmDisableEvents(self, PWM_EVENT_PERIOD);]]></implementation>
             </method>
             <method name="pwmEnableChannelNotification" ctype="void">
@@ -426,6 +438,7 @@ pwmDisableEvents(self, PWM_EVENT_PERIOD);]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -443,6 +456,7 @@ chSysUnlock();]]></implementation>
               </param>
               <api />
               <implementation><![CDATA[
+
 chDbgCheck(self != NULL);
 
 chSysLock();
@@ -460,6 +474,7 @@ chSysUnlock();]]></implementation>
               <return>The channel status.</return>
               <iclass />
               <implementation><![CDATA[
+
 return (bool)((self->enabled &
                ((pwmchnmsk_t)1U << (pwmchnmsk_t)channel)) != 0U);]]></implementation>
             </method>
@@ -467,12 +482,14 @@ return (bool)((self->enabled &
               <brief>Enables the periodic activation edge notification.</brief>
               <iclass />
               <implementation><![CDATA[
+
 pwmEnableEventsI(self, PWM_EVENT_PERIOD);]]></implementation>
             </method>
             <method name="pwmDisablePeriodicNotificationI" ctype="void">
               <brief>Disables the periodic activation edge notification.</brief>
               <iclass />
               <implementation><![CDATA[
+
 pwmDisableEventsI(self, PWM_EVENT_PERIOD);]]></implementation>
             </method>
             <method name="pwmEnableChannelNotificationI" ctype="void">
@@ -482,6 +499,7 @@ pwmDisableEventsI(self, PWM_EVENT_PERIOD);]]></implementation>
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheck(channel < self->channels);
 chDbgAssert((self->enabled &
                ((pwmchnmsk_t)1U << (pwmchnmsk_t)channel)) != 0U,
@@ -495,6 +513,7 @@ pwmEnableEventsI(self, PWM_EVENT_CHANNEL(channel));]]></implementation>
               </param>
               <iclass />
               <implementation><![CDATA[
+
 chDbgCheck(channel < self->channels);
 pwmDisableEventsI(self, PWM_EVENT_CHANNEL(channel));]]></implementation>
             </method>
@@ -503,6 +522,7 @@ pwmDisableEventsI(self, PWM_EVENT_CHANNEL(channel));]]></implementation>
               <return>The current cached event flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->events;]]></implementation>
             </method>
             <method name="pwmGetAndClearEventsX" ctype="pwm_events_t">
@@ -560,15 +580,18 @@ self->events = 0U;]]></implementation>
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
+
 return (const void *)pwm_lld_setcfg(self,
                                     (const hal_pwm_config_t *)config);]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 return (const void *)pwm_lld_selcfg(self, cfgnum);]]></implementation>
             </method>
             <method shortname="oncbset">
               <implementation><![CDATA[
+
 pwm_lld_set_callback(self, cb);]]></implementation>
             </method>
           </override>
@@ -580,6 +603,7 @@ pwm_lld_set_callback(self, cb);]]></implementation>
         <brief>PWM Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 pwm_lld_init();]]></implementation>
       </function>
     </functions>

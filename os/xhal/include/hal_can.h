@@ -610,6 +610,7 @@ static inline hal_can_driver_c *canObjectInit(hal_can_driver_c *self) {
 CC_FORCE_INLINE
 static inline can_events_t canGetEventsX(void *ip) {
   hal_can_driver_c *self = (hal_can_driver_c *)ip;
+
   return self->events;
 }
 

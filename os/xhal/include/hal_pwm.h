@@ -513,6 +513,7 @@ static inline hal_pwm_driver_c *pwmObjectInit(hal_pwm_driver_c *self) {
 CC_FORCE_INLINE
 static inline bool pwmIsChannelEnabledI(void *ip, pwmchannel_t channel) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   return (bool)((self->enabled &
                  ((pwmchnmsk_t)1U << (pwmchnmsk_t)channel)) != 0U);
 }
@@ -527,6 +528,7 @@ static inline bool pwmIsChannelEnabledI(void *ip, pwmchannel_t channel) {
 CC_FORCE_INLINE
 static inline void pwmEnablePeriodicNotificationI(void *ip) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   pwmEnableEventsI(self, PWM_EVENT_PERIOD);
 }
 
@@ -540,6 +542,7 @@ static inline void pwmEnablePeriodicNotificationI(void *ip) {
 CC_FORCE_INLINE
 static inline void pwmDisablePeriodicNotificationI(void *ip) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   pwmDisableEventsI(self, PWM_EVENT_PERIOD);
 }
 
@@ -555,6 +558,7 @@ CC_FORCE_INLINE
 static inline void pwmEnableChannelNotificationI(void *ip,
                                                  pwmchannel_t channel) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheck(channel < self->channels);
   chDbgAssert((self->enabled &
                  ((pwmchnmsk_t)1U << (pwmchnmsk_t)channel)) != 0U,
@@ -574,6 +578,7 @@ CC_FORCE_INLINE
 static inline void pwmDisableChannelNotificationI(void *ip,
                                                   pwmchannel_t channel) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   chDbgCheck(channel < self->channels);
   pwmDisableEventsI(self, PWM_EVENT_CHANNEL(channel));
 }
@@ -589,6 +594,7 @@ static inline void pwmDisableChannelNotificationI(void *ip,
 CC_FORCE_INLINE
 static inline pwm_events_t pwmGetEventsX(void *ip) {
   hal_pwm_driver_c *self = (hal_pwm_driver_c *)ip;
+
   return self->events;
 }
 

@@ -421,6 +421,7 @@ return msg;]]></implementation>
               <return>The cached error flags.</return>
               <xclass />
               <implementation><![CDATA[
+
 return self->errors;]]></implementation>
             </method>
             <method name="i2cGetAndClearErrorsX" ctype="i2cflags_t">
@@ -445,6 +446,7 @@ return errors;]]></implementation>
                 <param name="msg" ctype="msg_t" dir="in">The wakeup message.</param>
                 <notapi />
                 <implementation><![CDATA[
+
 chSysLockFromISR();
 chThdResumeI(&self->sync_transfer, msg);
 chSysUnlockFromISR();
@@ -454,6 +456,7 @@ __cbdrv_invoke_cb(self);]]></implementation>
               <method name="__i2c_wakeup_isr" ctype="void">
                 <param name="msg" ctype="msg_t" dir="in" />
                 <implementation><![CDATA[
+
 (void)msg;
 
 __cbdrv_invoke_cb(self);]]></implementation>
@@ -467,6 +470,7 @@ __cbdrv_invoke_cb(self);]]></implementation>
                 bus is free.</note>
               <notapi />
               <implementation><![CDATA[
+
 self->state = HAL_DRV_STATE_READY;
 __i2c_wakeup_isr(self, MSG_OK);]]></implementation>
             </method>
@@ -478,6 +482,7 @@ __i2c_wakeup_isr(self, MSG_OK);]]></implementation>
                 bus is free.</note>
               <notapi />
               <implementation><![CDATA[
+
 self->state = HAL_DRV_STATE_READY;
 __i2c_wakeup_isr(self, MSG_RESET);]]></implementation>
             </method>
@@ -518,15 +523,18 @@ chSysUnlock();
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
+
 return (const void *)i2c_lld_setcfg(self,
                                     (const hal_i2c_config_t *)config);]]></implementation>
             </method>
             <method shortname="selcfg">
               <implementation><![CDATA[
+
 return (const void *)i2c_lld_selcfg(self, cfgnum);]]></implementation>
             </method>
             <method shortname="oncbset">
               <implementation><![CDATA[
+
 i2c_lld_set_callback(self, cb);]]></implementation>
             </method>
           </override>
@@ -538,6 +546,7 @@ i2c_lld_set_callback(self, cb);]]></implementation>
         <brief>I2C Driver initialization.</brief>
         <init />
         <implementation><![CDATA[
+
 i2c_lld_init();]]></implementation>
       </function>
     </functions>

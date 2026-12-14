@@ -62,6 +62,7 @@
  * @return                      The leap-year check result.
  */
 static bool rtc_is_leap_year(unsigned year) {
+
   return ((((year % 4U) == 0U) && ((year % 100U) != 0U)) ||
           ((year % 400U) == 0U));
 }
@@ -192,6 +193,7 @@ static uint8_t rtc_encode_day_of_week(int64_t days) {
  * @init
  */
 void rtcInit(void) {
+
   rtc_lld_init();
 }
 
@@ -364,6 +366,7 @@ void __rtc_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__rtc_setcfg_impl(void *ip, const void *config) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   return (const void *)rtc_lld_setcfg(self, (const hal_rtc_config_t *)config);
 }
 
@@ -376,6 +379,7 @@ const void *__rtc_setcfg_impl(void *ip, const void *config) {
  */
 const void *__rtc_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   return (const void *)rtc_lld_selcfg(self, cfgnum);
 }
 
@@ -388,6 +392,7 @@ const void *__rtc_selcfg_impl(void *ip, unsigned cfgnum) {
  */
 void __rtc_oncbset_impl(void *ip, drv_cb_t cb) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   rtc_lld_set_callback(self, cb);
 }
 /** @} */
@@ -429,6 +434,7 @@ const struct hal_rtc_driver_vmt __hal_rtc_driver_vmt = {
  */
 msg_t rtcSetPeriodicWakeup(void *ip, const rtc_wakeup_t *wakeupspec) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -456,6 +462,7 @@ msg_t rtcSetPeriodicWakeup(void *ip, const rtc_wakeup_t *wakeupspec) {
  */
 msg_t rtcGetPeriodicWakeup(void *ip, rtc_wakeup_t *wakeupspec) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (wakeupspec != NULL));
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -479,6 +486,7 @@ msg_t rtcGetPeriodicWakeup(void *ip, rtc_wakeup_t *wakeupspec) {
  */
 msg_t rtcSetDateTime(void *ip, const rtc_datetime_t *timespec) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (timespec != NULL));
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -500,6 +508,7 @@ msg_t rtcSetDateTime(void *ip, const rtc_datetime_t *timespec) {
  */
 msg_t rtcGetDateTimeX(void *ip, rtc_datetime_t *timespec) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (timespec != NULL));
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -517,6 +526,7 @@ msg_t rtcGetDateTimeX(void *ip, rtc_datetime_t *timespec) {
  */
 msg_t rtcGetDateTime(void *ip, rtc_datetime_t *timespec) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   return rtcGetDateTimeX(self, timespec);
 }
 
@@ -579,6 +589,7 @@ msg_t rtcGetTime64X(void *ip, rtc_time64_t *timespec) {
  */
 msg_t rtcGetTime64(void *ip, rtc_time64_t *timespec) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   return rtcGetTime64X(self, timespec);
 }
 
@@ -594,6 +605,7 @@ msg_t rtcGetTime64(void *ip, rtc_time64_t *timespec) {
  */
 msg_t rtcSetAlarm(void *ip, rtcalarm_t alarm, const rtc_alarm_t *alarmspec) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -616,6 +628,7 @@ msg_t rtcSetAlarm(void *ip, rtcalarm_t alarm, const rtc_alarm_t *alarmspec) {
  */
 msg_t rtcGetAlarm(void *ip, rtcalarm_t alarm, rtc_alarm_t *alarmspec) {
   hal_rtc_driver_c *self = (hal_rtc_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (alarmspec != NULL));
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 

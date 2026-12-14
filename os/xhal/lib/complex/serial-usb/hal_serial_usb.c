@@ -44,11 +44,13 @@
 /*===========================================================================*/
 
 static void sdu_add_flags_i(SerialUSBDriver *self, chnflags_t flags) {
+
   self->flags |= flags;
   chEvtBroadcastFlagsI(&self->event, flags);
 }
 
 static void sdu_resume_tx_waiter_i(SerialUSBDriver *self, msg_t msg) {
+
   chThdResumeI(&self->txsync, msg);
 }
 
@@ -194,6 +196,7 @@ static void sdu_data_received_i(SerialUSBDriver *self,
 }
 
 static void sdu_reset_queues_i(SerialUSBDriver *self, msg_t msg) {
+
   self->connected = false;
   iqResetI(&self->iqueue);
   oqResetI(&self->oqueue);
@@ -346,6 +349,7 @@ void sduStop(void *ip) {
  */
 static size_t __sdu_chn_write_impl(void *ip, const uint8_t *bp, size_t n) {
   hal_serial_usb_driver_c *self = oopIfGetOwner(hal_serial_usb_driver_c, ip);
+
   if ((self->state != SDU_READY) || (self->config == NULL) || !self->connected) {
     return 0U;
   }
@@ -366,6 +370,7 @@ static size_t __sdu_chn_write_impl(void *ip, const uint8_t *bp, size_t n) {
  */
 static size_t __sdu_chn_read_impl(void *ip, uint8_t *bp, size_t n) {
   hal_serial_usb_driver_c *self = oopIfGetOwner(hal_serial_usb_driver_c, ip);
+
   if ((self->state != SDU_READY) || (self->config == NULL)) {
     return 0U;
   }
@@ -386,6 +391,7 @@ static size_t __sdu_chn_read_impl(void *ip, uint8_t *bp, size_t n) {
  */
 static int __sdu_chn_put_impl(void *ip, uint8_t b) {
   hal_serial_usb_driver_c *self = oopIfGetOwner(hal_serial_usb_driver_c, ip);
+
   if ((self->state != SDU_READY) || (self->config == NULL) || !self->connected) {
     return STM_RESET;
   }
@@ -402,6 +408,7 @@ static int __sdu_chn_put_impl(void *ip, uint8_t b) {
  */
 static int __sdu_chn_get_impl(void *ip) {
   hal_serial_usb_driver_c *self = oopIfGetOwner(hal_serial_usb_driver_c, ip);
+
   if ((self->state != SDU_READY) || (self->config == NULL)) {
     return STM_RESET;
   }
@@ -422,6 +429,7 @@ static int __sdu_chn_get_impl(void *ip) {
  */
 static int __sdu_chn_unget_impl(void *ip, int b) {
   hal_serial_usb_driver_c *self = oopIfGetOwner(hal_serial_usb_driver_c, ip);
+
   (void)self;
   (void)b;
 
@@ -446,6 +454,7 @@ static int __sdu_chn_unget_impl(void *ip, int b) {
 static size_t __sdu_chn_writet_impl(void *ip, const uint8_t *bp, size_t n,
                                     sysinterval_t timeout) {
   hal_serial_usb_driver_c *self = oopIfGetOwner(hal_serial_usb_driver_c, ip);
+
   if ((self->state != SDU_READY) || (self->config == NULL) || !self->connected) {
     return 0U;
   }
@@ -471,6 +480,7 @@ static size_t __sdu_chn_writet_impl(void *ip, const uint8_t *bp, size_t n,
 static size_t __sdu_chn_readt_impl(void *ip, uint8_t *bp, size_t n,
                                    sysinterval_t timeout) {
   hal_serial_usb_driver_c *self = oopIfGetOwner(hal_serial_usb_driver_c, ip);
+
   if ((self->state != SDU_READY) || (self->config == NULL)) {
     return 0U;
   }
@@ -497,6 +507,7 @@ static size_t __sdu_chn_readt_impl(void *ip, uint8_t *bp, size_t n,
  */
 static msg_t __sdu_chn_putt_impl(void *ip, uint8_t b, sysinterval_t timeout) {
   hal_serial_usb_driver_c *self = oopIfGetOwner(hal_serial_usb_driver_c, ip);
+
   if ((self->state != SDU_READY) || (self->config == NULL) || !self->connected) {
     return STM_RESET;
   }
@@ -519,6 +530,7 @@ static msg_t __sdu_chn_putt_impl(void *ip, uint8_t b, sysinterval_t timeout) {
  */
 static msg_t __sdu_chn_gett_impl(void *ip, sysinterval_t timeout) {
   hal_serial_usb_driver_c *self = oopIfGetOwner(hal_serial_usb_driver_c, ip);
+
   if ((self->state != SDU_READY) || (self->config == NULL)) {
     return STM_RESET;
   }
@@ -561,6 +573,7 @@ static chnflags_t __sdu_chn_getclr_impl(void *ip, chnflags_t mask) {
  */
 static msg_t __sdu_chn_ctl_impl(void *ip, unsigned int operation, void *arg) {
   hal_serial_usb_driver_c *self = oopIfGetOwner(hal_serial_usb_driver_c, ip);
+
   switch (operation) {
   case CHN_CTL_NOP:
     chDbgCheck(arg == NULL);
@@ -677,6 +690,7 @@ void __sdu_dispose_impl(void *ip) {
  */
 void __sdu_unbind_impl(void *ip) {
   hal_serial_usb_driver_c *self = (hal_serial_usb_driver_c *)ip;
+
   chSysLock();
   sdu_add_flags_i(self, CHN_FL_DISCONNECTED);
   sdu_reset_queues_i(self, MSG_RESET);
@@ -692,6 +706,7 @@ void __sdu_unbind_impl(void *ip) {
  */
 void __sdu_configured_impl(void *ip) {
   hal_serial_usb_driver_c *self = (hal_serial_usb_driver_c *)ip;
+
   iqResetI(&self->iqueue);
   oqResetI(&self->oqueue);
   self->last_txsize = 0U;
@@ -707,6 +722,7 @@ void __sdu_configured_impl(void *ip) {
  */
 void __sdu_disconnected_impl(void *ip) {
   hal_serial_usb_driver_c *self = (hal_serial_usb_driver_c *)ip;
+
   sdu_add_flags_i(self, CHN_FL_DISCONNECTED);
   sdu_reset_queues_i(self, MSG_RESET);
 }
@@ -719,6 +735,7 @@ void __sdu_disconnected_impl(void *ip) {
  */
 void __sdu_wakehook_impl(void *ip) {
   hal_serial_usb_driver_c *self = (hal_serial_usb_driver_c *)ip;
+
   sdu_add_flags_i(self, CHN_FL_CONNECTED);
   (void)sdu_start_receive_i(self);
 }
@@ -731,6 +748,7 @@ void __sdu_wakehook_impl(void *ip) {
  */
 void __sdu_sofhook_impl(void *ip) {
   hal_serial_usb_driver_c *self = (hal_serial_usb_driver_c *)ip;
+
   (void)sdu_try_transmit_i(self, true);
 }
 
@@ -743,6 +761,7 @@ void __sdu_sofhook_impl(void *ip) {
  */
 void __sdu_data_transmitted_impl(void *ip, usbep_t ep) {
   hal_serial_usb_driver_c *self = (hal_serial_usb_driver_c *)ip;
+
   sdu_data_transmitted_i(self, self->config->usbp, ep);
 }
 
@@ -755,6 +774,7 @@ void __sdu_data_transmitted_impl(void *ip, usbep_t ep) {
  */
 void __sdu_data_received_impl(void *ip, usbep_t ep) {
   hal_serial_usb_driver_c *self = (hal_serial_usb_driver_c *)ip;
+
   sdu_data_received_i(self, self->config->usbp, ep);
 }
 
@@ -767,6 +787,7 @@ void __sdu_data_received_impl(void *ip, usbep_t ep) {
  */
 void __sdu_irq_transmitted_impl(void *ip, usbep_t ep) {
   hal_serial_usb_driver_c *self = (hal_serial_usb_driver_c *)ip;
+
   (void)self;
   (void)ep;
 }
@@ -779,6 +800,7 @@ void __sdu_irq_transmitted_impl(void *ip, usbep_t ep) {
  */
 void __sdu_control_line_state_impl(void *ip) {
   hal_serial_usb_driver_c *self = (hal_serial_usb_driver_c *)ip;
+
   (void)self;
 }
 /** @} */
