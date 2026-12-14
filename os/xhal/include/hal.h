@@ -197,6 +197,10 @@
 #define HAL_USE_ICU                         FALSE
 #endif
 
+#if !defined(HAL_USE_MAILBOX)
+#define HAL_USE_MAILBOX                     FALSE
+#endif
+
 #if !defined(HAL_USE_MMC_SPI)
 #define HAL_USE_MMC_SPI                     FALSE
 #endif
@@ -372,6 +376,7 @@ static inline bool halClockResume(void) {
 #include "hal_i2c.h"
 #include "hal_i2s.h"
 #include "hal_icu.h"
+#include "hal_mailbox.h"
 #include "hal_pwm.h"
 #include "hal_rtc.h"
 //#include "hal_serial.h"

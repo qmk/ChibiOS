@@ -79,6 +79,9 @@ void halInit(void) {
 #if (HAL_USE_ICU == TRUE) || defined(__DOXYGEN__)
   icuInit();
 #endif
+#if (HAL_USE_MAILBOX == TRUE) || defined(__DOXYGEN__)
+  mboxInit();
+#endif
 #if (HAL_USE_CAN == TRUE) || defined(__DOXYGEN__)
   canInit();
 #endif

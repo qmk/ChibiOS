@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:noNamespaceSchemaLocation="http://www.chibios.org/xml/schema/ccode/modules.xsd"
+  name="hal_mailbox" descr="Mailbox Driver" check="HAL_USE_MAILBOX == TRUE"
+  editcode="false">
+  <brief>Mailbox Driver macros and structures.</brief>
+  <imports>
+    <import>hal_cb_driver.xml</import>
+  </imports>
+  <public>
+    <includes_always>
+      <include style="regular">hal_cb_driver.h</include>
+    </includes_always>
+    <types>
+      <typedef name="hal_mailbox_driver_c">
+        <brief>Type of structure representing a mailbox driver.</brief>
+        <basetype ctype="struct hal_mailbox_driver" />
+      </typedef>
+      <typedef name="hal_mailbox_config_t">
+        <brief>Type of structure representing a mailbox configuration.</brief>
+        <basetype ctype="struct hal_mailbox_config" />
+      </typedef>
+      <verbatim><![CDATA[
+typedef struct hal_mailbox_driver MailboxDriver;
+typedef struct hal_mailbox_config MailboxConfig;
+
+/* Inclusion of LLD header.*/
+#include "hal_mailbox_lld.h"]]></verbatim>
+      <struct name="hal_mailbox_config">
+        <brief>Driver configuration structure.</brief>
+        <fields>
+          <verbatim><![CDATA[
+/* End of the mandatory fields.*/
+mailbox_lld_config_fields;]]></verbatim>
+          <condition check="defined(MAILBOX_CONFIG_EXT_FIELDS)">
+            <verbatim><![CDATA[
+MAILBOX_CONFIG_EXT_FIELDS]]></verbatim>
+          </condition>
+        </fields>
+      </struct>
+      <class type="regular" name="hal_mailbox_driver" namespace="mbox"
+        ancestorname="hal_cb_driver" descr="mailbox driver">
+        <brief>Class of a mailbox driver.</brief>
+        <details><![CDATA[A mailbox driver is one user of a hardware mailbox
+          cluster: a set of unidirectional hardware FIFOs carrying 32 bits
+          messages between processing cores. The driver does not interpret
+          the messages, they are typically used as doorbells or short
+          commands.<br>
+          The driver callback is invoked from the interrupt handler, out of
+          any system lock, when at least one enabled receive FIFO holds a
+          message. The callback is expected to drain the FIFOs using
+          @p mboxFetchX(), the set of FIFOs requiring service is returned by
+          @p mboxGetPendingX(). Receive FIFOs left non-empty by the callback
+          are masked until they are drained, this prevents an interrupt storm
+          from a level-sensitive interrupt source.]]></details>
+        <fields>
+          <verbatim><![CDATA[
+/* End of the mandatory fields.*/
+mailbox_lld_driver_fields;]]></verbatim>
+        </fields>
+        <methods>
+          <objinit callsuper="true">
+            <implementation><![CDATA[
+]]></implementation>
+          </objinit>
+          <dispose>
+            <implementation><![CDATA[
+]]></implementation>
+          </dispose>
+          <regular>
+            <method name="mboxPostX" ctype="msg_t">
+              <brief>Posts a message to a transmit FIFO.</brief>
+              <details><![CDATA[The operation never blocks.]]></details>
+              <param name="fifo" ctype="uint32_t" dir="in">
+                Hardware FIFO number.
+              </param>
+              <param name="msg" ctype="uint32_t" dir="in">
+                Message to be posted.
+              </param>
+              <return>The operation status.</return>
+              <retval value="HAL_RET_SUCCESS">Message posted.</retval>
+              <retval value="HAL_RET_HW_BUSY">The FIFO is full.</retval>
+              <xclass />
+              <implementation><![CDATA[
+chDbgCheck(self != NULL);
+chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
+
+return mailbox_lld_post(self, fifo, msg);]]></implementation>
+            </method>
+            <method name="mboxFetchX" ctype="msg_t">
+              <brief>Fetches a message from a receive FIFO.</brief>
+              <details><![CDATA[The operation never blocks. Fetching the last
+                message of a FIFO re-enables its interrupt if it had been
+                masked.]]></details>
+              <param name="fifo" ctype="uint32_t" dir="in">
+                Hardware FIFO number.
+              </param>
+              <param name="msgp" ctype="uint32_t *" dir="out">
+                Pointer to the message buffer.
+              </param>
+              <return>The operation status.</return>
+              <retval value="HAL_RET_SUCCESS">Message fetched.</retval>
+              <retval value="HAL_RET_NO_RESOURCE">The FIFO is empty.</retval>
+              <xclass />
+              <implementation><![CDATA[
+chDbgCheck((self != NULL) && (msgp != NULL));
+chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
+
+return mailbox_lld_fetch(self, fifo, msgp);]]></implementation>
+            </method>
+            <method name="mboxGetPendingX" ctype="uint32_t">
+              <brief>Returns the receive FIFOs holding messages.</brief>
+              <return>A bitmask, bit N is set if FIFO N holds at least one message.</return>
+              <xclass />
+              <implementation><![CDATA[
+chDbgCheck(self != NULL);
+chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
+
+return mailbox_lld_get_pending(self);]]></implementation>
+            </method>
+          </regular>
+          <override>
+            <method shortname="start">
+              <implementation><![CDATA[
+if (config != NULL) {
+  self->config = __mbox_setcfg_impl(self, config);
+}
+else {
+  self->config = __mbox_selcfg_impl(self, 0U);
+}
+
+if (self->config == NULL) {
+  return HAL_RET_CONFIG_ERROR;
+}
+
+return mailbox_lld_start(self);]]></implementation>
+            </method>
+            <method shortname="stop">
+              <implementation><![CDATA[
+
+(void)prevstate;
+
+mailbox_lld_stop(self);]]></implementation>
+            </method>
+            <method shortname="setcfg">
+              <implementation><![CDATA[
+return mailbox_lld_setcfg(self, (const hal_mailbox_config_t *)config);]]></implementation>
+            </method>
+            <method shortname="selcfg">
+              <implementation><![CDATA[
+return mailbox_lld_selcfg(self, cfgnum);]]></implementation>
+            </method>
+            <method shortname="oncbset">
+              <implementation><![CDATA[
+mailbox_lld_oncbset(self, cb);]]></implementation>
+            </method>
+          </override>
+        </methods>
+      </class>
+    </types>
+    <functions>
+      <function name="mboxInit" ctype="void">
+        <brief>Mailbox Driver initialization.</brief>
+        <init />
+        <implementation><![CDATA[
+mailbox_lld_init();]]></implementation>
+      </function>
+    </functions>
+  </public>
+  <private>
+    <includes_always>
+      <include style="regular">hal.h</include>
+    </includes_always>
+  </private>
+</module>

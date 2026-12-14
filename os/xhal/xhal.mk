@@ -42,6 +42,9 @@ endif
 ifneq ($(findstring HAL_USE_ICU TRUE,$(XHALCONF)),)
 XHALSRC += $(CHIBIOS)/os/xhal/src/hal_icu.c
 endif
+ifneq ($(findstring HAL_USE_MAILBOX TRUE,$(XHALCONF)),)
+XHALSRC += $(CHIBIOS)/os/xhal/src/hal_mailbox.c
+endif
 ifneq ($(findstring HAL_USE_PWM TRUE,$(XHALCONF)),)
 XHALSRC += $(CHIBIOS)/os/xhal/src/hal_pwm.c
 endif
@@ -106,6 +109,7 @@ XHALSRC = $(CHIBIOS)/os/xhal/src/hal.c \
           $(CHIBIOS)/os/xhal/src/hal_i2c.c \
           $(CHIBIOS)/os/xhal/src/hal_i2s.c \
           $(CHIBIOS)/os/xhal/src/hal_icu.c \
+          $(CHIBIOS)/os/xhal/src/hal_mailbox.c \
           $(CHIBIOS)/os/xhal/src/hal_pal.c \
           $(CHIBIOS)/os/xhal/src/hal_pwm.c \
           $(CHIBIOS)/os/xhal/src/hal_rtc.c \

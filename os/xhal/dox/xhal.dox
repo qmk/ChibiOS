@@ -190,6 +190,15 @@
  */
 
 /**
+ * @defgroup HAL_MAILBOX Mailbox Driver
+ * @brief   Generic Mailbox Driver.
+ * @pre     In order to use the mailbox driver the @p HAL_USE_MAILBOX option
+ *          must be enabled in @p xhalconf.h.
+ *
+ * @ingroup HAL_NORMAL_DRIVERS
+ */
+
+/**
  * @defgroup PAL PAL Driver
  * @brief   I/O Ports Abstraction Layer.
  * @pre     In order to use the PAL driver the @p HAL_USE_PAL option
