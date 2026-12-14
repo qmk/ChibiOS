@@ -61,6 +61,7 @@
  * @init
  */
 void mboxInit(void) {
+
   mailbox_lld_init();
 }
 
@@ -87,7 +88,10 @@ void *__mbox_objinit_impl(void *ip, const void *vmt) {
   /* Initialization of the ancestors-defined parts.*/
   __cbdrv_objinit_impl(self, vmt);
 
-  /* No initialization code.*/
+  /* Initialization code.*/
+#if MAILBOX_USE_SYNCHRONIZATION == TRUE
+  self->sync_rx = NULL;
+#endif
 
   return self;
 }
@@ -118,6 +122,7 @@ void __mbox_dispose_impl(void *ip) {
  */
 msg_t __mbox_start_impl(void *ip, const void *config) {
   hal_mailbox_driver_c *self = (hal_mailbox_driver_c *)ip;
+
   if (config != NULL) {
     self->config = __mbox_setcfg_impl(self, config);
   }
@@ -146,6 +151,14 @@ void __mbox_stop_impl(void *ip, driver_state_t prevstate) {
   (void)prevstate;
 
   mailbox_lld_stop(self);
+
+#if MAILBOX_USE_SYNCHRONIZATION == TRUE
+  /* Informing a waiting thread, if any.*/
+  chSysLock();
+  chThdResumeI(&self->sync_rx, MSG_RESET);
+  chSchRescheduleS();
+  chSysUnlock();
+#endif
 }
 
 /**
@@ -157,6 +170,7 @@ void __mbox_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__mbox_setcfg_impl(void *ip, const void *config) {
   hal_mailbox_driver_c *self = (hal_mailbox_driver_c *)ip;
+
   return mailbox_lld_setcfg(self, (const hal_mailbox_config_t *)config);
 }
 
@@ -169,6 +183,7 @@ const void *__mbox_setcfg_impl(void *ip, const void *config) {
  */
 const void *__mbox_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_mailbox_driver_c *self = (hal_mailbox_driver_c *)ip;
+
   return mailbox_lld_selcfg(self, cfgnum);
 }
 
@@ -181,6 +196,7 @@ const void *__mbox_selcfg_impl(void *ip, unsigned cfgnum) {
  */
 void __mbox_oncbset_impl(void *ip, drv_cb_t cb) {
   hal_mailbox_driver_c *self = (hal_mailbox_driver_c *)ip;
+
   mailbox_lld_oncbset(self, cb);
 }
 /** @} */
@@ -217,6 +233,7 @@ const struct hal_mailbox_driver_vmt __hal_mailbox_driver_vmt = {
  */
 msg_t mboxPostX(void *ip, uint32_t fifo, uint32_t msg) {
   hal_mailbox_driver_c *self = (hal_mailbox_driver_c *)ip;
+
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -239,6 +256,7 @@ msg_t mboxPostX(void *ip, uint32_t fifo, uint32_t msg) {
  */
 msg_t mboxFetchX(void *ip, uint32_t fifo, uint32_t *msgp) {
   hal_mailbox_driver_c *self = (hal_mailbox_driver_c *)ip;
+
   chDbgCheck((self != NULL) && (msgp != NULL));
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
@@ -256,11 +274,53 @@ msg_t mboxFetchX(void *ip, uint32_t fifo, uint32_t *msgp) {
  */
 uint32_t mboxGetPendingX(void *ip) {
   hal_mailbox_driver_c *self = (hal_mailbox_driver_c *)ip;
+
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
   return mailbox_lld_get_pending(self);
 }
+
+#if (MAILBOX_USE_SYNCHRONIZATION == TRUE) || defined (__DOXYGEN__)
+/**
+ * @brief       Synchronizes with messages in the receive FIFOs.
+ * @details     Returns immediately if a receive FIFO already holds a message,
+ *              otherwise waits for one. The FIFOs holding messages are then
+ *              returned by @p mboxGetPendingX().
+ * @note        This function can only be called by a single thread at time.
+ *
+ * @param[in,out] ip            Pointer to a @p hal_mailbox_driver_c instance.
+ * @param[in]     timeout       Synchronization timeout.
+ * @return                      The synchronization result.
+ * @retval MSG_OK               If a receive FIFO holds a message.
+ * @retval MSG_TIMEOUT          If synchronization timed out.
+ * @retval MSG_RESET            If the driver has been stopped while waiting.
+ *
+ * @api
+ */
+msg_t mboxSynchronizeRX(void *ip, sysinterval_t timeout) {
+  hal_mailbox_driver_c *self = (hal_mailbox_driver_c *)ip;
+  msg_t msg;
+
+  chDbgCheck(self != NULL);
+
+  chSysLock();
+
+  chDbgAssert(self->state == HAL_DRV_STATE_READY, "invalid state");
+
+  msg = MSG_OK;
+  while (mailbox_lld_get_pending(self) == 0U) {
+    msg = chThdSuspendTimeoutS(&self->sync_rx, timeout);
+    if (msg != MSG_OK) {
+      break;
+    }
+  }
+
+  chSysUnlock();
+
+  return msg;
+}
+#endif /* MAILBOX_USE_SYNCHRONIZATION == TRUE */
 /** @} */
 
 #endif /* HAL_USE_MAILBOX == TRUE */

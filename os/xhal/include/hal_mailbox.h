@@ -39,13 +39,56 @@
 /* Module pre-compile time settings.                                         */
 /*===========================================================================*/
 
+/**
+ * @name    Configuration options
+ * @{
+ */
+/**
+ * @brief       Support for thread synchronization API.
+ */
+#if !defined(MAILBOX_USE_SYNCHRONIZATION) || defined(__DOXYGEN__)
+#define MAILBOX_USE_SYNCHRONIZATION         TRUE
+#endif
+/** @} */
+
 /*===========================================================================*/
 /* Derived constants and error checks.                                       */
 /*===========================================================================*/
 
+/* Checks on MAILBOX_USE_SYNCHRONIZATION configuration.*/
+#if (MAILBOX_USE_SYNCHRONIZATION != FALSE) && (MAILBOX_USE_SYNCHRONIZATION != TRUE)
+#error "invalid MAILBOX_USE_SYNCHRONIZATION value"
+#endif
+
 /*===========================================================================*/
 /* Module macros.                                                            */
 /*===========================================================================*/
+
+/**
+ * @name    Low level driver helper macros
+ * @{
+ */
+#if (MAILBOX_USE_SYNCHRONIZATION == TRUE) || defined (__DOXYGEN__)
+/**
+ * @brief       Wakes up the RX-waiting thread.
+ * @details     To be called by the LLD interrupt handler, out of the system
+ *              lock, after serving the receive FIFOs.
+ *
+ * @param[in,out] mbp           Pointer to the @p hal_mailbox_driver_c object
+ *
+ * @notapi
+ */
+#define __mbox_wakeup_rx(mbp)                                               \
+  do {                                                                      \
+    chSysLockFromISR();                                                     \
+    chThdResumeI(&(mbp)->sync_rx, MSG_OK);                                  \
+    chSysUnlockFromISR();                                                   \
+  } while (false)
+
+#else
+#define __mbox_wakeup_rx(mbp)
+#endif /* MAILBOX_USE_SYNCHRONIZATION == TRUE */
+/** @} */
 
 /*===========================================================================*/
 /* Module data structures and types.                                         */
@@ -94,7 +137,10 @@ struct hal_mailbox_config {
  *              service is returned by @p mboxGetPendingX(). Receive FIFOs left
  *              non-empty by the callback are masked until they are drained,
  *              this prevents an interrupt storm from a level-sensitive
- *              interrupt source.
+ *              interrupt source.<br> With @p MAILBOX_USE_SYNCHRONIZATION
+ *              enabled a thread can also wait for messages using @p
+ *              mboxSynchronizeRX(), the callback and the waiting thread can be
+ *              used together.
  *
  * @name        Class @p hal_mailbox_driver_c structures
  * @{
@@ -162,6 +208,12 @@ struct hal_mailbox_driver {
    * @note        Can be @p NULL.
    */
   drv_cb_t                  cb;
+#if (MAILBOX_USE_SYNCHRONIZATION == TRUE) || defined (__DOXYGEN__)
+  /**
+   * @brief       Synchronization point for RX.
+   */
+  thread_reference_t        sync_rx;
+#endif /* MAILBOX_USE_SYNCHRONIZATION == TRUE */
   /* End of the mandatory fields.*/
   mailbox_lld_driver_fields;
 };
@@ -185,6 +237,9 @@ extern "C" {
   msg_t mboxPostX(void *ip, uint32_t fifo, uint32_t msg);
   msg_t mboxFetchX(void *ip, uint32_t fifo, uint32_t *msgp);
   uint32_t mboxGetPendingX(void *ip);
+#if (MAILBOX_USE_SYNCHRONIZATION == TRUE) || defined (__DOXYGEN__)
+  msg_t mboxSynchronizeRX(void *ip, sysinterval_t timeout);
+#endif /* MAILBOX_USE_SYNCHRONIZATION == TRUE */
   /* Regular functions.*/
   void mboxInit(void);
 #ifdef __cplusplus
