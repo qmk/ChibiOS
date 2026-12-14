@@ -367,6 +367,29 @@
 
 /** @} */
 
+/**
+ * @name    USB peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the USBHS peripheral clock.
+ * @note    The controller also needs its 480MHz PLL, see
+ *          @p ch32_usbhs_pll_enable().
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableUSBHS(lp) rccEnableHB(RCC_HBPCENR_USBHSEN, lp)
+
+/**
+ * @brief   Disables the USBHS peripheral clock.
+ *
+ * @api
+ */
+#define rccDisableUSBHS() rccDisableHB(RCC_HBPCENR_USBHSEN)
+/** @} */
+
 /*===========================================================================*/
 /* External declarations.                                                    */
 /*===========================================================================*/

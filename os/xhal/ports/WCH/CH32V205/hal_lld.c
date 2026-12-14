@@ -46,6 +46,18 @@
 /* Driver local variables and types.                                         */
 /*===========================================================================*/
 
+/**
+ * @brief   Number of users of the USBHS PLL.
+ */
+static uint8_t usbhs_pll_users;
+
+/**
+ * @brief   The USBHS PLL was found running by its first user.
+ * @details It has been started by code that does not go through this
+ *          module, it is never stopped.
+ */
+static bool usbhs_pll_foreign;
+
 /*===========================================================================*/
 /* Driver local functions.                                                   */
 /*===========================================================================*/
@@ -246,6 +258,92 @@ void ch32_clock_init(void) {
 #if CH32_NO_INIT == FALSE
   halSftFailOnError(hal_lld_clock_configure(), "clkinit");
 #endif
+}
+
+/**
+ * @brief   Starts the 480MHz PLL of the USBHS controller.
+ * @details The PLL is shared: it can clock the USBHS controller, the USBFS
+ *          controller and the ADC. It is started for its first user and
+ *          stopped when the last one calls @p ch32_usbhs_pll_disable().
+ * @note    The PLL settings can only be written while the PLL is off, a PLL
+ *          found running by its first user is never stopped and is used
+ *          only if its settings are the required ones.
+ *
+ * @return              The operation result.
+ * @retval false        if the PLL is running and locked, the caller is one
+ *                      of its users.
+ * @retval true         if the PLL reference is not a supported frequency, a
+ *                      required oscillator is not running, or the PLL did
+ *                      not lock in time. The caller is not one of its
+ *                      users.
+ *
+ * @special
+ */
+bool ch32_usbhs_pll_enable(void) {
+
+#if CH32_USBHSPLL_AVAILABLE == TRUE
+  syssts_t sts;
+
+  sts = chSysGetStatusAndLockX();
+  if (usbhs_pll_users == 0U) {
+    usbhs_pll_foreign = (bool)((RCC->CTLR & RCC_CTLR_USBHS_PLLON) != 0U);
+    if (usbhs_pll_foreign) {
+      /* Started by someone else: it is used as it is, if it is set up as
+         required, and left alone otherwise.*/
+      if ((RCC->CFGR2 & (RCC_CFGR2_USBHSPLLSRC_Msk |
+                         RCC_CFGR2_USBHSPLLDIV_Msk |
+                         RCC_CFGR2_USBHSPLL_REFSEL_Msk)) !=
+          (CH32_USBHSPLLSRC | CH32_USBHSPLLDIV | CH32_USBHSPLL_REFSEL)) {
+        chSysRestoreStatusX(sts);
+        return true;
+      }
+    }
+    else {
+#if CH32_USBHSPLLSRC == CH32_USBHSPLLSRC_HSE
+      if ((RCC->CTLR & RCC_CTLR_HSERDY) == 0U) {
+        chSysRestoreStatusX(sts);
+        return true;
+      }
+#endif
+      RCC->CFGR2 = (RCC->CFGR2 & ~(RCC_CFGR2_USBHSPLLSRC_Msk |
+                                   RCC_CFGR2_USBHSPLLDIV_Msk |
+                                   RCC_CFGR2_USBHSPLL_REFSEL_Msk)) |
+                   CH32_USBHSPLLSRC | CH32_USBHSPLLDIV | CH32_USBHSPLL_REFSEL;
+      RCC->CTLR |= RCC_CTLR_USBHS_PLLON;
+    }
+  }
+  usbhs_pll_users++;
+  chSysRestoreStatusX(sts);
+
+  if (halRegWaitAllSet32X(&RCC->CTLR, RCC_CTLR_USBHS_PLLRDY,
+                          CH32_CFG_OSCILLATORS_STARTUP_TIME, NULL)) {
+    ch32_usbhs_pll_disable();
+    return true;
+  }
+
+  return false;
+#else
+  return true;
+#endif
+}
+
+/**
+ * @brief   Releases the 480MHz PLL of the USBHS controller.
+ * @details The PLL is stopped when its last user releases it.
+ * @pre     Called once for each @p ch32_usbhs_pll_enable() that succeeded.
+ *
+ * @special
+ */
+void ch32_usbhs_pll_disable(void) {
+  syssts_t sts;
+
+  sts = chSysGetStatusAndLockX();
+  chDbgAssert(usbhs_pll_users > 0U, "unbalanced USBHS PLL release");
+  usbhs_pll_users--;
+  if ((usbhs_pll_users == 0U) && !usbhs_pll_foreign) {
+    RCC->CTLR &= ~RCC_CTLR_USBHS_PLLON;
+  }
+  chSysRestoreStatusX(sts);
 }
 
 /** @} */

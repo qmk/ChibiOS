@@ -131,6 +131,9 @@
 #define CH32_PPRE2_DIV4         (5U << RCC_CFGR0_PPRE2_Pos)
 #define CH32_PPRE2_DIV8         (6U << RCC_CFGR0_PPRE2_Pos)
 #define CH32_PPRE2_DIV16        (7U << RCC_CFGR0_PPRE2_Pos)
+
+#define CH32_USBHSPLLSRC_HSE    RCC_CFGR2_USBHSPLLSRC_HSE
+#define CH32_USBHSPLLSRC_HSI    RCC_CFGR2_USBHSPLLSRC_HSI
 /** @} */
 
 /**
@@ -230,6 +233,24 @@
  */
 #if !defined(CH32_FLASH_PREFETCH) || defined(__DOXYGEN__)
 #define CH32_FLASH_PREFETCH                 TRUE
+#endif
+
+/**
+ * @brief   Clock source of the USBHS PLL.
+ * @note    The accuracy of the internal oscillator is not sufficient for
+ *          high speed operation.
+ */
+#if !defined(CH32_USBHSPLLSRC) || defined(__DOXYGEN__)
+#define CH32_USBHSPLLSRC                    CH32_USBHSPLLSRC_HSE
+#endif
+
+/**
+ * @brief   Divider of the clock entering the USBHS PLL.
+ * @note    The allowed range is 1...8, the divided clock must be 5, 8, 20
+ *          or 24MHz.
+ */
+#if !defined(CH32_USBHSPLLDIV_VALUE) || defined(__DOXYGEN__)
+#define CH32_USBHSPLLDIV_VALUE              1
 #endif
 
 /**
@@ -449,6 +470,59 @@
 #define CH32_FLASHBITS                      CH32_FLASH_LATENCY
 #endif
 
+/**
+ * @brief   USBHS PLL source frequency.
+ */
+#if (CH32_USBHSPLLSRC == CH32_USBHSPLLSRC_HSE) || defined(__DOXYGEN__)
+#define CH32_USBHSPLLSRCCLK                 CH32_HSECLK
+#elif CH32_USBHSPLLSRC == CH32_USBHSPLLSRC_HSI
+#define CH32_USBHSPLLSRCCLK                 CH32_HSICLK
+#else
+#error "invalid CH32_USBHSPLLSRC value specified"
+#endif
+
+/**
+ * @brief   USBHS PLL reference frequency.
+ * @note    Zero when the source frequency is not a multiple of the divider,
+ *          the reference must be one of the supported values exactly.
+ */
+#define CH32_USBHSPLLCLKIN                                                  \
+  (((CH32_USBHSPLLSRCCLK % CH32_USBHSPLLDIV_VALUE) == 0U) ?                 \
+   (CH32_USBHSPLLSRCCLK / CH32_USBHSPLLDIV_VALUE) : 0U)
+
+#if (CH32_USBHSPLLDIV_VALUE < 1) || (CH32_USBHSPLLDIV_VALUE > 8)
+#error "invalid CH32_USBHSPLLDIV_VALUE value specified"
+#endif
+
+/**
+ * @brief   USBHS PLL reference selection field.
+ * @note    Zero when the reference is not one of the supported frequencies,
+ *          together with @p CH32_USBHSPLL_AVAILABLE set to @p FALSE: the
+ *          error is raised by the drivers that need the PLL.
+ */
+#if (CH32_USBHSPLLCLKIN == 5000000U) || defined(__DOXYGEN__)
+#define CH32_USBHSPLL_REFSEL                (0U << RCC_CFGR2_USBHSPLL_REFSEL_Pos)
+#define CH32_USBHSPLL_AVAILABLE             TRUE
+#elif CH32_USBHSPLLCLKIN == 8000000U
+#define CH32_USBHSPLL_REFSEL                (1U << RCC_CFGR2_USBHSPLL_REFSEL_Pos)
+#define CH32_USBHSPLL_AVAILABLE             TRUE
+#elif CH32_USBHSPLLCLKIN == 20000000U
+#define CH32_USBHSPLL_REFSEL                (2U << RCC_CFGR2_USBHSPLL_REFSEL_Pos)
+#define CH32_USBHSPLL_AVAILABLE             TRUE
+#elif CH32_USBHSPLLCLKIN == 24000000U
+#define CH32_USBHSPLL_REFSEL                (3U << RCC_CFGR2_USBHSPLL_REFSEL_Pos)
+#define CH32_USBHSPLL_AVAILABLE             TRUE
+#else
+#define CH32_USBHSPLL_REFSEL                0U
+#define CH32_USBHSPLL_AVAILABLE             FALSE
+#endif
+
+/**
+ * @brief   USBHS PLL input divider field.
+ */
+#define CH32_USBHSPLLDIV                                                    \
+  ((uint32_t)(CH32_USBHSPLLDIV_VALUE - 1) << RCC_CFGR2_USBHSPLLDIV_Pos)
+
 /*===========================================================================*/
 /* Driver data structures and types.                                         */
 /*===========================================================================*/
@@ -533,6 +607,8 @@ extern "C" {
 #endif
   void hal_lld_init(void);
   void ch32_clock_init(void);
+  bool ch32_usbhs_pll_enable(void);
+  void ch32_usbhs_pll_disable(void);
 #ifdef __cplusplus
 }
 #endif
