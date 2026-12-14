@@ -1,0 +1,349 @@
+/*
+    ChibiOS - Copyright (C) 2006-2026 Giovanni Di Sirio.
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+*/
+
+/**
+ * @file    USBFSv2/hal_usb_lld.h
+ * @brief   WCH USBFS (CH32X035 variant) USB subsystem low level driver
+ *          header.
+ *
+ * @addtogroup USB
+ * @{
+ */
+
+#ifndef HAL_USB_LLD_H
+#define HAL_USB_LLD_H
+
+#if (HAL_USE_USB == TRUE) || defined(__DOXYGEN__)
+
+#include "wch_usbfs.h"
+
+/*===========================================================================*/
+/* Driver constants.                                                         */
+/*===========================================================================*/
+
+/**
+ * @brief   Maximum endpoint address.
+ */
+#define USB_MAX_ENDPOINTS                   USB_ENDPOINTS_NUMBER
+
+/**
+ * @brief   Status stage handling method.
+ */
+#define USB_EP0_STATUS_STAGE                USB_EP0_STATUS_STAGE_SW
+
+/**
+ * @brief   The address is changed after the status packet has been sent.
+ */
+#define USB_SET_ADDRESS_MODE                USB_LATE_SET_ADDRESS
+
+/**
+ * @brief   Method for set address acknowledge.
+ */
+#define USB_SET_ADDRESS_ACK_HANDLING        USB_SET_ADDRESS_ACK_SW
+
+/*===========================================================================*/
+/* Driver pre-compile time settings.                                         */
+/*===========================================================================*/
+
+/**
+ * @name    CH32 configuration options
+ * @{
+ */
+/**
+ * @brief   USB driver enable switch.
+ * @details If set to @p TRUE the support for the USBFS controller is
+ *          included.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(CH32_USB_USE_USBFS) || defined(__DOXYGEN__)
+#define CH32_USB_USE_USBFS                  FALSE
+#endif
+
+/**
+ * @brief   Supply voltage of the device, 5V.
+ * @details If set to @p TRUE the transceiver output goes through its
+ *          regulator, limited to about 3.3V, and the D+ pull-up is the 10k
+ *          one: the setting for a VDD above 4V. If set to @p FALSE the
+ *          transceiver is supplied directly by VDD and the D+ pull-up is the
+ *          1.5k one: the setting for a VDD of 3.3V. Reference manual
+ *          section 8.3.2.4, AFIO_CTLR.
+ * @note    The default is @p TRUE. Only the 5V setting has been run on a
+ *          board; at 5V the 3.3V setting would drive the data lines at
+ *          VDD.
+ */
+#if !defined(CH32_USB_USBFS_VDD_5V) || defined(__DOXYGEN__)
+#define CH32_USB_USBFS_VDD_5V               TRUE
+#endif
+
+/**
+ * @brief   Start of frame notification switch.
+ * @details If set to @p TRUE the binder, when there is one, is notified
+ *          every millisecond while the bus is active. If set to @p FALSE
+ *          the events are not notified, for applications whose services do
+ *          not use them.
+ * @note    The USB serial service flushes its output buffer from the start
+ *          of frame notification.
+ * @note    The notification does not come from the controller start of
+ *          frame interrupt, which the reference manual marks as reserved
+ *          and WCH's code does not use. A virtual timer of the kernel makes the
+ *          interrupt of the controller pending every millisecond instead,
+ *          the notification is sent from the interrupt handler. It is not
+ *          synchronized with the frames of the bus.
+ */
+#if !defined(CH32_USB_USBFS_SOF_NOTIFY) || defined(__DOXYGEN__)
+#define CH32_USB_USBFS_SOF_NOTIFY           TRUE
+#endif
+
+/**
+ * @brief   Size of the endpoint buffers pool in bytes.
+ * @details Each endpoint other than zero and four takes 64 bytes for each
+ *          direction in use when it is initialized, the size the controller
+ *          gives to a buffer. Endpoint four has its buffers in a fixed area
+ *          after the endpoint zero one. Endpoints that do not fit are a
+ *          programming error, caught by an assertion.
+ * @note    The default holds twelve directions, all the endpoints but four
+ *          with both of them.
+ */
+#if !defined(CH32_USB_USBFS_BUFFERS_SIZE) || defined(__DOXYGEN__)
+#define CH32_USB_USBFS_BUFFERS_SIZE         768U
+#endif
+
+/**
+ * @brief   Duration of the resume signalling sent to the host, in
+ *          milliseconds.
+ * @note    The USB specification requires 1 to 15 milliseconds.
+ */
+#if !defined(CH32_USB_USBFS_WAKEUP_DURATION) || defined(__DOXYGEN__)
+#define CH32_USB_USBFS_WAKEUP_DURATION      8U
+#endif
+/** @} */
+
+/*===========================================================================*/
+/* Derived constants and error checks.                                       */
+/*===========================================================================*/
+
+/* Registry checks for robustness.*/
+#if !defined(CH32_HAS_USBFS)
+#error "CH32_HAS_USBFS not defined in registry"
+#endif
+
+/* Device selection checks.*/
+#if CH32_USB_USE_USBFS && !CH32_HAS_USBFS
+#error "USBFS not present in the selected device"
+#endif
+
+#if !CH32_USB_USE_USBFS
+#error "USB driver activated but no USB peripheral assigned"
+#endif
+
+/* IRQ priority checks. The USB vector handler interacts with the kernel,
+   therefore a kernel-compatible priority is required.*/
+#if !defined(CH32_IRQ_USBFS_PRIORITY)
+#error "CH32_IRQ_USBFS_PRIORITY not defined in xmcuconf.h"
+#endif
+
+#if CH32_USB_USE_USBFS &&                                                   \
+    !CH_IRQ_IS_VALID_KERNEL_PRIORITY(CH32_IRQ_USBFS_PRIORITY)
+#error "Invalid IRQ priority assigned to USBFS"
+#endif
+
+#if (CH32_USB_USBFS_BUFFERS_SIZE % 64U) != 0U
+#error "CH32_USB_USBFS_BUFFERS_SIZE must be a multiple of 64"
+#endif
+
+#if (CH32_USB_USBFS_WAKEUP_DURATION < 1U) ||                                \
+    (CH32_USB_USBFS_WAKEUP_DURATION > 15U)
+#error "CH32_USB_USBFS_WAKEUP_DURATION must be 1 to 15 milliseconds"
+#endif
+
+/* An endpoint zero IN packet is written in the buffer shortly after the
+   check that no SETUP packet is being received, see usb_ep0_try_in(), and
+   the time between the two grows as HCLK falls. The guard was measured on
+   the CH32X035 at 24MHz and 48MHz only.*/
+#if CH32_USB_USE_USBFS && (CH32_HCLK < 24000000U)
+#error "USBFS requires CH32_HCLK of at least 24MHz"
+#endif
+
+/*===========================================================================*/
+/* Driver data structures and types.                                         */
+/*===========================================================================*/
+
+/**
+ * @brief   Type of the hardware context of one endpoint direction.
+ * @note    The data PID sequence is hardware state owned by this driver. It
+ *          is kept out of the architecture-defined endpoint state
+ *          structures because the PID of one endpoint-zero direction must
+ *          survive transfers of the opposite direction within the same
+ *          control transaction.
+ */
+typedef struct {
+  /**
+   * @brief   Buffer used by the controller for this direction.
+   */
+  uint8_t                       *buf;
+  /**
+   * @brief   Data PID of the next packet, zero or one.
+   */
+  uint8_t                       next_pid;
+  /**
+   * @brief   A packet is waiting to be exchanged with the host.
+   */
+  bool                          armed;
+  /**
+   * @brief   The direction is halted, it answers STALL.
+   */
+  bool                          halted;
+  /**
+   * @brief   OUT direction only, the data sequence restarts from DATA0
+   *          after the packet that is waiting to be served.
+   */
+  bool                          restart;
+} wch_usbfs_ep_side_t;
+
+/**
+ * @brief   Type of the hardware context of an endpoint pair.
+ */
+typedef struct {
+  /**
+   * @brief   IN direction context.
+   */
+  wch_usbfs_ep_side_t           in;
+  /**
+   * @brief   OUT direction context.
+   */
+  wch_usbfs_ep_side_t           out;
+} wch_usbfs_ep_context_t;
+
+/*===========================================================================*/
+/* Driver macros.                                                            */
+/*===========================================================================*/
+
+/**
+ * @brief   Low level fields of the USB configuration structure.
+ */
+#define usb_lld_config_fields
+
+/**
+ * @brief   Low level fields of the USB driver structure.
+ */
+#define usb_lld_driver_fields                                               \
+  /* Pointer to the USBFS registers block.*/                                \
+  wch_usbfs_t                   *usbfs;                                     \
+  /* Next allocation offset in the endpoint buffers pool.*/                 \
+  uint16_t                      noffset;                                    \
+  /* The bus is in suspend state: MIS_ST as read at the last suspend        \
+     interrupt, cleared by a bus reset and when the device is detached.*/   \
+  bool                          suspended;                                  \
+  /* System time of the last suspend found by the interrupt handler.*/      \
+  systime_t                     suspend_time;                               \
+  /* The transaction flagged in INT_ST is being served by the interrupt     \
+     handler, it is not a new one.*/                                        \
+  bool                          serving;                                    \
+  /* Start of frame notification due, set by the timer.*/                   \
+  volatile bool                 sof_due;                                    \
+  /* Start of frame notification timer. Without the notification, the      \
+     timer that paces the retries of a deferred endpoint zero packet.*/     \
+  virtual_timer_t               sof_vt;                                     \
+  /* Last SETUP packet, taken out of the buffer shared by all the endpoint  \
+     zero traffic.*/                                                        \
+  uint8_t                       setup_pkt[8];                               \
+  /* Endpoint zero IN packet waiting for the shared buffer.*/               \
+  bool                          ep0_in_pending;                             \
+  /* Retries of the deferred packet made by pending the interrupt.*/        \
+  uint8_t                       ep0_in_retries;                             \
+  /* A retry of the deferred packet is due, set by the timer after the      \
+     immediate retries.*/                                                   \
+  volatile bool                 ep0_in_due;                                 \
+  /* Endpoints hardware contexts, index zero is endpoint zero.*/            \
+  wch_usbfs_ep_context_t        epd[USB_MAX_ENDPOINTS + 1U]
+
+/**
+ * @brief   Returns the current frame number.
+ * @note    The controller does not expose the frame number in device mode,
+ *          zero is returned.
+ *
+ * @param[in] usbp      pointer to the @p hal_usb_driver_c object
+ * @return              The current frame number.
+ *
+ * @notapi
+ */
+#define usb_lld_get_frame_number(usbp) ((void)(usbp), 0U)
+
+/**
+ * @brief   Returns the exact size of a receive transaction.
+ * @details The received size can be different from the size specified in
+ *          @p usbStartReceiveI() because the last packet could have a size
+ *          different from the expected one.
+ * @pre     The OUT endpoint must have been configured in transaction mode
+ *          in order to use this function.
+ *
+ * @param[in] usbp      pointer to the @p hal_usb_driver_c object
+ * @param[in] ep        endpoint number
+ * @return              Received data size.
+ *
+ * @notapi
+ */
+#define usb_lld_get_transaction_size(usbp, ep)                              \
+  ((usbp)->epc[ep]->out_state->rxcnt)
+
+/*===========================================================================*/
+/* External declarations.                                                    */
+/*===========================================================================*/
+
+#if (CH32_USB_USE_USBFS == TRUE) && !defined(__DOXYGEN__)
+extern hal_usb_driver_c USBD1;
+#endif
+
+#if (USB_USE_CONFIGURATIONS == TRUE) && !defined(__DOXYGEN__)
+extern struct usb_configurations usb_configurations;
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+  void usb_lld_init(void);
+  const hal_usb_config_t *usb_lld_setcfg(hal_usb_driver_c *usbp,
+                                         const hal_usb_config_t *config);
+  const hal_usb_config_t *usb_lld_selcfg(hal_usb_driver_c *usbp,
+                                         unsigned cfgnum);
+  msg_t usb_lld_start(hal_usb_driver_c *usbp);
+  void usb_lld_stop(hal_usb_driver_c *usbp);
+  void usb_lld_reset(hal_usb_driver_c *usbp);
+  void usb_lld_set_address(hal_usb_driver_c *usbp);
+  void usb_lld_init_endpoint(hal_usb_driver_c *usbp, usbep_t ep);
+  void usb_lld_disable_endpoints(hal_usb_driver_c *usbp);
+  usbepstatus_t usb_lld_get_status_in(hal_usb_driver_c *usbp, usbep_t ep);
+  usbepstatus_t usb_lld_get_status_out(hal_usb_driver_c *usbp, usbep_t ep);
+  void usb_lld_read_setup(hal_usb_driver_c *usbp, usbep_t ep, uint8_t *buf);
+  void usb_lld_start_out(hal_usb_driver_c *usbp, usbep_t ep);
+  void usb_lld_start_in(hal_usb_driver_c *usbp, usbep_t ep);
+  void usb_lld_stall_out(hal_usb_driver_c *usbp, usbep_t ep);
+  void usb_lld_stall_in(hal_usb_driver_c *usbp, usbep_t ep);
+  void usb_lld_clear_out(hal_usb_driver_c *usbp, usbep_t ep);
+  void usb_lld_clear_in(hal_usb_driver_c *usbp, usbep_t ep);
+  void usb_lld_serve_interrupt(hal_usb_driver_c *usbp);
+  void usb_lld_connect_bus(hal_usb_driver_c *usbp);
+  void usb_lld_disconnect_bus(hal_usb_driver_c *usbp);
+  void usb_lld_wakeup_host(hal_usb_driver_c *usbp);
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* HAL_USE_USB == TRUE */
+
+#endif /* HAL_USB_LLD_H */
+
+/** @} */

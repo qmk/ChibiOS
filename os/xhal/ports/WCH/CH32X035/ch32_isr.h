@@ -46,6 +46,12 @@
 #define CH32_USART3_NUMBER                  42U
 #define CH32_USART4_HANDLER                 VectorAC
 #define CH32_USART4_NUMBER                  43U
+
+/*
+ * USB units.
+ */
+#define CH32_USBFS_HANDLER                  VectorB4
+#define CH32_USBFS_NUMBER                   45U
 /** @} */
 
 /*===========================================================================*/

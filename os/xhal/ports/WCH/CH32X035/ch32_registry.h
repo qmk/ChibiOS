@@ -52,6 +52,10 @@
 #define CH32_HAS_USART6                     FALSE
 #define CH32_HAS_USART7                     FALSE
 #define CH32_HAS_USART8                     FALSE
+
+/* USB attributes. The full speed controller, device mode, on PC16 (D-)
+   and PC17 (D+), reference manual chapter 18.*/
+#define CH32_HAS_USBFS                      TRUE
 /** @} */
 
 #endif /* CH32_REGISTRY_H */

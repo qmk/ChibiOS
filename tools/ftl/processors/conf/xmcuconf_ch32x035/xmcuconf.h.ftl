@@ -56,6 +56,7 @@
 #define CH32_IRQ_USART2_PRIORITY            ${doc.CH32_IRQ_USART2_PRIORITY!"6"}
 #define CH32_IRQ_USART3_PRIORITY            ${doc.CH32_IRQ_USART3_PRIORITY!"6"}
 #define CH32_IRQ_USART4_PRIORITY            ${doc.CH32_IRQ_USART4_PRIORITY!"6"}
+#define CH32_IRQ_USBFS_PRIORITY             ${doc.CH32_IRQ_USBFS_PRIORITY!"5"}
 
 /*
  * ST driver system settings.
@@ -73,5 +74,14 @@
 #define CH32_SIO_USE_USART6                 ${doc.CH32_SIO_USE_USART6!"FALSE"}
 #define CH32_SIO_USE_USART7                 ${doc.CH32_SIO_USE_USART7!"FALSE"}
 #define CH32_SIO_USE_USART8                 ${doc.CH32_SIO_USE_USART8!"FALSE"}
+
+/*
+ * USB driver system settings.
+ */
+#define CH32_USB_USE_USBFS                  ${doc.CH32_USB_USE_USBFS!"FALSE"}
+#define CH32_USB_USBFS_VDD_5V               ${doc.CH32_USB_USBFS_VDD_5V!"TRUE"}
+#define CH32_USB_USBFS_SOF_NOTIFY           ${doc.CH32_USB_USBFS_SOF_NOTIFY!"TRUE"}
+#define CH32_USB_USBFS_BUFFERS_SIZE         ${doc.CH32_USB_USBFS_BUFFERS_SIZE!"768U"}
+#define CH32_USB_USBFS_WAKEUP_DURATION      ${doc.CH32_USB_USBFS_WAKEUP_DURATION!"8U"}
 
 #endif /* XMCUCONF_H */

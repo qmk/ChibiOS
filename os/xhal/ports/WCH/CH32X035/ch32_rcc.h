@@ -160,6 +160,19 @@
   RCC->AHBPCENR &= ~(mask);                                                  \
   (void)RCC->AHBPCENR;                                                       \
 }
+
+/**
+ * @brief   Resets one or more peripherals on the HB bus.
+ *
+ * @param[in] mask      HB peripherals mask
+ *
+ * @api
+ */
+#define rccResetHB(mask) {                                                  \
+  RCC->AHBRSTR |= (mask);                                                    \
+  RCC->AHBRSTR &= ~(mask);                                                   \
+  (void)RCC->AHBRSTR;                                                        \
+}
 /** @} */
 
 /**
@@ -271,7 +284,36 @@
  * @api
  */
 #define rccResetUSART4() rccResetPB1(RCC_APB1PRSTR_USART4RST)
+/** @} */
 
+/**
+ * @name    USB peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the USBFS peripheral clock.
+ * @note    The controller is clocked at 48MHz by the HSI whatever the HB
+ *          clock, reference manual section 3.3.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableUSBFS(lp) rccEnableHB(RCC_AHBPCENR_USBFSEN, lp)
+
+/**
+ * @brief   Disables the USBFS peripheral clock.
+ *
+ * @api
+ */
+#define rccDisableUSBFS() rccDisableHB(RCC_AHBPCENR_USBFSEN)
+
+/**
+ * @brief   Resets the USBFS peripheral.
+ *
+ * @api
+ */
+#define rccResetUSBFS() rccResetHB(RCC_AHBRSTR_USBFSRST)
 /** @} */
 
 /*===========================================================================*/
