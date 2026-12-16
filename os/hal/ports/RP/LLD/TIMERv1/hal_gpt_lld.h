@@ -227,6 +227,10 @@ struct GPTDriver {
    * @brief   Current deadline in TIMER1 ticks.
    */
   uint32_t                  deadline;
+  /**
+   * @brief   Start of the current cycle in TIMER1 ticks.
+   */
+  uint32_t                  start;
 };
 
 /*===========================================================================*/
@@ -254,8 +258,7 @@ struct GPTDriver {
  * @notapi
  */
 #define gpt_lld_get_counter(gptp)                                           \
-  ((gptcnt_t)((TIMER1->TIMERAWL - ((gptp)->deadline - (gptp)->period)) /    \
-              (gptp)->scale))
+  ((gptcnt_t)((TIMER1->TIMERAWL - (gptp)->start) / (gptp)->scale))
 
 /**
  * @brief   Changes the interval of GPT peripheral.
@@ -264,7 +267,10 @@ struct GPTDriver {
  * @pre     The GPT unit must have been running in continuous mode using
  *          @p gptStartContinuous().
  * @post    The GPT unit interval is changed to the new value.
- * @note    The function has effect at the next cycle start.
+ * @note    The function has effect at the next cycle start: the current
+ *          cycle still ends at the deadline computed with the previous
+ *          interval and the counter keeps counting from the start of that
+ *          cycle, it can exceed the new interval until the cycle ends.
  *
  * @param[in] gptp      pointer to a @p GPTDriver object
  * @param[in] interval  new cycle time in timer ticks

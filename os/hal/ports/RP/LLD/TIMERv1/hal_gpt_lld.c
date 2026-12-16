@@ -117,13 +117,16 @@ static void gpt_lld_serve_interrupt(GPTDriver *gptp) {
   TIMER1->INTR     = mask;
 
   if (gptp->state == GPT_CONTINUOUS) {
-    uint32_t elapsed;
+    uint32_t elapsed, period;
 
     /* Next deadline on the period grid. Periods missed while the event
        was waiting are merged into this event, as a hardware timer would
-       do.*/
+       do. The period is sampled once, an interval change takes effect
+       from the cycle starting here.*/
+    period = gptp->period;
     elapsed = TIMER1->TIMERAWL - gptp->deadline;
-    gptp->deadline += ((elapsed / gptp->period) + 1U) * gptp->period;
+    gptp->deadline += ((elapsed / period) + 1U) * period;
+    gptp->start     = gptp->deadline - period;
     gpt_lld_arm(gptp);
   }
 
@@ -311,7 +314,8 @@ void gpt_lld_start_timer(GPTDriver *gptp, gptcnt_t interval) {
   TIMER1->INTR     = mask;
   TIMER1->SET.INTE = mask;
 
-  gptp->deadline = TIMER1->TIMERAWL + gptp->period;
+  gptp->start    = TIMER1->TIMERAWL;
+  gptp->deadline = gptp->start + gptp->period;
   gpt_lld_arm(gptp);
 }
 
