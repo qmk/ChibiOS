@@ -89,6 +89,14 @@
  * ("k3_r5_rproc_stop: timeout waiting for rproc completion event"), which is
  * why loading new firmware needed a full power cycle.
  *
+ * The acknowledgement is not enough. After it Linux (k3_rproc_stop) gives the
+ * core 2 ms to be in WFI and otherwise fails with -110 (ETIMEDOUT), leaving
+ * the state at `running`. A firmware that acknowledges RP_MBOX_SHUTDOWN
+ * (0xFFFFFF14) with RP_MBOX_SHUTDOWN_ACK (0xFFFFFF15) must then mask its
+ * interrupts and park in WFI, as the RT-XHAL-T3-GEM-O1 demo does. Verified on
+ * the board: `remoteproc stop` returns in about 5 ms and the core can be
+ * started again with no reboot.
+ *
  * FIFO direction is stated from LINUX's point of view in the device tree, so it
  * inverts here: DT `ti,mbox-tx = <1 0 0>` means Linux transmits on FIFO 1, so
  * the R5F RECEIVES on FIFO 1; DT `ti,mbox-rx = <0 0 0>` means the R5F

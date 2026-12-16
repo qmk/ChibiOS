@@ -884,6 +884,71 @@ static void i2c_probe_bus(void) {
 #define PWM_ECAP0_WIDTH_1500US  187500U
 
 /*
+ * Mailbox: the Linux k3-r5 remoteproc driver asks the core to stop and
+ * pings it through the cluster 1 doorbell, see board.h. The values are the
+ * out-of-band messages of its omap_remoteproc.h. Without the shutdown
+ * acknowledgement `remoteproc stop` waits for its timeout and fails.
+ */
+#define RP_MBOX_ECHO_REQUEST    0xFFFFFF03U
+#define RP_MBOX_ECHO_REPLY      0xFFFFFF04U
+#define RP_MBOX_SHUTDOWN        0xFFFFFF14U
+#define RP_MBOX_SHUTDOWN_ACK    0xFFFFFF15U
+
+static const MailboxConfig mailbox_config = {
+  .user                 = AM67_MAILBOX_USER,
+  .rx_fifos             = (1U << AM67_MAILBOX_RX_FIFO)
+};
+
+/*
+ * The kernel stops a core by posting RP_MBOX_SHUTDOWN, waiting for the
+ * acknowledgement and then expecting the core to be in WFI within 2 ms,
+ * otherwise `remoteproc stop` fails with -ETIMEDOUT. The acknowledgement
+ * alone is not enough. The callback only wakes this thread, which
+ * acknowledges and then parks the core, interrupts masked.
+ */
+static thread_reference_t shutdown_tr;
+static THD_WORKING_AREA(waShutdown, 512);
+static THD_FUNCTION(shutdown_thread, arg) {
+
+  (void)arg;
+
+  chSysLock();
+  (void)chThdSuspendS(&shutdown_tr);
+  chSysUnlock();
+
+  trace_printf("MAILBOX: shutdown requested\n");
+  (void)mboxPostX(&MAILBOXD1, AM67_MAILBOX_TX_FIFO, RP_MBOX_SHUTDOWN_ACK);
+
+  chSysDisable();
+  for (;;) {
+    __asm volatile ("wfi");
+  }
+}
+
+/*
+ * Runs in the interrupt handler, out of any lock: it drains the receive
+ * FIFO and answers on the transmit one. A full transmit FIFO drops the
+ * reply, Linux repeats a request it did not see answered.
+ */
+static void mailbox_cb(void *ip) {
+  uint32_t msg;
+
+  while (mboxFetchX(ip, AM67_MAILBOX_RX_FIFO, &msg) == HAL_RET_SUCCESS) {
+    if (msg == RP_MBOX_SHUTDOWN) {
+      chSysLockFromISR();
+      chThdResumeI(&shutdown_tr, MSG_OK);
+      chSysUnlockFromISR();
+    }
+    else if (msg == RP_MBOX_ECHO_REQUEST) {
+      (void)mboxPostX(ip, AM67_MAILBOX_TX_FIFO, RP_MBOX_ECHO_REPLY);
+    }
+    else {
+      /* Virtqueue kicks and anything else are not used by this demo.*/
+    }
+  }
+}
+
+/*
  * Starts EPWM0 with a 1500 us pulse on output A and 1200 us on output B,
  * and ECAP0 with 1500 us, all at 50 Hz. The channels are enabled once, and
  * only on an instance that started. The pads, the module power and the
@@ -1044,6 +1109,20 @@ int main(void) {
   i2c_probe_bus();
   pwm_probe_servo();
   wdg_armed = wdg_probe_arm();
+
+  /* The callback is set before the start so that a request already waiting
+     is not delivered to nobody.*/
+  chThdCreateStatic(waShutdown, sizeof (waShutdown),
+                    HIGHPRIO, shutdown_thread, NULL);
+  drvSetCallbackX(&MAILBOXD1, mailbox_cb);
+  if (drvStart(&MAILBOXD1, &mailbox_config) != HAL_RET_SUCCESS) {
+    trace_printf("MAILBOX: drvStart failed\n");
+  }
+  else {
+    trace_printf("MAILBOX: started, user %u, rx fifo %u\n",
+                 (unsigned)mailbox_config.user,
+                 (unsigned)AM67_MAILBOX_RX_FIFO);
+  }
 
   chThdCreateStatic(waHeartbeat, sizeof (waHeartbeat),
                     NORMALPRIO + 1, heartbeat, NULL);

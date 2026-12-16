@@ -67,6 +67,12 @@
  */
 #define AM67_WDG_USE_RTI0                   TRUE
 
+/*
+ * MAILBOX driver system settings.
+ */
+#define AM67_MAILBOX_USE_MAILBOX0           TRUE
+#define AM67_MAILBOX_MAILBOX0_IRQ_PRIORITY  8U
+
 #endif /* XMCUCONF_H */
 
 /** @} */

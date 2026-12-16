@@ -87,6 +87,7 @@
 #define AM67_HAS_MAILBOX0                   TRUE
 #define AM67_MAILBOX0_BASE                  0x29010000U
 #define AM67_MAILBOX0_IRQ                   241U
+#define AM67_MAILBOX0_IRQ_USER              2U
 /** @} */
 
 /*===========================================================================*/
