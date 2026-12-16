@@ -139,6 +139,16 @@
    *          parameter, after the disable has returned. Keep the object
    *          that parameter points to valid until such a callback has
    *          completed.
+   * @note    Under RT SMP, an edge already claimed by the handler can also
+   *          reach a callback registered after the claim: if the other
+   *          core disables the line and enables it again with a different
+   *          callback before the handler samples the line, the new
+   *          callback is invoked once for that earlier edge. Lines are
+   *          served one at a time, a callback disabling another pending
+   *          line still stops that line's callback. Configuring the
+   *          line events only on the affinity core, from threads or from
+   *          interrupts which cannot preempt the events handler, avoids
+   *          both cases.
    */
   #define RP_PAL_EVENT_CORE_AFFINITY        0
 #endif
