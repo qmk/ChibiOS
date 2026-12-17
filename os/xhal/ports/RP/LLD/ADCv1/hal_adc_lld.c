@@ -191,37 +191,63 @@ static bool adc_lld_dma_pending(const rp_dma_channel_t *dmachp) {
 }
 
 /**
- * @brief   Common DMA channel service routine.
- * @details Terminal events are mapped onto the shared ISR macros. In
- *          circular mode the buffer is covered by two DMA channels
- *          chained to each other, each owning one half (or the whole
- *          single-row buffer when the depth is one): on completion the
- *          hardware chain trigger starts the partner channel
- *          immediately, without any re-arm dependency on this routine,
- *          which only reprograms the just-completed channel for its
- *          next turn and then invokes @p _adc_isr_half_code_i() or
- *          @p _adc_isr_full_code_i(). In linear mode only the errors of
- *          the main channel transfer are served here, the conversion is
- *          completed by the second channel, see
- *          @p adc_lld_serve_stop_interrupt().
- * @note    The reprogramming of a completed channel must happen before
- *          the partner channel completion chains back into it, that is
- *          within one half-buffer period instead of the FIFO depth
- *          which bounded the classic re-arm scheme.
- * @note    The DMA service dispatching the completions rewrites the
- *          channel control register at dispatch time, the control word
- *          is therefore fully re-established here. The @p AL1_CTRL
- *          alias is not a trigger register so the channel can be
- *          re-armed enabled without being started, only the partner
- *          chain event starts it. There is no rp_dma helper accepting
- *          a chain target, @p dmaChannelSetModeX() enforces
- *          self-chaining, hence the direct register access through the
- *          channel pointer.
- * @note    Events are only served while a conversion is active. Late
- *          events are discarded, in particular while the driver is
- *          stopping: @p adc_lld_stop() owns the teardown and it only
- *          happens in the @p HAL_DRV_STATE_STOPPING state, which a
- *          completion served before it must not leave.
+ * @brief   Returns the control word of the main channel, circular mode.
+ * @details With @p IRQ_QUIET the channel raises its interrupt on a null
+ *          trigger and not on completion.
+ *
+ * @param[in] adcp      pointer to the @p hal_adc_driver_c object
+ * @return              The control word, channel not enabled.
+ */
+static uint32_t adc_lld_circular_mode(const hal_adc_driver_c *adcp) {
+
+  return (adcp->dmamode & ~DMA_CTRL_TRIG_CHAIN_TO_Msk) |
+         DMA_CTRL_TRIG_IRQ_QUIET                       |
+         DMA_CTRL_TRIG_CHAIN_TO(adcp->dma2->chnidx);
+}
+
+/**
+ * @brief   Returns the control word of the circular control channel.
+ * @details The channel performs a single word transfer each time it is
+ *          triggered, the read address advances over the addresses list.
+ *
+ * @param[in] adcp      pointer to the @p hal_adc_driver_c object
+ * @return              The control word, channel enabled.
+ */
+static uint32_t adc_lld_control_mode(const hal_adc_driver_c *adcp) {
+
+  return DMA_CTRL_TRIG_DATA_SIZE_WORD                     |
+         DMA_CTRL_TRIG_INCR_READ                          |
+         DMA_CTRL_TRIG_TREQ_PERMANENT                     |
+         DMA_CTRL_TRIG_PRIORITY(RP_ADC_ADC1_DMA_PRIORITY) |
+         DMA_CTRL_TRIG_CHAIN_TO(adcp->dma2->chnidx)       |
+         DMA_CTRL_TRIG_EN;
+}
+
+/**
+ * @brief   Circular conversion service routine.
+ * @details In circular mode the main channel transfers one buffer half (or
+ *          the whole single-row buffer when the depth is one) and chains to
+ *          the second channel, which loads the address of the other half
+ *          into the main channel and starts it again. This routine serves
+ *          the completions of the second channel, raised once for each
+ *          completed half, supplies the address for the next turn and then
+ *          invokes @p _adc_isr_half_code_i() or @p _adc_isr_full_code_i().
+ * @note    The second channel takes the addresses from a list of two words,
+ *          the address of the next half and zero. The list is refilled and
+ *          rewound here, if this does not happen within one half-buffer
+ *          period then the second channel loads the zero, which is a null
+ *          trigger: the main channel stops, nothing is written outside of
+ *          the buffer or over a half not yet served, and the main channel
+ *          raises its interrupt, see
+ *          @p adc_lld_serve_overrun_interrupt().
+ * @note    The DMA service dispatching the completions clears the control
+ *          word of the served channel, it is written again here through
+ *          the @p AL1_CTRL alias which is not a trigger register. A trigger
+ *          received in between is lost and leaves the main channel idle,
+ *          this is also a missed deadline.
+ * @note    There is no rp_dma helper accepting a chain target,
+ *          @p dmaChannelSetModeX() enforces self-chaining, hence the direct
+ *          register access through the channel pointer.
  * @note    Called with the system lock held. The state checks, the
  *          hardware accesses and the transition out of the active state
  *          happen under the lock, a stop from the other core either
@@ -229,124 +255,110 @@ static bool adc_lld_dma_pending(const rp_dma_channel_t *dmachp) {
  *          transition; the lock is only released during the callback.
  * @note    The DMA service acknowledges the event before this routine
  *          takes the lock, the event can therefore be stale: the
- *          conversion may have been stopped and restarted in between.
- *          Circular completions alternate between the two channels, a
- *          completion is taken only on the turn of its channel and with
- *          its channel idle. A served event that is not the current
- *          turn, or that finds its channel running again, is a stale
- *          event of an earlier conversion and is discarded, unless the
- *          completion of the other channel is already pending: then the
- *          service came more than half a buffer period late, the turn
- *          of a channel has been lost and its writes may have gone past
- *          the buffer half. The conversion is then stopped with
- *          @p ADC_ERR_OVERFLOW.
- * @note    A stale event of the second channel served when the first half
- *          of a restarted conversion is already pending cannot be told
- *          from a lost turn and is reported as @p ADC_ERR_OVERFLOW too.
+ *          conversion may have been stopped and restarted in between. The
+ *          position of the second channel in the list tells if a half has
+ *          been completed since the last one served. A stale event only
+ *          enables the channel again.
  *
  * @param[in] adcp      pointer to the @p hal_adc_driver_c object
  * @param[in] ct        content of the CTRL_TRIG register
- * @param[in] second    true if the served channel is the second one of
- *                      the circular ping-pong pair
  */
-static void adc_lld_serve_channel_interrupt(hal_adc_driver_c *adcp,
-                                            uint32_t ct,
-                                            bool second) {
+static void adc_lld_serve_circular_interrupt(hal_adc_driver_c *adcp,
+                                             uint32_t ct) {
+  const rp_dma_channel_t *dmachp = adcp->dma2;
+  adcerror_t emask = 0U;
+  bool second = adcp->next2;
+  bool completed;
 
-  /* Late events are discarded.*/
-  if ((adcp->state != ADC_ACTIVE_LINEAR) &&
-      (adcp->state != ADC_ACTIVE_CIRCULAR)) {
+  /* Late events are discarded, in particular while the driver is stopping:
+     adc_lld_stop() owns the teardown. The conversion group may have been
+     reset by the error handler.*/
+  if ((adcp->state != ADC_ACTIVE_CIRCULAR) || (adcp->grpp == NULL)) {
     return;
   }
 
   /* DMA errors handling.*/
   if ((ct & (DMA_CTRL_TRIG_READ_ERROR | DMA_CTRL_TRIG_WRITE_ERROR)) != 0U) {
     _adc_isr_error_code_i(adcp, ADC_ERR_DMAFAILURE);
+    return;
+  }
+
+  completed = dmachp->channel->READ_ADDR != (uint32_t)&adcp->dmanext[0];
+  if (completed) {
+    size_t total = (size_t)adcp->grpp->num_channels * adcp->depth;
+    adcsample_t *base = adcp->samples;
+
+    /* Check for ADC-level errors during transfer.*/
+    if ((adcp->adc->FCS & ADC_FCS_OVER) != 0U) {
+      emask |= ADC_ERR_OVERFLOW;
+    }
+    if ((adcp->adc->CS & ADC_CS_ERR_STICKY) != 0U) {
+      emask |= ADC_ERR_CONVERSION;
+    }
+
+    /* The completed half goes next, with a single row buffer both turns
+       cover the whole buffer.*/
+    if (second && (adcp->depth > 1U)) {
+      base = base + (total / 2U);
+    }
+    adcp->dmanext[0] = (uint32_t)base;
+    dmachp->channel->READ_ADDR = (uint32_t)&adcp->dmanext[0];
+  }
+
+  /* Second channel enabled again, not started.*/
+  dmachp->channel->AL1_CTRL = adc_lld_control_mode(adcp);
+
+  /* The main channel must be running on the other half. If it is not, the
+     second channel is not about to start it and there is no further
+     completion to serve then a trigger has been lost. The channels are
+     checked in the order they run.*/
+  if (!dmaChannelIsBusyX(adcp->dma) && !dmaChannelIsBusyX(dmachp) &&
+      !adc_lld_dma_pending(dmachp)) {
+    emask |= ADC_ERR_OVERFLOW;
+  }
+
+  if (emask != 0U) {
+    _adc_isr_error_code_i(adcp, emask);
+  }
+  else if (completed) {
+    adcp->next2 = !second;
+    if (second || (adcp->depth == 1U)) {
+      _adc_isr_full_code_i(adcp);
+    }
+    else {
+      _adc_isr_half_code_i(adcp);
+    }
   }
   else {
-    /* Conversion group may have been reset by error handler, linear
-       conversions are completed by the second channel.*/
-    if ((adcp->grpp != NULL) && (adcp->state == ADC_ACTIVE_CIRCULAR)) {
-      const rp_dma_channel_t *dmachp = second ? adcp->dma2 : adcp->dma;
-      const rp_dma_channel_t *partner = second ? adcp->dma : adcp->dma2;
+    /* Stale event, nothing to do.*/
+  }
+}
 
-      if (second != adcp->next2) {
-        /* Not the turn of this channel, the completion due is the
-           partner's: still pending means it has been missed.*/
-        if (adc_lld_dma_pending(partner)) {
-          _adc_isr_error_code_i(adcp, ADC_ERR_OVERFLOW);
-        }
-      }
-      else if (adc_lld_dma_pending(partner)) {
-        /* The partner completed before this turn was served, the
-           channel has been chained into before being rewound.*/
-        _adc_isr_error_code_i(adcp, ADC_ERR_OVERFLOW);
-      }
-      /* Checking for DMA transfer complete, a running channel is a
-         stale event of an earlier conversion.*/
-      else if (((ct & DMA_CTRL_TRIG_BUSY) == 0U) &&
-               ((dmachp->channel->CTRL_TRIG & DMA_CTRL_TRIG_BUSY) == 0U)) {
-        /* Check for ADC-level errors during transfer.*/
-        adcerror_t emask = 0U;
-        if ((adcp->adc->FCS & ADC_FCS_OVER) != 0U) {
-          emask |= ADC_ERR_OVERFLOW;
-        }
-        if ((adcp->adc->CS & ADC_CS_ERR_STICKY) != 0U) {
-          emask |= ADC_ERR_CONVERSION;
-        }
-        if (emask != 0U) {
-          _adc_isr_error_code_i(adcp, emask);
-        }
-        else {
-          /* Geometry of the completed channel, with a single row
-             buffer both channels cover the whole buffer.*/
-          size_t total = (size_t)adcp->grpp->num_channels * adcp->depth;
-          size_t count = (adcp->depth > 1U) ? (total / 2U) : total;
-          adcsample_t *base = adcp->samples;
+/**
+ * @brief   Main channel service routine, circular conversions.
+ * @details The main channel does not raise its interrupt on completion in
+ *          circular mode, it does on a bus error or on the null trigger
+ *          which stops it when a half has not been served in time, see
+ *          @p adc_lld_serve_circular_interrupt().
+ * @note    Called with the system lock held.
+ *
+ * @param[in] adcp      pointer to the @p hal_adc_driver_c object
+ * @param[in] ct        content of the CTRL_TRIG register
+ */
+static void adc_lld_serve_overrun_interrupt(hal_adc_driver_c *adcp,
+                                            uint32_t ct) {
 
-          if (second && (adcp->depth > 1U)) {
-            base = base + count;
-          }
-
-          /* A completion of this channel still pending here is the one being
-             served, taken by the stale event of an earlier conversion. It is
-             discarded while the channel is idle: the DMA dispatcher would
-             otherwise serve it on the running channel and pause it.*/
-          dmachp->dma->INTS0 = dmachp->chnmask;
-          dmachp->dma->INTS1 = dmachp->chnmask;
-
-          /* Rewinding the write address of the just-completed channel
-             and re-arming it for its next turn, see the notes above.*/
-          dmaChannelSetDestinationX(dmachp, (uint32_t)base);
-          dmaChannelSetCounterX(dmachp, (uint32_t)count);
-          dmachp->channel->AL1_CTRL =
-            (adcp->dmamode & ~DMA_CTRL_TRIG_CHAIN_TO_Msk) |
-            DMA_CTRL_TRIG_CHAIN_TO(partner->chnidx) |
-            DMA_CTRL_TRIG_EN;
-
-          if (adc_lld_dma_pending(partner)) {
-            /* The partner completed while the channel was being
-               re-armed, its chain trigger may have been lost or may
-               have hit the channel before the rewind.*/
-            _adc_isr_error_code_i(adcp, ADC_ERR_OVERFLOW);
-          }
-          else {
-            /* Next turn to the partner.*/
-            adcp->next2 = !second;
-
-            if (second || (adcp->depth == 1U)) {
-              _adc_isr_full_code_i(adcp);
-            }
-            else {
-              _adc_isr_half_code_i(adcp);
-            }
-          }
-        }
-      }
-      else {
-        /* Stale event, nothing to do.*/
-      }
-    }
+  if ((ct & (DMA_CTRL_TRIG_READ_ERROR | DMA_CTRL_TRIG_WRITE_ERROR)) != 0U) {
+    _adc_isr_error_code_i(adcp, ADC_ERR_DMAFAILURE);
+  }
+  else if (!dmaChannelIsBusyX(adcp->dma)) {
+    _adc_isr_error_code_i(adcp, ADC_ERR_OVERFLOW);
+  }
+  else {
+    /* Stale event of an earlier conversion, the channel is running and the
+       DMA service may have cleared its control word.*/
+    adcp->dma->channel->AL1_CTRL = adc_lld_circular_mode(adcp) |
+                                   DMA_CTRL_TRIG_EN;
   }
 }
 
@@ -368,7 +380,7 @@ static void adc_lld_serve_channel_interrupt(hal_adc_driver_c *adcp,
  *          transfer is delayed until they fill the FIFO an overflow is
  *          reported.
  * @note    Called with the system lock held, see
- *          @p adc_lld_serve_channel_interrupt().
+ *          @p adc_lld_serve_circular_interrupt().
  * @note    The event can be stale. A successful stop transfer is real
  *          only with START_MANY clear: every conversion start sets it
  *          under the lock which also makes the driver active, only the
@@ -409,25 +421,35 @@ static void adc_lld_serve_stop_interrupt(hal_adc_driver_c *adcp,
 
 /**
  * @brief   Main DMA channel service routine.
- * @details Serves the completions of linear conversions and, in
- *          circular mode, of the channel covering the first buffer
- *          half.
+ * @details Serves the transfer errors and, in circular mode, the overruns.
+ *          Linear conversions are completed by the second channel, see
+ *          @p adc_lld_serve_stop_interrupt().
  *
  * @param[in] p         parameter for the registered function
  * @param[in] ct        content of the CTRL_TRIG register
  */
 static void adc_lld_serve_dma_interrupt(void *p, uint32_t ct) {
+  hal_adc_driver_c *adcp = (hal_adc_driver_c *)p;
 
   chSysLockFromISR();
-  adc_lld_serve_channel_interrupt((hal_adc_driver_c *)p, ct, false);
+  if (adcp->state == ADC_ACTIVE_CIRCULAR) {
+    adc_lld_serve_overrun_interrupt(adcp, ct);
+  }
+  else if ((adcp->state == ADC_ACTIVE_LINEAR) &&
+           ((ct & (DMA_CTRL_TRIG_READ_ERROR |
+                   DMA_CTRL_TRIG_WRITE_ERROR)) != 0U)) {
+    _adc_isr_error_code_i(adcp, ADC_ERR_DMAFAILURE);
+  }
+  else {
+    /* Late events are discarded.*/
+  }
   chSysUnlockFromISR();
 }
 
 /**
  * @brief   Second DMA channel service routine.
- * @details Serves the completions of the channel covering the second
- *          buffer half of circular conversions and the stop transfer of
- *          linear conversions.
+ * @details Serves the half and full buffer completions of circular
+ *          conversions and the stop transfer of linear conversions.
  *
  * @param[in] p         parameter for the registered function
  * @param[in] ct        content of the CTRL_TRIG register
@@ -440,7 +462,7 @@ static void adc_lld_serve_dma2_interrupt(void *p, uint32_t ct) {
     adc_lld_serve_stop_interrupt(adcp, ct);
   }
   else {
-    adc_lld_serve_channel_interrupt(adcp, ct, true);
+    adc_lld_serve_circular_interrupt(adcp, ct);
   }
   chSysUnlockFromISR();
 }
@@ -479,7 +501,7 @@ void adc_lld_init(void) {
 /**
  * @brief   Configures and activates the ADC peripheral.
  * @details The DMA channels are claimed and the ADC is taken out of
- *          reset and enabled. The second channel is the ping-pong partner
+ *          reset and enabled. The second channel is the control channel
  *          of circular conversions and the stop channel of linear
  *          conversions. Conversion parameters are programmed for each
  *          conversion by @p adc_lld_start_conversion(), the associated
@@ -664,9 +686,9 @@ void adc_lld_set_callback(hal_adc_driver_c *adcp, drv_cb_t cb) {
 
 /**
  * @brief   Starts an ADC conversion.
- * @details Circular conversions chain the two DMA channels to each
- *          other in a ping-pong over the buffer halves, see
- *          @p adc_lld_serve_channel_interrupt(). Linear conversions use
+ * @details Circular conversions alternate the main channel over the buffer
+ *          halves, the second channel starts it again on each turn, see
+ *          @p adc_lld_serve_circular_interrupt(). Linear conversions use
  *          the main channel over the full buffer and chain it to the
  *          second channel which stops the ADC at the end of the
  *          transfer.
@@ -709,20 +731,22 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   dmaChannelDisableX(adcp->dma2);
   dmaChannelDisableX(adcp->dma);
 
-  /* The first circular completion is the main channel's.*/
+  /* The first circular completion is the first half's.*/
   adcp->next2 = false;
 
-  /* Second channel transfer, FIFO samples of the circular ping-pong or
-     single CS write of the linear stop.*/
+  /* Second channel transfer, start address of the main channel or single CS
+     write of the linear stop.*/
   if (circular) {
-    dmaChannelSetSourceX(adcp->dma2, (uint32_t)&adcp->adc->FIFO);
+    dmaChannelSetSourceX(adcp->dma2, (uint32_t)&adcp->dmanext[0]);
+    dmaChannelSetDestinationX(adcp->dma2,
+                              (uint32_t)&adcp->dma->channel->AL2_WRITE_ADDR_TRIG);
   }
   else {
     /* The stop channel transfers a single word from csstop to CS.*/
     dmaChannelSetSourceX(adcp->dma2, (uint32_t)&adcp->csstop);
     dmaChannelSetDestinationX(adcp->dma2, (uint32_t)&adcp->adc->CS);
-    dmaChannelSetCounterX(adcp->dma2, 1U);
   }
+  dmaChannelSetCounterX(adcp->dma2, 1U);
 
   /* Clear any previous errors (SET alias writes 1 to W1C bits).*/
   adcp->adc->SET.CS = ADC_CS_ERR_STICKY;
@@ -769,8 +793,8 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
     size_t count;
     adcsample_t *base2;
 
-    /* Each channel covers one buffer half, with a single row buffer
-       both cover the whole buffer.*/
+    /* Each turn covers one buffer half, with a single row buffer it
+       covers the whole buffer.*/
     if (depth > 1U) {
       count = total / 2U;
       base2 = samples + count;
@@ -780,6 +804,11 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
       base2 = samples;
     }
 
+    /* Addresses list, the zero is the null trigger which stops the main
+       channel if the list is not refilled in time.*/
+    adcp->dmanext[0] = (uint32_t)base2;
+    adcp->dmanext[1] = 0U;
+
     /* NOTE: rp_dma.h offers no helper accepting a chain target,
        dmaChannelSetModeX() enforces self-chaining, the control
        registers are therefore programmed directly through the channel
@@ -787,18 +816,11 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
        second channel can be armed enabled without being started, only
        the chain event raised by the main channel completion starts
        it.*/
+    adcp->dma2->channel->AL1_CTRL = adc_lld_control_mode(adcp);
+
     dmaChannelSetDestinationX(adcp->dma, (uint32_t)samples);
     dmaChannelSetCounterX(adcp->dma, (uint32_t)count);
-    adcp->dma->channel->AL1_CTRL =
-      (adcp->dmamode & ~DMA_CTRL_TRIG_CHAIN_TO_Msk) |
-      DMA_CTRL_TRIG_CHAIN_TO(adcp->dma2->chnidx);
-
-    dmaChannelSetDestinationX(adcp->dma2, (uint32_t)base2);
-    dmaChannelSetCounterX(adcp->dma2, (uint32_t)count);
-    adcp->dma2->channel->AL1_CTRL =
-      (adcp->dmamode & ~DMA_CTRL_TRIG_CHAIN_TO_Msk) |
-      DMA_CTRL_TRIG_CHAIN_TO(adcp->dma->chnidx) |
-      DMA_CTRL_TRIG_EN;
+    adcp->dma->channel->AL1_CTRL = adc_lld_circular_mode(adcp);
 
     /* Enable DMA channel interrupts.*/
     dmaChannelEnableInterruptOnCoreX(adcp->dma, adcp->dmacore);

@@ -152,7 +152,7 @@
  * @brief   ADC1 DMA channel setting.
  * @note    Circular conversions additionally claim a second,
  *          dynamically selected DMA channel for the duration of the
- *          conversion, see the ping-pong notes in the driver source.
+ *          conversion, see the circular notes in the driver source.
  */
 #if !defined(RP_ADC_ADC1_DMA_CHANNEL) || defined(__DOXYGEN__)
 #define RP_ADC_ADC1_DMA_CHANNEL             RP_DMA_CHANNEL_ID_ANY
@@ -265,7 +265,7 @@ typedef uint32_t adcerror_t;
   /* Pointer to associated DMA channel.*/                                   \
   const rp_dma_channel_t    *dma;                                           \
   /* Pointer to the second DMA channel chained to the first one, the       \
-     ping-pong partner of circular conversions or the stop channel of      \
+     control channel of circular conversions or the stop channel of        \
      linear conversions, whose completion terminates them.*/               \
   const rp_dma_channel_t    *dma2;                                          \
   /* Core which allocated the DMA channels, its DMA vector serves their    \
@@ -275,8 +275,10 @@ typedef uint32_t adcerror_t;
   uint32_t                  dmamode;                                        \
   /* CS register value written by the stop channel.*/                       \
   uint32_t                  csstop;                                         \
-  /* True when the next circular completion due is the second channel's,   \
-     events of the other channel are not the current turn.*/                \
+  /* Addresses list of the circular control channel: start of the next     \
+     buffer half, then the null trigger.*/                                  \
+  volatile uint32_t         dmanext[2];                                     \
+  /* True when the next circular completion due is the second half's.*/     \
   bool                      next2;                                          \
   /* True while the temperature sensor bias is enabled on behalf of        \
      the active conversion group.*/                                         \
