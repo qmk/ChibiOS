@@ -275,6 +275,9 @@ typedef uint32_t adcerror_t;
   uint32_t                  dmamode;                                        \
   /* CS register value written by the stop channel.*/                       \
   uint32_t                  csstop;                                         \
+  /* True when the next circular completion due is the second channel's,   \
+     events of the other channel are not the current turn.*/                \
+  bool                      next2;                                          \
   /* True while the temperature sensor bias is enabled on behalf of        \
      the active conversion group.*/                                         \
   bool                      ts_owned
