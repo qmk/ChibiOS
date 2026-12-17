@@ -415,8 +415,7 @@ static inline void chSysUnlock(void) {
      in a critical section not followed by a chSchRescheduleS(), this means
      that the current thread has a lower priority than the next thread in
      the ready list.*/
-  chDbgAssert((currcore->rlist.pqueue.next == &currcore->rlist.pqueue) ||
-              (currcore->rlist.current->hdr.pqueue.prio >= currcore->rlist.pqueue.next->prio),
+  chDbgAssert(__dbg_priority_order_ok(currcore),
               "priority order violation");
 
   port_unlock();
@@ -508,6 +507,10 @@ static inline void chSysUnconditionalUnlock(void) {
  * @param[in] oip       pointer to the instance to be notified
  */
 static inline void chSysNotifyInstance(os_instance_t *oip) {
+
+  /* The notified instance may now run a lower priority thread than its
+     ready list head until the notification is served.*/
+  __dbg_remote_resched_set(oip);
 
   port_notify_instance(oip);
 }

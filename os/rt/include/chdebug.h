@@ -77,11 +77,48 @@ typedef struct ch_system_debug {
    */
   cnt_t                 lock_cnt;
 #endif
+#if ((CH_CFG_SMP_MODE == TRUE) && (CH_DBG_ENABLE_ASSERTS == TRUE)) ||       \
+    defined(__DOXYGEN__)
+  /**
+   * @brief   Reschedule requested by another instance.
+   * @details Set when another instance changes this instance's ready list
+   *          or the priority of its current thread and notifies it,
+   *          cleared when this instance next selects the highest priority
+   *          ready thread or verifies that no preemption is needed. Until
+   *          then the ready list head may legally have a higher priority
+   *          than the current thread, the notification is pending.
+   */
+  bool                  remote_resched;
+#endif
 } system_debug_t;
 
 /*===========================================================================*/
 /* Module macros.                                                            */
 /*===========================================================================*/
+
+#if (CH_CFG_SMP_MODE == TRUE) && (CH_DBG_ENABLE_ASSERTS == TRUE)
+#define __dbg_remote_resched_set(oip)   ((oip)->dbg.remote_resched = true)
+#define __dbg_remote_resched_clear(oip) ((oip)->dbg.remote_resched = false)
+#define __dbg_remote_resched(oip)       ((oip)->dbg.remote_resched)
+#else
+#define __dbg_remote_resched_set(oip)
+#define __dbg_remote_resched_clear(oip)
+#define __dbg_remote_resched(oip)       false
+#endif
+
+/**
+ * @brief   Priority order check of an instance's ready list.
+ * @details The current thread must not have a lower priority than the
+ *          ready list head, unless a reschedule requested by another
+ *          instance is still pending.
+ *
+ * @param[in] oip       pointer to the OS instance
+ */
+#define __dbg_priority_order_ok(oip)                                        \
+  (((oip)->rlist.pqueue.next == &(oip)->rlist.pqueue) ||                    \
+   ((oip)->rlist.current->hdr.pqueue.prio >=                                \
+    (oip)->rlist.pqueue.next->prio) ||                                      \
+   __dbg_remote_resched(oip))
 
 /* When the state checker feature is disabled then the following functions
    are replaced by an empty macro.*/
@@ -196,6 +233,9 @@ static inline void __dbg_object_init(system_debug_t *sdp) {
   /* The initial state is assumed to be within a critical zone.*/
   sdp->isr_cnt  = (cnt_t)0;
   sdp->lock_cnt = (cnt_t)1;
+#endif
+#if (CH_CFG_SMP_MODE == TRUE) && (CH_DBG_ENABLE_ASSERTS == TRUE)
+  sdp->remote_resched = false;
 #endif
 }
 
