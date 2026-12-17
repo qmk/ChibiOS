@@ -594,7 +594,9 @@ bool mmcConnect(MMCDriver *mmcp) {
   mmcp->block_addresses = false;
 
   /* Slow clock mode and 128 clock pulses.*/
-  (void) spiStart(mmcp->config->spip, mmcp->config->lscfg);
+  if (spiStart(mmcp->config->spip, mmcp->config->lscfg) != HAL_RET_SUCCESS) {
+    goto failed;
+  }
   (void) spiIgnore(mmcp->config->spip, 16);
 
   /* SPI mode selection.*/
@@ -669,7 +671,9 @@ bool mmcConnect(MMCDriver *mmcp) {
   }
 
   /* Initialization complete, full speed.*/
-  (void) spiStart(mmcp->config->spip, mmcp->config->hscfg);
+  if (spiStart(mmcp->config->spip, mmcp->config->hscfg) != HAL_RET_SUCCESS) {
+    goto failed;
+  }
 
   /* Setting block size.*/
   if (mmc_send_command_R1(mmcp, MMCSD_CMD_SET_BLOCKLEN,
@@ -737,8 +741,12 @@ bool mmcDisconnect(MMCDriver *mmcp) {
 
   osalSysUnlock();
 
-  /* Wait for the pending write operations to complete.*/
-  (void) spiStart(mmcp->config->spip, mmcp->config->hscfg);
+  /* Wait for the pending write operations to complete. If the SPI cannot
+     be started it is left stopped and the card is not waited for.*/
+  if (spiStart(mmcp->config->spip, mmcp->config->hscfg) != HAL_RET_SUCCESS) {
+    mmcp->state = BLK_ACTIVE;
+    return HAL_FAILED;
+  }
   spiSelect(mmcp->config->spip);
 
   result = mmc_wait_idle(mmcp);
@@ -775,7 +783,10 @@ bool mmcStartSequentialRead(MMCDriver *mmcp, uint32_t startblk) {
 
   /* (Re)starting the SPI in case it has been reprogrammed externally, it can
      happen if the SPI bus is shared among multiple peripherals.*/
-  (void) spiStart(mmcp->config->spip, mmcp->config->hscfg);
+  if (spiStart(mmcp->config->spip, mmcp->config->hscfg) != HAL_RET_SUCCESS) {
+    mmcp->state = BLK_READY;
+    return HAL_FAILED;
+  }
   spiSelect(mmcp->config->spip);
 
   if (mmcp->block_addresses) {
@@ -902,7 +913,10 @@ bool mmcStartSequentialWrite(MMCDriver *mmcp, uint32_t startblk) {
   /* Write operation in progress.*/
   mmcp->state = BLK_WRITING;
 
-  (void) spiStart(mmcp->config->spip, mmcp->config->hscfg);
+  if (spiStart(mmcp->config->spip, mmcp->config->hscfg) != HAL_RET_SUCCESS) {
+    mmcp->state = BLK_READY;
+    return HAL_FAILED;
+  }
   spiSelect(mmcp->config->spip);
   if (mmcp->block_addresses) {
     error = mmc_send_hdr(mmcp, MMCSD_CMD_WRITE_MULTIPLE_BLOCK, startblk);
@@ -1018,7 +1032,10 @@ bool mmcSync(MMCDriver *mmcp) {
   /* Synchronization operation in progress.*/
   mmcp->state = BLK_SYNCING;
 
-  (void) spiStart(mmcp->config->spip, mmcp->config->hscfg);
+  if (spiStart(mmcp->config->spip, mmcp->config->hscfg) != HAL_RET_SUCCESS) {
+    mmcp->state = BLK_READY;
+    return HAL_FAILED;
+  }
   spiSelect(mmcp->config->spip);
 
   result = mmc_wait_idle(mmcp);
@@ -1077,6 +1094,12 @@ bool mmcErase(MMCDriver *mmcp, uint32_t startblk, uint32_t endblk) {
 
   /* Erase operation in progress.*/
   mmcp->state = BLK_WRITING;
+
+  /* (Re)starting the SPI in case it has been reprogrammed externally or a
+     previous start failed.*/
+  if (spiStart(mmcp->config->spip, mmcp->config->hscfg) != HAL_RET_SUCCESS) {
+    goto failed;
+  }
 
   /* Handling command differences between HC and normal cards.*/
   if (!mmcp->block_addresses) {
