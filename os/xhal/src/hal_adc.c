@@ -243,6 +243,11 @@ const struct hal_adc_driver_vmt __hal_adc_driver_vmt = {
  */
 /**
  * @brief       Starts a linear ADC conversion.
+ * @note        A conversion can be started while the completion or error
+ *              callback of the previous one is running, by the callback itself
+ *              or from another core. In the latter case the callback can
+ *              already find the state, events and errors of the new
+ *              conversion, and it can still be reading the samples buffer.
  *
  * @param[in,out] ip            Pointer to a @p hal_adc_driver_c instance.
  * @param[in]     grpnum        Conversion group number.
@@ -261,6 +266,7 @@ msg_t adcStartConversionLinearI(void *ip, unsigned grpnum,
   chDbgCheck((self != NULL) && (samples != NULL) &&
                (depth > 0U) && ((depth == 1U) || ((depth & 1U) == 0U)));
   chDbgAssert((self->state == HAL_DRV_STATE_READY) ||
+                (self->state == HAL_DRV_STATE_COMPLETE) ||
                 (self->state == HAL_DRV_STATE_ERROR),
                 "not ready");
 
@@ -306,6 +312,11 @@ msg_t adcStartConversionLinear(void *ip, unsigned grpnum, adcsample_t *samples,
 
 /**
  * @brief       Starts a circular ADC conversion.
+ * @note        A conversion can be started while the completion or error
+ *              callback of the previous one is running, by the callback itself
+ *              or from another core. In the latter case the callback can
+ *              already find the state, events and errors of the new
+ *              conversion, and it can still be reading the samples buffer.
  *
  * @param[in,out] ip            Pointer to a @p hal_adc_driver_c instance.
  * @param[in]     grpnum        Conversion group number.
@@ -324,6 +335,7 @@ msg_t adcStartConversionCircularI(void *ip, unsigned grpnum,
   chDbgCheck((self != NULL) && (samples != NULL) &&
                (depth > 0U) && ((depth == 1U) || ((depth & 1U) == 0U)));
   chDbgAssert((self->state == HAL_DRV_STATE_READY) ||
+                (self->state == HAL_DRV_STATE_COMPLETE) ||
                 (self->state == HAL_DRV_STATE_ERROR),
                 "not ready");
 
@@ -433,6 +445,10 @@ void adcStopConversion(void *ip) {
 #if (ADC_USE_SYNCHRONIZATION == TRUE) || defined (__DOXYGEN__)
 /**
  * @brief       Performs a synchronous ADC conversion.
+ * @note        Under SMP, if a callback is installed, this function can return
+ *              on one core while the callback is still running on another
+ *              core. The samples buffer then needs its own synchronization
+ *              before it is modified or used for a new conversion.
  *
  * @param[in,out] ip            Pointer to a @p hal_adc_driver_c instance.
  * @param[in]     grpnum        Conversion group number.
