@@ -8,18 +8,27 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 
 ### Added
 
+- [RT] `chSysGetCoreIdX()` returns the identifier of the calling core in
+  every configuration and from any context; without `CH_CFG_SMP_MODE` it is
+  always zero. The port function `port_get_core_id()` exists in SMP builds
+  only
+  ([#851](https://github.com/chibios-upstream/chibios/pull/851)).
+- [NIL] `chSysGetCoreIdX()` and the `core_id_t` type, as in RT; the
+  identifier is always zero
+  ([#852](https://github.com/chibios-upstream/chibios/pull/852)).
 - [STM32] I2Cv4: optional `STM32_I2C_WAIT_STOP` setting (default `FALSE`).
   With it, master transfers return only after the STOP condition has
   completed on the bus, so the peripheral, its pins or its clock can be
   changed right after a transfer
   ([#805](https://github.com/chibios-upstream/chibios/pull/805)).
 - [RISCV] RT and NIL port for the WCH QingKe V3B (CH32V205) and V4C
-  (CH32X035, CH32X033) RISC-V cores, `RISCV-QINGKE`: a compact mode, where
-  the kernel lock is the global interrupt enable, and on the V3B an advanced
-  mode with hardware stacking, interrupt nesting and a fast interrupt class
-  above the kernel lock. Start-up code, linker rules and kernel test
-  applications for both devices are included
-  ([#785](https://github.com/chibios-upstream/chibios/pull/785)).
+  (CH32X035, CH32X033, CH592) RISC-V cores, `RISCV-QINGKE`: a compact mode,
+  where the kernel lock is the global interrupt enable, and on the V3B an
+  advanced mode with hardware stacking, interrupt nesting and a fast
+  interrupt class above the kernel lock. Start-up code, linker rules and
+  kernel test applications for the devices are included
+  ([#785](https://github.com/chibios-upstream/chibios/pull/785),
+  [#848](https://github.com/chibios-upstream/chibios/pull/848)).
 - [HAL] Buffered SIO: optional receive readiness watermarks,
   `BSIO_USE_RX_FLOW_CONTROL` (default `FALSE`). An application callback
   is asked to stop the sender before the software receive queue fills,
@@ -928,6 +937,58 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 
 ### Fixed
 
+- [RP] DMAv1 (classic and XHAL): under SMP, a channel stopped and restarted
+  from one core while the other core was serving its previous event could be
+  disabled right after the restart, the new transfer then never completed
+  ("still busy" assertion in checked builds). The event is now acknowledged
+  and the channel disabled in a single critical section
+  ([#860](https://github.com/chibios-upstream/chibios/pull/860)).
+- [STM32] USBv1 and USBv2 (classic and XHAL): on a bus suspend the
+  single-buffered endpoints stayed armed, so after the resume a packet could
+  be written into a buffer already returned to the application, or a packet
+  of an aborted transfer could be sent. The endpoints are now put in NAK
+  state before the suspend is notified
+  ([#856](https://github.com/chibios-upstream/chibios/pull/856)).
+- [HAL] DAC: a conversion started from the error callback lost its
+  conversion group, the output kept running without further callbacks.
+  Without an error callback the driver stayed in the `DAC_ACTIVE` state
+  after an error: `dacSynchronize()` never returned and a new conversion
+  could not be started
+  ([#854](https://github.com/chibios-upstream/chibios/pull/854)).
+- [HAL] USB: calling `usbStart()` on a driver already started cleared the
+  endpoint table without initializing endpoint zero again, the next endpoint
+  zero transfer then used a `NULL` configuration. A restart now only
+  replaces the driver configuration
+  ([#843](https://github.com/chibios-upstream/chibios/pull/843)).
+- [HAL] Serial over USB output could stop after a USB suspend/wakeup cycle
+  if full buffers were queued, and with the queue full the writing threads
+  stayed blocked. `sduWakeupHookI()` now restarts the transmission too, see
+  the input fix in [#180](https://github.com/chibios-upstream/chibios/pull/180)
+  ([#836](https://github.com/chibios-upstream/chibios/pull/836)).
+- [HAL] MMC over SPI: the result of `spiStart()` was ignored, so after a
+  failed start the driver used a stopped SPI (state assertion in checked
+  builds). The operations now return `HAL_FAILED`, and `mmcErase()` starts
+  the SPI as the other operations do
+  ([#835](https://github.com/chibios-upstream/chibios/pull/835)).
+- [RT] With SMP and assertions enabled, a core could halt on "priority order
+  violation" when it left a critical section after the other core had readied
+  one of its threads and before serving the reschedule notification. The
+  check now accepts a pending notification
+  ([#831](https://github.com/chibios-upstream/chibios/pull/831)).
+- [RP] UARTv1 SIO driver: `sioSynchronizeTXEnd()` could wait forever, the
+  UART has no interrupt for the end of the transmission. With the RT kernel
+  it is now detected by the TX interrupt and by a virtual timer. Some baud
+  rates were programmed with an out-of-range fractional divider, and a zero
+  or out-of-range rate was not refused
+  ([#100](https://github.com/chibios-upstream/chibios/pull/100)).
+  The FIFO thresholds and the DMA settings of the configuration, `UARTIFLS`
+  and `UARTDMACR`, were not written to the UART, and the RP2040 definitions
+  of the `UARTIFLS` fields were wrong
+  ([#38](https://github.com/chibios-upstream/chibios/pull/38)).
+  The driver belongs to the core that started it: under SMP, stopping or
+  reconfiguring it from the other core, or writing with the timer in use, is
+  now caught by an assertion
+  ([#827](https://github.com/chibios-upstream/chibios/pull/827)).
 - [RP] GPIOv1: under RT SMP, disabling a PAL line event from one core while
   the other core's handler was serving it could call the old callback with a
   NULL parameter, or call a NULL callback. The handler now reads a line's
@@ -954,10 +1015,12 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
   acted on the new settings and disabled a newly set one-shot alarm, and
   on the RP2040 the interrupt line, still asserted after the match, called
   the callback several times for one alarm. The pending interrupt is now
-  cleared before an alarm is enabled and disabling an alarm waits for the
-  line to clear. An out-of-range date or time passed to `rtcSetTime()` is
-  caught by a debug check
-  ([#772](https://github.com/chibios-upstream/chibios/pull/772)).
+  cleared before an alarm is enabled, disabling an alarm waits for the
+  line to clear, and the handler tests the alarm flag under the system lock,
+  which also covers an alarm changed from the other core. An out-of-range
+  date or time passed to `rtcSetTime()` is caught by a debug check
+  ([#772](https://github.com/chibios-upstream/chibios/pull/772),
+  [#833](https://github.com/chibios-upstream/chibios/pull/833)).
 - [RP] SPIv1: a transfer started from the end callback could be hit by
   the still pending TX DMA completion of the previous transfer, and then
   never completed ("still busy" assertion in checked builds). The pending
@@ -1344,9 +1407,11 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
   right after being started, so timeouts never expired and `halSftDelayX()`
   never returned, hanging drivers such as STM32 USBv2; its prescaler also
   kept the old rate across clock switches. The timer is now left out of the
-  reset and its prescaler follows each clock change (classic and XHAL)
+  reset and its prescaler follows each clock change, the counter value is
+  kept (classic and XHAL)
   ([#470](https://github.com/chibios-upstream/chibios/pull/470),
-  [#478](https://github.com/chibios-upstream/chibios/pull/478))
+  [#478](https://github.com/chibios-upstream/chibios/pull/478),
+  [#857](https://github.com/chibios-upstream/chibios/pull/857))
   *(backported to 21.11.6)*.
 - [STM32] STM32C0 clock initialization and `halClockSwitchMode()` could run
   SYSCLK above 24 MHz with zero flash wait states, the HSISYS divider taking
