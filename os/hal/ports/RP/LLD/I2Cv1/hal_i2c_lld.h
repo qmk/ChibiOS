@@ -169,7 +169,18 @@ struct I2CDriver {
    */
   I2C_TypeDef               *i2c;
   /**
+   * @brief     Core that started the driver.
+   * @note      The I2C vector is enabled in this core's interrupt
+   *            controller, the driver must be stopped on this core, this
+   *            is checked by an assertion. Restarts do not touch the
+   *            vector and can be performed on any core.
+   */
+  uint32_t                  core;
+  /**
    * @brief   Thread waiting for I/O completion.
+   * @note    Set and cleared with the system lock held, while not
+   *          @p NULL a transfer is in flight and its waiter owns the
+   *          result, the interrupt handler serves nothing otherwise.
    */
   thread_reference_t        thread;
   /**

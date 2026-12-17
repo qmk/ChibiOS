@@ -32,6 +32,11 @@
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
 
+/**
+ * @brief   Depth of the TX and RX FIFOs.
+ */
+#define I2C_FIFO_DEPTH                      16U
+
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
@@ -150,10 +155,29 @@ static msg_t i2c_lld_abort_transmissionS(I2CDriver *i2cp) {
 }
 
 /**
- * @brief    Handles transmission errors by waking the sleeping thread
- *           and setting the error reasons.
+ * @brief    Terminates the transfer in flight.
+ * @details  Quiesces the interrupt sources and resumes the waiter, in
+ *           the same critical section that observed the terminal event.
+ * @note     Called with the system lock held and a waiter present.
+ *
+ * @param[in] i2cp      pointer to the @p I2CDriver object
+ * @param[in] msg       the wakeup message
  */
-static void i2c_lld_handle_errors(I2CDriver *i2cp) {
+static void i2c_lld_terminate(I2CDriver *i2cp, msg_t msg) {
+  I2C_TypeDef *dp = i2cp->i2c;
+
+  dp->INTRMASK = 0U;
+  (void)dp->CLRINTR;
+  (void)dp->CLRTXABRT;
+  osalThreadResumeI(&i2cp->thread, msg);
+}
+
+/**
+ * @brief    Handles transmission errors by setting the error reasons and
+ *           terminating the transfer.
+ * @note     Called with the system lock held and a waiter present.
+ */
+static void i2c_lld_serve_errors(I2CDriver *i2cp) {
   I2C_TypeDef *dp = i2cp->i2c;
   uint32_t abort_source = dp->TXABRTSOURCE;
 
@@ -173,11 +197,7 @@ static void i2c_lld_handle_errors(I2CDriver *i2cp) {
     i2cp->errors |= I2C_OVERRUN;
   }
 
-  /* Disable all interrupts. */
-  dp->INTRMASK = 0U;
-  (void)dp->CLRINTR;
-  (void)dp->CLRTXABRT;
-  _i2c_wakeup_error_isr(i2cp);
+  i2c_lld_terminate(i2cp, MSG_RESET);
 }
 
 /**
@@ -235,15 +255,18 @@ static void i2c_lld_setup_frequency(I2CDriver *i2cp) {
 /**
  * @brief    Requests data to be received, actual reception is done in the
  *           interrupt handler.
+ * @note     Called with the system lock held and a waiter present, the
+ *           queue loop is bounded by the FIFO depth.
  */
 static void i2c_lld_request_data(I2CDriver *i2cp) {
   I2C_TypeDef *dp = i2cp->i2c;
   uint32_t data = I2C_IC_DATA_CMD_CMD;
 
-  /* RP Designware I2C peripheral has FIFO depth of 16 elements. As we
-     specify that the TX_EMPTY interrupt only fires if the TX FIFO is
-     truly empty we don't need to check the current fill level. */
-  uint32_t batch = i2cp->rxbytes < 16U ? (uint32_t)i2cp->rxbytes : 16U;
+  /* The read commands are queued in FIFO sized batches. As we specify
+     that the TX_EMPTY interrupt only fires if the TX FIFO is truly
+     empty we don't need to check the current fill level. */
+  uint32_t batch = i2cp->rxbytes < I2C_FIFO_DEPTH ?
+                   (uint32_t)i2cp->rxbytes : I2C_FIFO_DEPTH;
 
   if (i2cp->send_restart) {
     data |= I2C_IC_DATA_CMD_RESTART;
@@ -276,12 +299,21 @@ static void i2c_lld_request_data(I2CDriver *i2cp) {
 
 /**
  * @brief    Fills TX FIFO with data to be sent.
+ * @note     Called with the system lock held and a waiter present. The
+ *           fill loop is bounded by the FIFO depth in addition to the
+ *           FIFO full status and to the remaining byte count, breaking
+ *           out early is harmless: the TX_EMPTY source stays armed.
  */
 static void i2c_lld_transmit_data(I2CDriver *i2cp) {
   I2C_TypeDef *dp = i2cp->i2c;
   uint32_t data;
+  unsigned i;
 
-  while (i2cp->txbytes > 0U && dp->STATUS & I2C_IC_STATUS_TFNF) {
+  for (i = 0U; i < I2C_FIFO_DEPTH; i++) {
+    if ((i2cp->txbytes == 0U) ||
+        ((dp->STATUS & I2C_IC_STATUS_TFNF) == 0U)) {
+      break;
+    }
     data = (uint32_t)*i2cp->txptr;
 
     /* Send STOP after the last byte of a pure write. If a read phase
@@ -313,75 +345,145 @@ static void i2c_lld_transmit_data(I2CDriver *i2cp) {
 }
 
 /**
+ * @brief    Drains the RX FIFO into the receive buffer.
+ * @note     Called with the system lock held and a waiter present, the
+ *           buffer belongs to the driver only until the waiter has been
+ *           resumed. The FIFO holds at most the bytes of the batch
+ *           requested last and the loop is bounded by the FIFO depth.
+ */
+static void i2c_lld_drain_rx(I2CDriver *i2cp) {
+  I2C_TypeDef *dp = i2cp->i2c;
+  unsigned i;
+
+  for (i = 0U; i < I2C_FIFO_DEPTH; i++) {
+    if ((dp->STATUS & I2C_IC_STATUS_RFNE) == 0U) {
+      break;
+    }
+
+    /* Read out received data. */
+    *i2cp->rxptr = (uint8_t)dp->DATACMD;
+    i2cp->rxptr++;
+  }
+}
+
+/**
+ * @brief    STOP detection service.
+ * @note     Called with the system lock held and a waiter present.
+ */
+static void i2c_lld_serve_stop(I2CDriver *i2cp) {
+  I2C_TypeDef *dp = i2cp->i2c;
+
+  /* Clear irq flag. */
+  (void)dp->CLRSTOPDET;
+
+  /* The RP silicon hardwires IC_CON.STOP_DET_IF_MASTER_ACTIVE off
+     (the write is inert, verified by register read-back), so this
+     interrupt also fires for STOP conditions issued by other masters
+     on the bus. It only means completion when this driver's own final
+     command has completed on the wire: the byte counters cover bytes
+     not yet queued, TXFLR covers commands (data and read requests
+     alike) still sitting in the TX FIFO waiting for the bus, and the
+     raw TX_EMPTY flag - completion-qualified by TX_EMPTY_CTRL - stays
+     low while a command popped from the FIFO is still executing,
+     which closes the window between the pop and this read. An own
+     STOP can only appear after all of that has drained, so any
+     residue marks the STOP as foreign; the own transfer then
+     continues under hardware arbitration. The evidence is evaluated
+     after the flag has been cleared: an own STOP completing later
+     latches the flag again. */
+  if ((i2cp->txbytes > 0U) || (i2cp->rxbytes > 0U) ||
+      (dp->TXFLR != 0U) ||
+      ((dp->RAWINTRSTAT & I2C_IC_INTR_STAT_R_TX_EMPTY) == 0U)) {
+    return;
+  }
+
+  /* The STOP of another master can be served just as the last command of
+     this transfer is refused, the failure is then found in the raw
+     status and is not a completion. */
+  if ((dp->RAWINTRSTAT & I2C_ERROR_INTERRUPTS) != 0U) {
+    i2c_lld_serve_errors(i2cp);
+    return;
+  }
+
+  /* Own STOP, the final read data, if any, is already complete in the
+     RX FIFO and is stored before the waiter is resumed. */
+  i2c_lld_drain_rx(i2cp);
+  i2c_lld_terminate(i2cp, MSG_OK);
+}
+
+/**
  * @brief   I2C shared ISR code.
+ * @details The system lock is acquired before the interrupt status is
+ *          sampled and released only after the service has run: the
+ *          sample, the waiter check and the actions taken on FIFOs,
+ *          buffers, interrupt masks and driver state belong to one
+ *          critical section. A transfer is in flight only while its
+ *          waiter is present, the waiter is set in the critical section
+ *          that arms the interrupt sources and cleared, under the lock,
+ *          when it is resumed or times out. Without a waiter the
+ *          sources belong to a terminated or timed out transfer, or to
+ *          one being set up, and are silenced without touching buffers
+ *          or driver state. Only the services establishing the end of
+ *          the transfer, an error or the own STOP, resume the waiter.
+ *          All work done inside the section is bounded by the FIFO
+ *          depth.
  *
  * @param[in] i2cp      pointer to the @p I2CDriver object
  */
 static void i2c_lld_serve_interrupt(I2CDriver *i2cp) {
   I2C_TypeDef *dp = i2cp->i2c;
-  uint32_t intr = dp->INTRSTAT;
+  uint32_t intr;
 
-  /* Transmission error detected. */
-  if (intr & I2C_ERROR_INTERRUPTS) {
-    return i2c_lld_handle_errors(i2cp);
+  osalSysLockFromISR();
+
+  /* Interrupt status sampled inside the critical section, it describes
+     the transfer which is live right now. */
+  intr = dp->INTRSTAT;
+
+  if (i2cp->thread == NULL) {
+    /* No transfer in flight, silencing the sources. */
+    if (intr != 0U) {
+      dp->INTRMASK = 0U;
+      (void)dp->CLRINTR;
+    }
   }
-
+  /* Transmission error detected. */
+  else if ((intr & I2C_ERROR_INTERRUPTS) != 0U) {
+    i2c_lld_serve_errors(i2cp);
+  }
   /* If the TX FIFO is empty we can request or send more data. */
-  if (intr & I2C_IC_INTR_STAT_R_TX_EMPTY) {
+  else if ((intr & I2C_IC_INTR_STAT_R_TX_EMPTY) != 0U) {
     if (i2cp->state == I2C_ACTIVE_TX) {
       i2c_lld_transmit_data(i2cp);
-    } else {
+    }
+    else {
       i2c_lld_request_data(i2cp);
     }
-    return;
   }
-
-  if (intr & I2C_IC_INTR_STAT_R_RX_FULL) {
-    while (dp->STATUS & I2C_IC_STATUS_RFNE) {
-      /* Read out received data. */
-      *i2cp->rxptr = (uint8_t)dp->DATACMD;
-      i2cp->rxptr++;
-    }
+  /* A batch of data has been received. */
+  else if ((intr & I2C_IC_INTR_STAT_R_RX_FULL) != 0U) {
+    i2c_lld_drain_rx(i2cp);
 
     if (i2cp->rxbytes == 0U) {
-      /* Everything is received, therefore disable all FIFO IRQs. */
+      /* Everything is requested, disable all FIFO IRQs and wait for the
+         own STOP. */
       dp->CLR.INTRMASK = I2C_IC_INTR_MASK_M_RX_FULL |
-                          I2C_IC_INTR_STAT_R_TX_EMPTY;
-    } else {
+                         I2C_IC_INTR_MASK_M_TX_EMPTY;
+    }
+    else {
       /* Enable TX FIFO empty IRQ to request more data. */
-      dp->SET.INTRMASK = I2C_IC_INTR_STAT_R_TX_EMPTY;
-    }
-    return;
-  }
-
-  if (intr & I2C_IC_INTR_STAT_R_STOP_DET) {
-    /* Clear irq flag. */
-    (void)dp->CLRSTOPDET;
-
-    /* The RP silicon hardwires IC_CON.STOP_DET_IF_MASTER_ACTIVE off
-       (the write is inert, verified by register read-back), so this
-       interrupt also fires for STOP conditions issued by other masters
-       on the bus. It only means completion when this driver's own final
-       command has completed on the wire: the byte counters cover bytes
-       not yet queued, TXFLR covers commands (data and read requests
-       alike) still sitting in the TX FIFO waiting for the bus, and the
-       raw TX_EMPTY flag - completion-qualified by TX_EMPTY_CTRL - stays
-       low while a command popped from the FIFO is still executing,
-       which closes the window between the pop and this read. An own
-       STOP can only appear after all of that has drained, so any
-       residue marks the STOP as foreign; the own transfer then
-       continues under hardware arbitration. */
-    if ((i2cp->txbytes > 0U) || (i2cp->rxbytes > 0U) ||
-        (dp->TXFLR != 0U) ||
-        ((dp->RAWINTRSTAT & I2C_IC_INTR_STAT_R_TX_EMPTY) == 0U)) {
-      return;
+      dp->SET.INTRMASK = I2C_IC_INTR_MASK_M_TX_EMPTY;
     }
   }
+  /* STOP condition detected, own STOPs terminate the transfer. */
+  else if ((intr & I2C_IC_INTR_STAT_R_STOP_DET) != 0U) {
+    i2c_lld_serve_stop(i2cp);
+  }
+  else {
+    /* Nothing pending, the source has already been served. */
+  }
 
-  /* Transmission complete, disable and clear all interrupts. */
-  dp->INTRMASK = 0U;
-  (void)dp->CLRINTR;
-  _i2c_wakeup_isr(i2cp);
+  osalSysUnlockFromISR();
 }
 
 /*===========================================================================*/
@@ -444,6 +546,15 @@ void i2c_lld_init(void) {
 
 /**
  * @brief   Configures and activates the I2C peripheral.
+ * @note    In SMP builds the core starting the driver from @p I2C_STOP
+ *          owns the I2C vector, the stop must be performed on that core.
+ *          Restarts can be performed on any core.
+ * @note    If the controller does not disable in time, because a transfer
+ *          is still on the bus, the function returns without applying the
+ *          new configuration: the controller keeps the previous settings
+ *          while @p i2cStart() reports success. Stopping the driver and
+ *          starting it again aborts the transfer and resets the
+ *          controller.
  *
  * @param[in] i2cp      pointer to the @p I2CDriver object
  *
@@ -453,6 +564,9 @@ void i2c_lld_start(I2CDriver *i2cp) {
   I2C_TypeDef *dp = i2cp->i2c;
 
   if (i2cp->state == I2C_STOP) {
+
+    /* The calling core owns the vector. */
+    i2cp->core = SIO->CPUID;
 
 #if RP_I2C_USE_I2C0 == TRUE
     if (&I2CD0 == i2cp) {
@@ -511,6 +625,9 @@ void i2c_lld_start(I2CDriver *i2cp) {
 void i2c_lld_stop(I2CDriver *i2cp) {
 
   if (i2cp->state != I2C_STOP) {
+    /* The vector belongs to the core that started the driver. */
+    osalDbgAssert(SIO->CPUID == i2cp->core, "wrong core");
+
     if (i2c_lld_disableS(i2cp) != MSG_OK) {
       i2c_lld_abort_transmissionS(i2cp);
     }
