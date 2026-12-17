@@ -133,6 +133,10 @@ struct hal_dac_conversion_group {
   daccallback_t             end_cb;
   /**
    * @brief   Error handling callback or @p NULL.
+   * @note    This callback is invoked from ISR context after the conversion
+   *          has been stopped, the driver state is @p DAC_ERROR. A new
+   *          conversion can be started from this callback using I-Class
+   *          APIs, unless a synchronous API is waiting for completion.
    */
   dacerrorcallback_t        error_cb;
   /* End of the mandatory fields.*/
@@ -344,10 +348,15 @@ struct hal_dac_driver {
   if ((dacp)->grpp->error_cb != NULL) {                                     \
     (dacp)->state = DAC_ERROR;                                              \
     (dacp)->grpp->error_cb(dacp, err);                                      \
-    if ((dacp)->state == DAC_ERROR)                                         \
+    if ((dacp)->state == DAC_ERROR) {                                       \
       (dacp)->state = DAC_READY;                                            \
+      (dacp)->grpp = NULL;                                                  \
+    }                                                                       \
   }                                                                         \
-  (dacp)->grpp = NULL;                                                      \
+  else {                                                                    \
+    (dacp)->state = DAC_READY;                                              \
+    (dacp)->grpp = NULL;                                                    \
+  }                                                                         \
   _dac_timeout_isr(dacp);                                                   \
 }
 /** @} */
