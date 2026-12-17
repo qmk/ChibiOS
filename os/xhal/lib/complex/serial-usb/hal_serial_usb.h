@@ -279,6 +279,17 @@ struct hal_serial_usb_driver {
    */
   size_t                    last_txsize;
   /**
+   * @brief       Bulk IN transfer started and its completion not yet consumed.
+   * @note        The USB driver marks the endpoint idle before its callback
+   *              takes the lock, a thread on another core can run in between.
+   */
+  bool                      tx_busy;
+  /**
+   * @brief       Bulk OUT transfer started and its completion not yet
+   *              consumed.
+   */
+  bool                      rx_busy;
+  /**
    * @brief       Optional thread waiting for TX drain.
    */
   thread_reference_t        txsync;

@@ -187,7 +187,7 @@ case CHN_CTL_TX_WAIT:
     chSysUnlock();
     return MSG_RESET;
   }
-  if ((oqGetFullI(&self->oqueue) == 0U) && !sdu_is_transmitting_i(self)) {
+  if ((oqGetFullI(&self->oqueue) == 0U) && !self->tx_busy) {
     chSysUnlock();
     return MSG_OK;
   }
@@ -220,6 +220,17 @@ return HAL_RET_UNKNOWN_CTL;]]></implementation>
           </field>
           <field name="last_txsize" ctype="size_t">
             <brief>Last transmitted bulk transfer size.</brief>
+          </field>
+          <field name="tx_busy" ctype="bool">
+            <brief>Bulk IN transfer started and its completion not yet
+              consumed.</brief>
+            <note>The USB driver marks the endpoint idle before its callback
+              takes the lock, a thread on another core can run in
+              between.</note>
+          </field>
+          <field name="rx_busy" ctype="bool">
+            <brief>Bulk OUT transfer started and its completion not yet
+              consumed.</brief>
           </field>
           <field name="txsync" ctype="thread_reference_t">
             <brief>Optional thread waiting for TX drain.</brief>
@@ -263,6 +274,8 @@ oqObjectInit(&self->oqueue, self->ob, sizeof(self->ob), sdu_onotify, self);
 chEvtObjectInit(&self->event);
 self->flags = CHN_FL_NONE;
 self->last_txsize = 0U;
+self->tx_busy = false;
+self->rx_busy = false;
 self->txsync = NULL;]]></implementation>
           </objinit>
           <dispose>
@@ -284,6 +297,8 @@ chSysUnlock();]]></implementation>
 iqResetI(&self->iqueue);
 oqResetI(&self->oqueue);
 self->last_txsize = 0U;
+self->tx_busy = false;
+self->rx_busy = false;
 sdu_add_flags_i(self, CHN_FL_CONNECTED);
 (void)sdu_start_receive_i(self);]]></implementation>
             </method>
@@ -446,32 +461,6 @@ static bool sdu_is_usb_active_x(SerialUSBDriver *self) {
          self->connected;
 }
 
-static bool sdu_is_transmitting_i(SerialUSBDriver *self) {
-  const SerialUSBConfig *cfg = (const SerialUSBConfig *)self->config;
-  uint16_t mask;
-
-  if (cfg == NULL) {
-    return false;
-  }
-
-  mask = (uint16_t)((unsigned)1U << (unsigned)cfg->bulk_in);
-
-  return (bool)((cfg->usbp->transmitting & mask) != 0U);
-}
-
-static bool sdu_is_receiving_i(SerialUSBDriver *self) {
-  const SerialUSBConfig *cfg = (const SerialUSBConfig *)self->config;
-  uint16_t mask;
-
-  if (cfg == NULL) {
-    return false;
-  }
-
-  mask = (uint16_t)((unsigned)1U << (unsigned)cfg->bulk_out);
-
-  return (bool)((cfg->usbp->receiving & mask) != 0U);
-}
-
 static size_t sdu_tx_collect_i(SerialUSBDriver *self, size_t n) {
   size_t i;
 
@@ -489,7 +478,7 @@ static bool sdu_start_receive_i(SerialUSBDriver *self) {
   const SerialUSBConfig *cfg = (const SerialUSBConfig *)self->config;
   size_t n;
 
-  if ((cfg == NULL) || !sdu_is_usb_active_x(self) || sdu_is_receiving_i(self)) {
+  if ((cfg == NULL) || !sdu_is_usb_active_x(self) || self->rx_busy) {
     return true;
   }
 
@@ -505,6 +494,7 @@ static bool sdu_start_receive_i(SerialUSBDriver *self) {
     return true;
   }
 
+  self->rx_busy = true;
   usbStartReceiveI(cfg->usbp, cfg->bulk_out, self->rxbuf, n);
 
   return false;
@@ -514,7 +504,7 @@ static bool sdu_try_transmit_i(SerialUSBDriver *self, bool flush) {
   const SerialUSBConfig *cfg = (const SerialUSBConfig *)self->config;
   size_t n;
 
-  if ((cfg == NULL) || !sdu_is_usb_active_x(self) || sdu_is_transmitting_i(self)) {
+  if ((cfg == NULL) || !sdu_is_usb_active_x(self) || self->tx_busy) {
     return false;
   }
 
@@ -533,6 +523,7 @@ static bool sdu_try_transmit_i(SerialUSBDriver *self, bool flush) {
 
   n = sdu_tx_collect_i(self, n);
   self->last_txsize = n;
+  self->tx_busy = true;
   usbStartTransmitI(cfg->usbp, cfg->bulk_in, self->txbuf, n);
 
   return true;
@@ -543,6 +534,7 @@ static void sdu_data_transmitted_i(SerialUSBDriver *self,
                                    usbep_t ep) {
   const SerialUSBConfig *cfg = (const SerialUSBConfig *)self->config;
 
+  self->tx_busy = false;
   sdu_add_flags_i(self, CHN_FL_TX_NOTFULL);
   if (!sdu_try_transmit_i(self, false)) {
 #if (SERIAL_USB_SEND_ZLP == TRUE)
@@ -550,6 +542,7 @@ static void sdu_data_transmitted_i(SerialUSBDriver *self,
         (self->last_txsize > 0U) &&
         ((self->last_txsize % (size_t)cfg->bulk_in_maxsize) == 0U)) {
       self->last_txsize = 0U;
+      self->tx_busy = true;
       usbStartTransmitI(usbp, ep, usbp->setup, 0U);
       return;
     }
@@ -575,12 +568,16 @@ static void sdu_data_received_i(SerialUSBDriver *self,
   if (n > 0U) {
     sdu_add_flags_i(self, CHN_FL_RX_NOTEMPTY);
   }
+  self->rx_busy = false;
   (void)sdu_start_receive_i(self);
 }
 
 static void sdu_reset_queues_i(SerialUSBDriver *self, msg_t msg) {
 
+  /* The transfers in progress, if any, end without a completion.*/
   self->connected = false;
+  self->tx_busy = false;
+  self->rx_busy = false;
   iqResetI(&self->iqueue);
   oqResetI(&self->oqueue);
   sdu_resume_tx_waiter_i(self, msg);
