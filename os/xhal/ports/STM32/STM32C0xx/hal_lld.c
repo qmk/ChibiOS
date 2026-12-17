@@ -240,6 +240,11 @@ static void hal_lld_set_counter_clock(halfreq_t clk) {
   cnt = TIM17->CNT;
   halRegWrite32X(&TIM17->PSC, (uint32_t)div, true);
   halRegWrite32X(&TIM17->EGR, TIM_EGR_UG, false);
+
+  /* The counter is cleared one clock after the EGR write, a CNT write
+     immediately following it would be lost. The read is completed after
+     the clear.*/
+  (void)TIM17->CNT;
   halRegWrite32X(&TIM17->CNT, cnt, false);
 }
 
