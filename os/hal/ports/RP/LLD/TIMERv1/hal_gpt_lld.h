@@ -20,6 +20,12 @@
  * @details GPTD1 to GPTD4 use the alarms 0 to 3 of TIMER1, which counts
  *          microseconds. A continuous period is produced by re-arming the
  *          alarm on each event.
+ * @note    In SMP builds each driver belongs to the core that started it:
+ *          the alarm vector is enabled in that core's interrupt controller
+ *          and the callback is invoked there.  The timer must be started
+ *          and stopped, and the driver reconfigured and stopped, on that
+ *          core.  Reconfigurations and the stop of the driver are checked
+ *          by an assertion.  Drivers can belong to different cores.
  *
  * @addtogroup GPT
  * @{
@@ -207,6 +213,10 @@ struct GPTDriver {
    * @brief   TIMER1 alarm used by this driver.
    */
   uint32_t                  alarm;
+  /**
+   * @brief   Core that started the driver.
+   */
+  uint32_t                  core;
   /**
    * @brief   Interrupt number of the alarm.
    */

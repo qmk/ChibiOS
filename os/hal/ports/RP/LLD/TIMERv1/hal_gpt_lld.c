@@ -266,7 +266,14 @@ void gpt_lld_start(GPTDriver *gptp) {
     }
     gpt_started++;
 
+    /* The calling core owns the vector.*/
+    gptp->core = SIO->CPUID;
     nvicEnableVector(gptp->irqn, gptp->irqprio);
+  }
+  else {
+    /* The configuration is used by the interrupt handler without locking,
+       it can only be changed on the core owning the vector.*/
+    osalDbgAssert(SIO->CPUID == gptp->core, "wrong core");
   }
 
   gptp->scale = RP_GPT_TIMER_FREQUENCY / gptp->config->frequency;
@@ -282,6 +289,9 @@ void gpt_lld_start(GPTDriver *gptp) {
 void gpt_lld_stop(GPTDriver *gptp) {
 
   if (gptp->state == GPT_READY) {
+    /* The vector belongs to the core that started the driver.*/
+    osalDbgAssert(SIO->CPUID == gptp->core, "wrong core");
+
     nvicDisableVector(gptp->irqn);
 
     /* The last driver puts TIMER1 back in reset.*/
