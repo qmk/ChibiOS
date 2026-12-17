@@ -396,8 +396,12 @@ msg_t usbStart(USBDriver *usbp, const USBConfig *config) {
                 "invalid state");
 
   usbp->config = config;
-  for (i = 0; i <= (unsigned)USB_MAX_ENDPOINTS; i++) {
-    usbp->epc[i] = NULL;
+  if (usbp->state == USB_STOP) {
+    /* Only when starting from stop, on a restart in USB_READY the low level
+       driver does not initialize endpoint zero again.*/
+    for (i = 0; i <= (unsigned)USB_MAX_ENDPOINTS; i++) {
+      usbp->epc[i] = NULL;
+    }
   }
 
 #if defined(USB_LLD_ENHANCED_API)

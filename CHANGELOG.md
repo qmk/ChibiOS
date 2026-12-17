@@ -68,6 +68,32 @@ reference the bugs of the former SourceForge tracker.
 
 ### Fixed
 
+- [STM32] USBv1 and USBv2: on a bus suspend the endpoints stayed armed, so
+  after the resume a packet could be written into a buffer already returned
+  to the application, or a packet of an aborted transfer could be sent. The
+  endpoints are now put in NAK state before the suspend is notified
+  ([#856](https://github.com/chibios-upstream/chibios/pull/856)).
+- [HAL] DAC: a conversion started from the error callback lost its
+  conversion group, the output kept running without further callbacks.
+  Without an error callback the driver stayed in the `DAC_ACTIVE` state
+  after an error: `dacSynchronize()` never returned and a new conversion
+  could not be started
+  ([#854](https://github.com/chibios-upstream/chibios/pull/854)).
+- [HAL] USB: calling `usbStart()` on a driver already started cleared the
+  endpoint table without initializing endpoint zero again, the next endpoint
+  zero transfer then used a `NULL` configuration. A restart now only
+  replaces the driver configuration
+  ([#843](https://github.com/chibios-upstream/chibios/pull/843)).
+- [HAL] Serial over USB output could stop after a USB suspend/wakeup cycle
+  if full buffers were queued, and with the queue full the writing threads
+  stayed blocked. `sduWakeupHookI()` now restarts the transmission too, see
+  the input fix in [#180](https://github.com/chibios-upstream/chibios/pull/180)
+  ([#836](https://github.com/chibios-upstream/chibios/pull/836)).
+- [HAL] MMC over SPI: the result of `spiStart()` was ignored, so after a
+  failed start the driver used a stopped SPI (state assertion in checked
+  builds). The operations now return `HAL_FAILED`, and `mmcErase()` starts
+  the SPI as the other operations do
+  ([#835](https://github.com/chibios-upstream/chibios/pull/835)).
 - [STM32] STM32 FDCANv1 (G4, H5, U3): stopping one controller stopped the
   FDCAN clock shared with the running ones, which then neither sent nor
   received. The clock is now reference-counted, and `canStart()` returns

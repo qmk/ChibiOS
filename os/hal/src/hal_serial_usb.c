@@ -78,6 +78,34 @@ static bool sdu_start_receive(SerialUSBDriver *sdup) {
   return false;
 }
 
+static bool sdu_start_transmit(SerialUSBDriver *sdup) {
+  uint8_t *buf;
+  size_t n;
+
+  /* If the USB driver is not in the appropriate state then transactions
+     must not be started.*/
+  if ((sdup->state != SDU_READY) ||
+      (usbGetDriverStateI(sdup->config->usbp) != USB_ACTIVE)) {
+    return true;
+  }
+
+  /* Checking if there is already a transaction ongoing on the endpoint.*/
+  if (usbGetTransmitStatusI(sdup->config->usbp, sdup->config->bulk_in)) {
+    return true;
+  }
+
+  /* Checking if there is a buffer ready for transmission.*/
+  buf = obqGetFullBufferI(&sdup->obqueue, &n);
+  if (buf == NULL) {
+    return true;
+  }
+
+  /* Buffer found, starting a new transaction.*/
+  usbStartTransmitI(sdup->config->usbp, sdup->config->bulk_in, buf, n);
+
+  return false;
+}
+
 /*
  * Interface implementation.
  */
@@ -339,8 +367,9 @@ void sduSuspendHookI(SerialUSBDriver *sdup) {
 /**
  * @brief   USB device wakeup handler.
  * @details Generates a @p CHN_CONNECT event, resumes normal queues
- *          operations and restarts the bulk OUT receive operation which
- *          is terminated on suspend by the USB driver.
+ *          operations and restarts the bulk OUT receive and any pending
+ *          bulk IN transmit operations which are terminated on suspend by
+ *          the USB driver.
  *
  * @note    If this function is not called from an ISR then an explicit call
  *          to @p osalOsRescheduleS() is necessary afterward.
@@ -363,6 +392,16 @@ void sduWakeupHookI(SerialUSBDriver *sdup) {
      retaining endpoint state across suspend this is harmless, the receive
      operation is re-armed using the same buffer.*/
   (void) sdu_start_receive(sdup);
+
+  /* Re-arming any pending bulk IN transmit transaction. Suspend clears the
+     USB driver transmitting state and may disable the IN endpoint in
+     hardware without releasing the queued output buffers; without this call
+     full buffers already in obqueue would remain stalled after wakeup
+     because obqTryFlushI() only flushes when obqueue is empty and obnotify()
+     cannot fire while obqueue is full. If a multi-packet buffer was partly
+     transmitted before suspend, it is sent again from its start so the host
+     can receive the already-sent prefix twice.*/
+  (void) sdu_start_transmit(sdup);
 }
 
 /**
@@ -431,8 +470,8 @@ void sduSOFHookI(SerialUSBDriver *sdup) {
 
   /* If the USB driver is not in the appropriate state then transactions
      must not be started.*/
-  if ((usbGetDriverStateI(sdup->config->usbp) != USB_ACTIVE) ||
-      (sdup->state != SDU_READY)) {
+  if ((sdup->state != SDU_READY) ||
+      (usbGetDriverStateI(sdup->config->usbp) != USB_ACTIVE)) {
     return;
   }
 
@@ -442,16 +481,10 @@ void sduSOFHookI(SerialUSBDriver *sdup) {
     return;
   }
 
-  /* Checking if there only a buffer partially filled, if so then it is
-     enforced in the queue and transmitted.*/
-  if (obqTryFlushI(&sdup->obqueue)) {
-    size_t n;
-    uint8_t *buf = obqGetFullBufferI(&sdup->obqueue, &n);
-
-    osalDbgAssert(buf != NULL, "queue is empty");
-
-    usbStartTransmitI(sdup->config->usbp, sdup->config->bulk_in, buf, n);
-  }
+  /* Flushing any partially filled buffer and starting transmission if a
+     full buffer is queued.*/
+  (void) obqTryFlushI(&sdup->obqueue);
+  (void) sdu_start_transmit(sdup);
 }
 
 /**
