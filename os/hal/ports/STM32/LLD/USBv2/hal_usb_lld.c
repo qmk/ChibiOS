@@ -821,6 +821,51 @@ static void usb_dbl_abort_i(USBDriver *usbp) {
 #endif /* STM32_USB_USE_DOUBLE_BUFFERING == TRUE */
 
 /**
+ * @brief   Withdraws the transfers in progress on the single-buffered
+ *          endpoints.
+ * @details The transfers are aborted by the frontend on suspend, the
+ *          endpoints still armed are put in NAK state and the events not
+ *          served yet are discarded. The halts are kept. The peripheral
+ *          changes the data toggles on acknowledged packets only, a packet
+ *          withdrawn leaves them unchanged.
+ * @note    A setup packet not served yet is kept. Isochronous endpoints are
+ *          always valid and are not touched.
+ *
+ * @param[in] usbp      pointer to the @p USBDriver object
+ *
+ * @iclass
+ */
+static void usb_withdraw_transfers_i(USBDriver *usbp) {
+  usbep_t ep;
+
+  for (ep = 0U; ep <= (usbep_t)USB_ENDPOINTS_NUMBER; ep++) {
+    uint32_t chepr = usbp->usb->CHEPR[ep];
+
+    if ((chepr & USB_CHEP_UTYPE_Msk) == USB_EP_ISOCHRONOUS) {
+      continue;
+    }
+
+    /* The STAT fields are written by toggling, the result is verified
+       because the peripheral could have changed them in the meantime.*/
+    while ((usbp->usb->CHEPR[ep] & USB_CHEP_TX_STTX_Msk) == USB_EP_TX_VALID) {
+      CHEPR_SET_STATTX(usbp, ep, USB_EP_TX_NAK);
+    }
+    while ((usbp->usb->CHEPR[ep] & USB_CHEP_RX_STRX_Msk) == USB_EP_RX_VALID) {
+      CHEPR_SET_STATRX(usbp, ep, USB_EP_RX_NAK);
+    }
+
+    /* Events of the packets completed before the endpoint was stopped.*/
+    chepr = usbp->usb->CHEPR[ep];
+    if ((chepr & USB_EP_VTTX) != 0U) {
+      CHEPR_CLEAR_VTTX(usbp, ep);
+    }
+    if (((chepr & USB_EP_VTRX) != 0U) && ((chepr & USB_EP_SETUP) == 0U)) {
+      CHEPR_CLEAR_VTRX(usbp, ep);
+    }
+  }
+}
+
+/**
  * @brief   Common ISR code, serves the EP-related interrupts.
  *
  * @param[in] usbp      pointer to the @p USBDriver object
@@ -1757,13 +1802,14 @@ void usb_lld_serve_interrupt(USBDriver *usbp) {
 
   /* USB bus SUSPEND condition handling.*/
   if ((istr & USB_ISTR_SUSP) != 0U) {
-#if STM32_USB_USE_DOUBLE_BUFFERING
-    /* The transfers are aborted by the frontend, the double-buffered
-       endpoints are stopped.*/
+    /* The transfers are aborted by the frontend, the endpoints are stopped
+       before that.*/
     osalSysLockFromISR();
+#if STM32_USB_USE_DOUBLE_BUFFERING
     usb_dbl_abort_i(usbp);
-    osalSysUnlockFromISR();
 #endif
+    usb_withdraw_transfers_i(usbp);
+    osalSysUnlockFromISR();
     usbp->usb->CNTR |= USB_CNTR_SUSPEN;
     _usb_suspend(usbp);
   }

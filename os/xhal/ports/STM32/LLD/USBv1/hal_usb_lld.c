@@ -578,6 +578,49 @@ static void usb_dbl_abort_i(hal_usb_driver_c *usbp) {
 }
 #endif /* STM32_USB_USE_DOUBLE_BUFFERING == TRUE */
 
+/**
+ * @brief   Withdraws the transfers in progress on the single-buffered
+ *          endpoints.
+ * @details The transfers are aborted by the frontend on suspend, the
+ *          endpoints still armed are put in NAK state and the events not
+ *          served yet are discarded. The halts are kept. The peripheral
+ *          changes the data toggles on acknowledged packets only, a packet
+ *          withdrawn leaves them unchanged.
+ * @note    A setup packet not served yet is kept. Isochronous endpoints are
+ *          always valid and are not touched.
+ *
+ * @iclass
+ */
+static void usb_withdraw_transfers_i(void) {
+  usbep_t ep;
+
+  for (ep = 0U; ep <= (usbep_t)USB_ENDPOINTS_NUMBER; ep++) {
+    uint32_t epr = STM32_USB->EPR[ep];
+
+    if ((epr & EPR_EP_TYPE_MASK) == EPR_EP_TYPE_ISO) {
+      continue;
+    }
+
+    /* The STAT fields are written by toggling, the result is verified
+       because the peripheral could have changed them in the meantime.*/
+    while ((STM32_USB->EPR[ep] & EPR_STAT_TX_MASK) == EPR_STAT_TX_VALID) {
+      EPR_SET_STAT_TX(ep, EPR_STAT_TX_NAK);
+    }
+    while ((STM32_USB->EPR[ep] & EPR_STAT_RX_MASK) == EPR_STAT_RX_VALID) {
+      EPR_SET_STAT_RX(ep, EPR_STAT_RX_NAK);
+    }
+
+    /* Events of the packets completed before the endpoint was stopped.*/
+    epr = STM32_USB->EPR[ep];
+    if ((epr & EPR_CTR_TX) != 0U) {
+      EPR_CLEAR_CTR_TX(ep);
+    }
+    if (((epr & EPR_CTR_RX) != 0U) && ((epr & EPR_SETUP) == 0U)) {
+      EPR_CLEAR_CTR_RX(ep);
+    }
+  }
+}
+
 static void usb_serve_endpoints(hal_usb_driver_c *usbp, uint32_t istr) {
   size_t n, m;
   uint32_t ep = istr & ISTR_EP_ID_MASK;
@@ -1367,13 +1410,14 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
   }
 
   if ((istr & ISTR_SUSP) != 0U) {
-#if STM32_USB_USE_DOUBLE_BUFFERING
-    /* The transfers are aborted by the frontend, the double-buffered
-       endpoints are stopped.*/
+    /* The transfers are aborted by the frontend, the endpoints are stopped
+       before that.*/
     chSysLockFromISR();
+#if STM32_USB_USE_DOUBLE_BUFFERING
     usb_dbl_abort_i(usbp);
-    chSysUnlockFromISR();
 #endif
+    usb_withdraw_transfers_i();
+    chSysUnlockFromISR();
     STM32_USB->CNTR |= CNTR_FSUSP;
 #if STM32_USB_LOW_POWER_ON_SUSPEND
     STM32_USB->CNTR |= CNTR_LP_MODE;
