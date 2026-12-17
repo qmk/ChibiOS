@@ -198,9 +198,10 @@ reference the bugs of the former SourceForge tracker.
   right after being started, so timeouts never expired and `halSftDelayX()`
   never returned, hanging drivers such as STM32 USBv2; its prescaler also kept
   the old rate across clock switches. The timer is now left out of the reset
-  and its prescaler follows each clock change
+  and its prescaler follows each clock change, the counter value is kept
   ([#470](https://github.com/chibios-upstream/chibios/pull/470),
-  [#478](https://github.com/chibios-upstream/chibios/pull/478)).
+  [#478](https://github.com/chibios-upstream/chibios/pull/478),
+  [#857](https://github.com/chibios-upstream/chibios/pull/857)).
 - [STM32] STM32C0 clock initialization and `halClockSwitchMode()` could run
   SYSCLK above 24 MHz with zero flash wait states, the HSISYS divider taking
   effect before the flash latency was set. The latency is now raised first and
