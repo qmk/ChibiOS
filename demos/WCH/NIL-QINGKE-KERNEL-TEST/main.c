@@ -40,8 +40,8 @@
 
 #include "testlog.h"
 
-/* The chip runs from its internal oscillator after reset, HCLK_FREQUENCY
-   is given by portab.h.*/
+/* The chip runs at its reset clock frequency. The device-specific
+   portab.h defines HCLK_FREQUENCY.*/
 #define TICK_PERIOD             (HCLK_FREQUENCY / CH_CFG_ST_FREQUENCY)
 #define TICK_MARGIN             16U
 
