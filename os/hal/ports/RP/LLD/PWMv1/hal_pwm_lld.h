@@ -18,6 +18,14 @@
  * @file    PWMv1/hal_pwm_lld.h
  * @brief   RP PWM subsystem low level driver header.
  *
+ * @note    In SMP builds all the PWM drivers belong to a single core.  The
+ *          slices share the wrap vector, which is enabled in the interrupt
+ *          controller of the core starting the first driver: that core owns
+ *          the vector and invokes the callbacks of all the drivers until
+ *          the last one is stopped.  The drivers must be started,
+ *          reconfigured and stopped on that core, this is checked by an
+ *          assertion.
+ *
  * @addtogroup PWM
  * @{
  */
