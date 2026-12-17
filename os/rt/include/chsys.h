@@ -498,6 +498,26 @@ static inline void chSysUnconditionalUnlock(void) {
 }
 #endif /* CH_PORT_SUPPORTS_RECURSIVE_LOCKS == TRUE */
 
+/**
+ * @brief   Returns the identifier of the current core.
+ * @note    Threads do not migrate between cores, the identifier obtained by
+ *          a thread is valid for its whole life.
+ * @note    The returned value is always zero if @p CH_CFG_SMP_MODE is not
+ *          enabled, even if the system is running on another physical core.
+ *
+ * @return              The identifier of the core executing this function.
+ *
+ * @xclass
+ */
+static inline core_id_t chSysGetCoreIdX(void) {
+
+#if CH_CFG_SMP_MODE == TRUE
+  return port_get_core_id();
+#else
+  return (core_id_t)0;
+#endif
+}
+
 #if (CH_CFG_SMP_MODE == TRUE) || defined(__DOXYGEN__)
 /**
  * @brief   Notifies an OS instance to check for reschedule.

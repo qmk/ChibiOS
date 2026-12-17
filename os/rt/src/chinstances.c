@@ -99,11 +99,7 @@ void chInstanceObjectInit(os_instance_t *oip,
   chDbgCheck(oicp != NULL);
 
   /* Core associated to this instance.*/
-#if CH_CFG_SMP_MODE == TRUE
-  core_id = port_get_core_id();
-#else
-  core_id = 0U;
-#endif
+  core_id = chSysGetCoreIdX();
   oip->core_id = core_id;
 
   /* Keeping a reference to the configuration data.*/
