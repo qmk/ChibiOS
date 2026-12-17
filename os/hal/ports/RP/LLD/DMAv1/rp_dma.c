@@ -110,10 +110,35 @@ static struct {
 /* Driver local functions.                                                   */
 /*===========================================================================*/
 
-static void serve_interrupt(const rp_dma_channel_t *dmachp) {
+/**
+ * @brief   Serves a pending event of a DMA channel.
+ * @details The event is acknowledged and the channel is disabled in a
+ *          single critical section. The drivers stop and restart their
+ *          channels under the system lock, also from the other core, which
+ *          can therefore not happen between the two operations: the
+ *          channel disabled here would be the one just restarted.
+ * @note    The handler is invoked outside the critical section, the
+ *          channel can be restarted before it runs.
+ *
+ * @param[in] dmachp    pointer to a @p rp_dma_channel_t structure
+ * @param[in] intsp     pointer to the interrupt status register of the
+ *                      core serving the event
+ */
+static void serve_interrupt(const rp_dma_channel_t *dmachp,
+                            volatile uint32_t *intsp) {
   uint32_t ct;
   rp_dmaisr_t func;
   void *param;
+
+  osalSysLockFromISR();
+
+  /* The event is cancelled if the channel has been stopped by the other
+     core in the meantime.*/
+  if ((*intsp & dmachp->chnmask) == 0U) {
+    osalSysUnlockFromISR();
+    return;
+  }
+  *intsp = dmachp->chnmask;
 
   /* Get channel control, disable then clear any bus error flags.*/
   ct = dmachp->channel->CTRL_TRIG;
@@ -125,13 +150,13 @@ static void serve_interrupt(const rp_dma_channel_t *dmachp) {
 
   /* The handler can be removed or replaced concurrently by the other
      core, the function and its parameter are sampled together, once,
-     under the system lock so that they come from the same allocation.
-     The handler is then invoked outside the lock, so a channel freed by
-     the other core after the sampling still gets its previous handler
-     invoked, see the cross-core notes in dmaChannelFreeI().*/
-  osalSysLockFromISR();
+     so that they come from the same allocation. The handler is then
+     invoked outside the lock, so a channel freed by the other core after
+     the sampling still gets its previous handler invoked, see the
+     cross-core notes in dmaChannelFreeI().*/
   func  = dma.channels[dmachp->chnidx].func;
   param = dma.channels[dmachp->chnidx].param;
+
   osalSysUnlockFromISR();
 
   /* Calling the associated function, if defined.*/
@@ -165,8 +190,7 @@ OSAL_IRQ_HANDLER(RP_DMA_IRQ_0_HANDLER) {
   ints = DMA->INTS0;
   while (ints != 0U) {
     if ((ints & dmachp->chnmask) != 0U) {
-      DMA->INTS0 = dmachp->chnmask;
-      serve_interrupt(dmachp);
+      serve_interrupt(dmachp, &DMA->INTS0);
     }
     dmachp++;
     if (dmachp == &__rp_dma_channels[RP_DMA_NUM_CHANNELS]) {
@@ -201,8 +225,7 @@ OSAL_IRQ_HANDLER(RP_DMA_IRQ_1_HANDLER) {
   ints = DMA->INTS1;
   while (ints != 0U) {
     if ((ints & dmachp->chnmask) != 0U) {
-      DMA->INTS1 = dmachp->chnmask;
-      serve_interrupt(dmachp);
+      serve_interrupt(dmachp, &DMA->INTS1);
     }
     dmachp++;
     if (dmachp == &__rp_dma_channels[RP_DMA_NUM_CHANNELS]) {
