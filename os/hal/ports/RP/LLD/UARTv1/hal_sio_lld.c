@@ -143,8 +143,12 @@ static void uart_rxidle_update(SIODriver *siop, size_t n) {
  *          transmitter is busy and wakes up the TX-end waiter when the
  *          wire is finally idle.
  * @note    Virtual timer callbacks are invoked in ISR context outside the
- *          kernel critical section, a critical section is established
- *          where required.
+ *          kernel critical section.  The driver state test, the BUSY
+ *          sample and the resulting re-arm or wakeup are performed in a
+ *          single critical section: a sample taken outside it could
+ *          belong to an earlier transmission and wake up a waiter for a
+ *          newer one, and a callback already running when the driver is
+ *          stopped must not re-arm the timer.
  *
  * @param[in] vtp       pointer to the virtual timer
  * @param[in] p         pointer to a @p SIODriver object
@@ -152,22 +156,24 @@ static void uart_rxidle_update(SIODriver *siop, size_t n) {
 static void uart_txend_timer_cb(virtual_timer_t *vtp, void *p) {
   SIODriver *siop = (SIODriver *)p;
 
-  if (sio_lld_is_tx_ongoing(siop)) {
-    /* Transmission still in progress, polling again later.*/
-    chSysLockFromISR();
-    chVTSetI(vtp, siop->txend_step, uart_txend_timer_cb, p);
-    chSysUnlockFromISR();
+  chSysLockFromISR();
+  if (siop->state == SIO_READY) {
+    if (sio_lld_is_tx_ongoing(siop)) {
+      /* Transmission still in progress, polling again later.*/
+      chVTSetI(vtp, siop->txend_step, uart_txend_timer_cb, p);
+    }
+    else {
+      /* Transmission finished, waking up the TX-end waiter, if any.*/
+      osalThreadResumeI(&siop->sync_txend, MSG_OK);
+    }
   }
-  else {
-    /* Transmission finished, waking up the TX-end waiter, if any.  The
-       macro establishes its own critical section.*/
-    __sio_wakeup_txend(siop);
-  }
+  chSysUnlockFromISR();
 }
 
 /**
  * @brief   Arms or re-arms the TX-end polling timer.
- * @note    Callable from any context.
+ * @note    Callable from any context, on the core that started the driver
+ *          only: the timer belongs to that core's OS instance.
  *
  * @param[in] siop      pointer to a @p SIODriver object
  */
@@ -175,6 +181,7 @@ static void uart_txend_timer_arm(SIODriver *siop) {
   syssts_t sts;
 
   sts = chSysGetStatusAndLockX();
+  osalDbgAssert(SIO->CPUID == siop->core, "wrong core");
   chVTSetI(&siop->txend_vt, siop->txend_step,
            uart_txend_timer_cb, (void *)siop);
   chSysRestoreStatusX(sts);
@@ -334,7 +341,10 @@ msg_t sio_lld_start(SIODriver *siop) {
 
   if (siop->state == SIO_STOP) {
 
-  /* Enables the peripheral.*/
+    /* The calling core owns the vector and the TX-end polling timer.*/
+    siop->core = SIO->CPUID;
+
+    /* Enables the peripheral.*/
     if (false) {
     }
 #if RP_SIO_USE_UART0 == TRUE
@@ -352,6 +362,11 @@ msg_t sio_lld_start(SIODriver *siop) {
     else {
       osalDbgAssert(false, "invalid SIO instance");
     }
+  }
+  else {
+    /* Live reconfiguration, only on the owning core: a rejected
+       configuration deactivates the driver on the calling core.*/
+    osalDbgAssert(SIO->CPUID == siop->core, "wrong core");
   }
 
   /* No idle condition latched from a previous session.*/
@@ -396,6 +411,10 @@ msg_t sio_lld_start(SIODriver *siop) {
 void sio_lld_stop(SIODriver *siop) {
 
   if (siop->state == SIO_READY) {
+    /* The vector and the TX-end polling timer belong to the core that
+       started the driver.*/
+    osalDbgAssert(SIO->CPUID == siop->core, "wrong core");
+
     /* Disables the vector and resets the peripheral.*/
     uart_deactivate(siop);
   }
@@ -794,11 +813,18 @@ void sio_lld_serve_interrupt(SIODriver *siop) {
       /* Opportunistic TX-end detection.  The PL011 has no transmission
          complete interrupt so the physical end of transmission is only
          observable through the flags register: TX FIFO empty and the
-         shift register no longer busy.*/
+         shift register no longer busy.  The flags are sampled in the
+         critical section that resumes the waiter, a transmission
+         started by a higher priority interrupt is either seen here or
+         follows the wakeup.*/
+#if SIO_USE_SYNCHRONIZATION
+      osalSysLockFromISR();
       if ((u->UARTFR & (UART_UARTFR_TXFE | UART_UARTFR_BUSY)) ==
           UART_UARTFR_TXFE) {
-        __sio_wakeup_txend(siop);
+        osalThreadResumeI(&siop->sync_txend, MSG_OK);
       }
+      osalSysUnlockFromISR();
+#endif
     }
 
     /* The callback is invoked.*/

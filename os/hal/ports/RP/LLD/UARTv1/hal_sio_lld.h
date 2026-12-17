@@ -120,12 +120,21 @@
  *          no interrupt and @p sioSynchronizeTXEnd() can then block
  *          indefinitely.  Reliable TX-end synchronization therefore
  *          requires the RT kernel.
+ * @note    In SMP builds the driver belongs to the core that started it:
+ *          the UART vector is enabled in that core's interrupt controller
+ *          and the TX-end polling timer belongs to that core's OS
+ *          instance.  Writes, live reconfigurations and the stop must be
+ *          performed on that core.  Reconfigurations and the stop are
+ *          checked by an assertion, writes only where the TX-end timer
+ *          is in use.
  */
 #if (defined(__CHIBIOS_RT__) && (SIO_USE_SYNCHRONIZATION == TRUE)) ||       \
     defined(__DOXYGEN__)
 #define sio_lld_driver_fields                                               \
   /* Pointer to the USARTx registers block.*/                               \
   UART_TypeDef             *uart;                                           \
+  /* Core that started the driver.*/                                        \
+  uint32_t                  core;                                           \
   /* TX-end polling virtual timer.*/                                        \
   virtual_timer_t           txend_vt;                                       \
   /* TX-end polling interval.*/                                             \
@@ -140,6 +149,8 @@
 #define sio_lld_driver_fields                                               \
   /* Pointer to the USARTx registers block.*/                               \
   UART_TypeDef             *uart;                                           \
+  /* Core that started the driver.*/                                        \
+  uint32_t                  core;                                           \
   /* RX idle state latched by the interrupt handler.*/                      \
   bool                      rxidle;                                         \
   /* RX idle event latched by the interrupt handler.*/                      \
