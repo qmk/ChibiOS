@@ -463,6 +463,12 @@ typedef uint32_t time_conv_t;
 #endif
 
 /**
+ * @brief   Type of a core identifier.
+ * @note    NIL does not support SMP, the only core identifier is zero.
+ */
+typedef unsigned core_id_t;
+
+/**
  * @brief   Type of a structure representing the system.
  */
 typedef struct nil_os_instance os_instance_t;
@@ -1060,6 +1066,17 @@ struct nil_os_instance {
 #if (PORT_SUPPORTS_RT == TRUE) || defined(__DOXYGEN__)
 #define chSysGetRealtimeCounterX() (rtcnt_t)port_rt_get_counter_value()
 #endif
+
+/**
+ * @brief   Returns the identifier of the current core.
+ * @note    The returned value is always zero because NIL does not support
+ *          SMP, the function is provided for compatibility with RT.
+ *
+ * @return              The identifier of the core executing this function.
+ *
+ * @xclass
+ */
+#define chSysGetCoreIdX() ((core_id_t)0)
 
 /**
  * @brief   Raises the system interrupt priority mask to the maximum level.
