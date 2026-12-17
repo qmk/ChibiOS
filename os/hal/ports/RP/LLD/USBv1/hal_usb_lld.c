@@ -814,6 +814,9 @@ void usb_lld_start(USBDriver *usbp) {
       osalDbgAssert(RP_USB_CLK == 48000000U,
                     "invalid USB clock frequency");
 
+      /* The calling core owns the vector.*/
+      usbp->core = SIO->CPUID;
+
       /* Reset usb controller, the registers are left at their reset
          values. Those must not be cleared, the RP2350 enables silicon
          fixes in LINESTATE_TUNING by default.*/
@@ -888,6 +891,9 @@ void usb_lld_stop(USBDriver *usbp) {
 #if RP_USB_USE_USB1 == TRUE
   if (&USBD1 == usbp) {
     if (usbp->state != USB_STOP) {
+      /* The vector belongs to the core that started the driver.*/
+      osalDbgAssert(SIO->CPUID == usbp->core, "wrong core");
+
       /* Disable USB interrupt */
       USB->INTE = 0;
       nvicDisableVector(RP_USBCTRL_IRQ_NUMBER);
@@ -1170,6 +1176,10 @@ void usb_lld_read_setup(USBDriver *usbp, usbep_t ep, uint8_t *buf) {
 void usb_lld_start_out(USBDriver *usbp, usbep_t ep) {
   USBOutEndpointState *oesp = usbp->epc[ep]->out_state;
 
+  /* A transfer started on a core not owning the vector races the handler
+     of the completion of the previous one.*/
+  osalDbgAssert(SIO->CPUID == usbp->core, "wrong core");
+
   /* Transfer initialization.*/
   if (oesp->rxsize == 0U) {
     /* Special case for zero sized packets.*/
@@ -1193,6 +1203,11 @@ void usb_lld_start_out(USBDriver *usbp, usbep_t ep) {
  */
 void usb_lld_start_in(USBDriver *usbp, usbep_t ep) {
   USBInEndpointState *iesp = usbp->epc[ep]->in_state;
+
+  /* A transfer started on a core not owning the vector races the handler
+     of the completion of the previous one.*/
+  osalDbgAssert(SIO->CPUID == usbp->core, "wrong core");
+
   iesp->txlast = 0;
   iesp->armed = true;
 

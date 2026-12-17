@@ -20,6 +20,14 @@
  * @note    This driver is based on the RP2040 USB LLD originally created by
  *          @hanya and @xyzz with significant improvements by @KarlK90. It has
  *          been updated for the RP2350 and to fix a few defects and errata.
+ * @note    In SMP builds the driver belongs to the core that started it:
+ *          the USB vector is enabled in that core's interrupt controller,
+ *          all the USB events are served and all the callbacks are invoked
+ *          there.  The driver must be used only from that core, this
+ *          includes transfers, the stop, the EP0 worker thread if enabled
+ *          and the drivers implemented on top of it, for example reads and
+ *          writes on a Serial over USB channel.  The stop and the start of
+ *          each transfer are checked by an assertion.
  *
  * @addtogroup USB
  * @{
@@ -417,6 +425,10 @@ struct USBDriver {
   USB_DRIVER_EXT_FIELDS
 #endif
   /* End of the mandatory fields.*/
+  /**
+   * @brief   Core that started the driver.
+   */
+  uint32_t                      core;
   /**
    * @brief   Next offset of buffer.
    */

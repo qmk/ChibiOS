@@ -22,6 +22,11 @@
  *          the device application.
  * @pre     In order to use the USB over Serial driver the
  *          @p HAL_USE_SERIAL_USB option must be enabled in @p halconf.h.
+ * @note    In SMP systems the channel functions start transfers on the
+ *          underlying USB driver.  Where the low level USB driver belongs
+ *          to the core that started it, as on the RP2040 and the RP2350,
+ *          the driver must be started, stopped, read and written only
+ *          from that core.  See the notes of the low level driver.
  *
  * @section usb_serial_1 Driver State Machine
  * The driver implements a state machine internally, not all the driver
