@@ -254,6 +254,10 @@ msg_t dacPutChannelX(void *ip, dacchannel_t channel, dacsample_t sample) {
 
 /**
  * @brief       Starts a DAC circular streaming conversion.
+ * @note        A conversion can be started while the error callback of the
+ *              previous one is running, by the callback itself or from another
+ *              core. In the latter case the callback can already find the
+ *              state, events, errors and samples buffer of the new conversion.
  *
  * @param[in,out] ip            Pointer to a @p hal_dac_driver_c instance.
  * @param[in]     grpp          Conversion group.
@@ -271,7 +275,9 @@ msg_t dacStartConversionI(void *ip, const dac_conversion_group_t *grpp,
   chDbgCheckClassI();
   chDbgCheck((self != NULL) && (grpp != NULL) && (samples != NULL) &&
                (depth > 0U) && ((depth == 1U) || ((depth & 1U) == 0U)));
-  chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
+  chDbgAssert((self->state == HAL_DRV_STATE_READY) ||
+                (self->state == HAL_DRV_STATE_ERROR),
+                "not ready");
 
   self->samples = samples;
   self->depth   = depth;
