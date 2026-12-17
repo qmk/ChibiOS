@@ -166,22 +166,32 @@ CH_IRQ_HANDLER(RP_RTC_IRQ_HANDLER) {
  */
 void rtc_lld_serve_interrupt(void) {
   syssts_t sts;
-  bool armed;
+  bool armed = false;
 
-  /* The interrupt is level-based on the match condition, matching must
-     be disabled in order to clear it. The alarm is single-shot through
-     the portable API so matching is not re-enabled.*/
-  rtc_disable_alarm(&RTCD1);
-
-  /* A stale pending interrupt taken after the alarm has been disarmed
-     must not publish the event nor invoke the callback. The fired
-     one-shot alarm reads back as disarmed from here on.*/
   sts = chSysGetStatusAndLockX();
-  armed = (RTCD1.alrmr != 0U);
-  RTCD1.alrmr = 0U;
-  if (armed) {
-    RTCD1.events |= RTC_FLAGS_ALARM_A;
+
+  /* The interrupt status is tested under the lock. An interrupt left
+     pending by an alarm which was disarmed or programmed again in the
+     meantime, from this core or from the other core whose pending state
+     cannot be cleared from here, finds it clear and is dismissed: it must
+     not disarm the new alarm nor report it early.*/
+  if ((RTCD1.rtc->INTS & RTC_INTS_RTC) != 0U) {
+
+    /* The interrupt is level-based on the match condition, matching must
+       be disabled in order to clear it. The alarm is single-shot through
+       the portable API so matching is not re-enabled.*/
+    rtc_disable_alarm(&RTCD1);
+
+    /* An alarm which fired before being disarmed must not publish the
+       event nor invoke the callback. The fired one-shot alarm reads back
+       as disarmed from here on.*/
+    armed = (RTCD1.alrmr != 0U);
+    RTCD1.alrmr = 0U;
+    if (armed) {
+      RTCD1.events |= RTC_FLAGS_ALARM_A;
+    }
   }
+
   chSysRestoreStatusX(sts);
 
   if (armed && (RTCD1.cb != NULL)) {
@@ -587,9 +597,11 @@ msg_t rtc_lld_set_alarm(hal_rtc_driver_c *rtcp,
   rtcp->rtc->IRQSETUP0 = setup0;
   rtcp->rtc->IRQSETUP1 = setup1;
 
-  /* An interrupt pended by a previous alarm must not be misattributed
-     to the new one, pending state is cleared before enabling so that
-     an intentionally-past alarm time still fires.*/
+  /* An interrupt pended on this core by a previous alarm is discarded,
+     after matching has been disabled and before it is enabled again. The
+     handler dismisses one pended on the other core, it finds the
+     interrupt status clear. An intentionally-past alarm time still
+     fires.*/
   nvicClearPending(RP_RTC_IRQ_NUMBER);
 
   /* Enable the interrupt and the matching.*/

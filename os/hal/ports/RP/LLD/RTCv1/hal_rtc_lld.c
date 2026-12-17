@@ -128,25 +128,44 @@ static void rtc_wait_loaded(RTCDriver *rtcp,
  * @isr
  */
 OSAL_IRQ_HANDLER(RP_RTC_IRQ_HANDLER) {
+#if RTC_SUPPORTS_CALLBACKS == TRUE
+  rtccb_t cb = NULL;
+#endif
 
   OSAL_IRQ_PROLOGUE();
 
-  /* Disable the alarm to clear the interrupt. */
-  rtc_disable_alarm(&RTCD1);
+  osalSysLockFromISR();
 
-  /* A stale pending interrupt taken after the alarm has been disabled
-     must neither re-enable matching nor invoke the callback. */
-  if (RTCD1.mask != RTC_ALARM_DISABLE_ALL_MATCHING) {
-    /* If it is a repeatable alarm, re-enable the alarm. */
-    if ((RTCD1.mask & RTC_ALARM_NON_REPEATING) != RTC_ALARM_NON_REPEATING) {
-      rtc_enable_alarm(&RTCD1);
-    }
+  /* The interrupt status is tested under the lock. An interrupt left
+     pending by an alarm which was disabled or programmed again in the
+     meantime, from this core or from the other core whose pending state
+     cannot be cleared from here, finds it clear and is dismissed: it
+     must not disable the new alarm nor invoke the callback early. */
+  if ((RTCD1.rtc->INTS & RTC_INTS_RTC) != 0U) {
+
+    /* Disable the alarm to clear the interrupt. */
+    rtc_disable_alarm(&RTCD1);
+
+    /* An alarm which fired before being disabled must neither re-enable
+       matching nor invoke the callback. */
+    if (RTCD1.mask != RTC_ALARM_DISABLE_ALL_MATCHING) {
+      /* If it is a repeatable alarm, re-enable the alarm. */
+      if ((RTCD1.mask & RTC_ALARM_NON_REPEATING) != RTC_ALARM_NON_REPEATING) {
+        rtc_enable_alarm(&RTCD1);
+      }
 #if RTC_SUPPORTS_CALLBACKS == TRUE
-    if (RTCD1.callback != NULL) {
-      RTCD1.callback(&RTCD1, RTC_EVENT_ALARM);
-    }
+      cb = RTCD1.callback;
 #endif
+    }
   }
+
+  osalSysUnlockFromISR();
+
+#if RTC_SUPPORTS_CALLBACKS == TRUE
+  if (cb != NULL) {
+    cb(&RTCD1, RTC_EVENT_ALARM);
+  }
+#endif
 
   OSAL_IRQ_EPILOGUE();
 }
@@ -382,10 +401,10 @@ void rtc_lld_set_alarm(RTCDriver *rtcp,
   rtcp->rtc->IRQSETUP0 = setup0;
   rtcp->rtc->IRQSETUP1 = setup1;
 
-  /* An interrupt pended by a previous alarm must not be misattributed
-     to the new one: the handler would disable the matching just enabled
-     below. Pending state is cleared after matching has been disabled
-     and before it is enabled again. */
+  /* An interrupt pended on this core by a previous alarm is discarded,
+     after matching has been disabled and before it is enabled again. The
+     handler dismisses one pended on the other core, it finds the
+     interrupt status clear. */
   nvicClearPending(RP_RTC_IRQ_NUMBER);
 
   /* Enable the interrupt and re-enable the RTC. */

@@ -130,7 +130,9 @@ typedef struct {
   /* Callback pointer.*/                                                   \
   rtccb_t           callback;                                              \
   RTCDateTime       alarm;                                                 \
-  rtcdtmask_t       mask;
+  rtcdtmask_t       mask;                                                  \
+  /* Incremented under the lock when the time or the alarm is set.*/       \
+  uint32_t          setcnt;
 
 /*===========================================================================*/
 /* Driver macros.                                                            */
