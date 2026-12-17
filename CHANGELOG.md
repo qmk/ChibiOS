@@ -948,28 +948,33 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
   be written into a buffer already returned to the application, or a packet
   of an aborted transfer could be sent. The endpoints are now put in NAK
   state before the suspend is notified
-  ([#856](https://github.com/chibios-upstream/chibios/pull/856)).
+  ([#856](https://github.com/chibios-upstream/chibios/pull/856))
+  *(backported to 21.11.6)*.
 - [HAL] DAC: a conversion started from the error callback lost its
   conversion group, the output kept running without further callbacks.
   Without an error callback the driver stayed in the `DAC_ACTIVE` state
   after an error: `dacSynchronize()` never returned and a new conversion
   could not be started
-  ([#854](https://github.com/chibios-upstream/chibios/pull/854)).
+  ([#854](https://github.com/chibios-upstream/chibios/pull/854))
+  *(backported to 21.11.6)*.
 - [HAL] USB: calling `usbStart()` on a driver already started cleared the
   endpoint table without initializing endpoint zero again, the next endpoint
   zero transfer then used a `NULL` configuration. A restart now only
   replaces the driver configuration
-  ([#843](https://github.com/chibios-upstream/chibios/pull/843)).
+  ([#843](https://github.com/chibios-upstream/chibios/pull/843))
+  *(backported to 21.11.6)*.
 - [HAL] Serial over USB output could stop after a USB suspend/wakeup cycle
   if full buffers were queued, and with the queue full the writing threads
   stayed blocked. `sduWakeupHookI()` now restarts the transmission too, see
   the input fix in [#180](https://github.com/chibios-upstream/chibios/pull/180)
-  ([#836](https://github.com/chibios-upstream/chibios/pull/836)).
+  ([#836](https://github.com/chibios-upstream/chibios/pull/836))
+  *(backported to 21.11.6)*.
 - [HAL] MMC over SPI: the result of `spiStart()` was ignored, so after a
   failed start the driver used a stopped SPI (state assertion in checked
   builds). The operations now return `HAL_FAILED`, and `mmcErase()` starts
   the SPI as the other operations do
-  ([#835](https://github.com/chibios-upstream/chibios/pull/835)).
+  ([#835](https://github.com/chibios-upstream/chibios/pull/835))
+  *(backported to 21.11.6)*.
 - [RT] With SMP and assertions enabled, a core could halt on "priority order
   violation" when it left a critical section after the other core had readied
   one of its threads and before serving the reschedule notification. The
