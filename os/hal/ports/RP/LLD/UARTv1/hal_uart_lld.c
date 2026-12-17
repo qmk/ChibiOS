@@ -89,10 +89,9 @@ static const UARTConfig default_config = {
  */
 static void uart_enter_rx_idle_loop(UARTDriver *uartp) {
 
-  /* UARTIMSC is updated both by the interrupt handler and by API calls
-     which can execute on the other core, sources are enabled and
-     disabled through the atomic SET and CLR register aliases, never by
-     read-modify-write.*/
+  /* UARTIMSC is updated both by the interrupt handler and by API calls,
+     sources are enabled and disabled through the atomic SET and CLR
+     register aliases, never by read-modify-write.*/
   uartp->uart->SET.UARTIMSC = UART_UARTIMSC_RXIM | UART_UARTIMSC_RTIM;
 }
 
@@ -237,6 +236,9 @@ void uart_lld_start(UARTDriver *uartp) {
   }
 
   if (uartp->state == UART_STOP) {
+    /* The calling core owns the vector.*/
+    uartp->core = SIO->CPUID;
+
     /* Enables the peripheral.*/
 #if RP_UART_USE_UART0 == TRUE
     if (uartp == &UARTD0) {
@@ -250,6 +252,12 @@ void uart_lld_start(UARTDriver *uartp) {
       nvicEnableVector(RP_UART1_IRQ_NUMBER, RP_IRQ_UART1_PRIORITY);
     }
 #endif
+  }
+  else {
+    /* Live reconfiguration, only on the owning core: the configuration
+       and the transfer state are used by the interrupt handler without
+       locking.*/
+    osalDbgAssert(SIO->CPUID == uartp->core, "wrong core");
   }
 
   uartp->rxstate = UART_RX_IDLE;
@@ -268,6 +276,9 @@ void uart_lld_start(UARTDriver *uartp) {
 void uart_lld_stop(UARTDriver *uartp) {
 
   if (uartp->state == UART_READY) {
+    /* The vector belongs to the core that started the driver.*/
+    osalDbgAssert(SIO->CPUID == uartp->core, "wrong core");
+
     uart_stop(uartp);
 
 #if RP_UART_USE_UART0 == TRUE
@@ -302,6 +313,11 @@ void uart_lld_start_send(UARTDriver *uartp, size_t n, const void *txbuf) {
      uartSendFullTimeout() are therefore unsupported on this LLD.*/
   osalDbgAssert(uartp->config->txend2_cb == NULL,
                 "txend2_cb not supported on RP UARTv1");
+
+  /* The completion of a transmission fitting the TX FIFO is pended in the
+     interrupt controller of the calling core, it would never be served on
+     a core not owning the vector.*/
+  osalDbgAssert(SIO->CPUID == uartp->core, "wrong core");
 
   uartp->txbufp = (const uint8_t *)txbuf;
   uartp->txsize = n;

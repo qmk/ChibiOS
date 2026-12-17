@@ -25,6 +25,12 @@
  *          blocks if called with @p TIME_INFINITE). Use the "early" path
  *          instead: @p txend1_cb, @p uartSendTimeout(), or the asynchronous
  *          @p uartStartSend().
+ * @note    In SMP builds the driver belongs to the core that started it:
+ *          the UART vector is enabled in that core's interrupt controller
+ *          and the callbacks are invoked there.  Transfers, live
+ *          reconfigurations and the stop must be performed on that core.
+ *          Reconfigurations, the stop and the start of a transmission are
+ *          checked by an assertion.
  *
  * @addtogroup UART
  * @{
@@ -235,6 +241,10 @@ struct hal_uart_driver {
    * @brief   Pointer to the UART registers block.
    */
   UART_TypeDef              *uart;
+  /**
+   * @brief   Core that started the driver.
+   */
+  uint32_t                  core;
   /**
    * @brief   Default receive buffer while into @p UART_RX_IDLE state.
    */
