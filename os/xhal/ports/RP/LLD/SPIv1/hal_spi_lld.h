@@ -291,14 +291,11 @@
  *          through the stop path, the SSP drops the overrunning frame and
  *          the RX DMA sequence would otherwise never complete.
  * @note    RP devices have one NVIC per core, @p drvStart() enables the
- *          SSP vector on the calling core, the core that also serves the
- *          DMA channel interrupts. A stop performed by the other core
- *          disables the vector on that core only, the enable left on the
- *          starting core is harmless because a pending service finds an
- *          even generation and does not access the SSP. If the driver is
- *          then started by the other core both cores serve the vector,
- *          the checks under the system lock make the second service a
- *          no-op.
+ *          SSP vector on the calling core only, the core that also serves
+ *          the DMA channel interrupts, and the low level stop disables it
+ *          on the calling core, this is why @p drvStop() must be invoked
+ *          from the core that started the driver. The transfer operations
+ *          can be invoked from either core.
  */
 #define spi_lld_driver_fields                                               \
   /* Pointer to the SPIx registers block.*/                                 \

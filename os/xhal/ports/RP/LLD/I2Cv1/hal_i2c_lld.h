@@ -229,16 +229,14 @@
  *          abort is still flushing the FIFO engine.
  * @note    RP devices have one NVIC per core, @p drvStart() enables the
  *          I2C vector on the calling core only and the low level stop
- *          disables it on the calling core: @p drvStop() must be invoked
- *          from the core that started the driver, it is checked by an
- *          assertion. The transfer operations, @p i2cStopTransferI()
- *          included, can be invoked from either core.
+ *          disables it on the calling core, this is why @p drvStop()
+ *          must be invoked from the core that started the driver. The
+ *          transfer operations, @p i2cStopTransferI() included, can be
+ *          invoked from either core.
  */
 #define i2c_lld_driver_fields                                               \
   /* Pointer to the I2Cx registers block.*/                                 \
   I2C_TypeDef               *i2c;                                           \
-  /* Core which started the driver, see the notes above.*/                  \
-  uint32_t                  core;                                           \
   /* Pointer to the next TX buffer location.*/                              \
   const uint8_t             *txptr;                                         \
   /* Number of bytes in TX phase not yet queued.*/                          \

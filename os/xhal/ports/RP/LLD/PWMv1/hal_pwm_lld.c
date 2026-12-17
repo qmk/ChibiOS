@@ -181,7 +181,7 @@ static struct {
    * @details Only meaningful while at least one of the masks above is
    *          not empty, see the SMP notes in the driver header.
    */
-  uint32_t                  irq_core;
+  core_id_t                 irq_core;
 } pwm_lld_lifecycle;
 
 /*===========================================================================*/
@@ -578,8 +578,8 @@ msg_t pwm_lld_start(hal_pwm_driver_c *pwmp) {
   pwmp->config = config;
 
   /* Shared resources acquisition, the whole transition is performed
-     inside a critical section so a concurrent transition from the
-     other core cannot interleave with it.*/
+     inside a critical section so a concurrent transition cannot
+     interleave with it.*/
   slice_mask = 1U << pwmp->timer_id;
   sts = chSysGetStatusAndLockX();
   if ((pwm_lld_lifecycle.active_mask | pwm_lld_lifecycle.starting_mask)
@@ -587,8 +587,10 @@ msg_t pwm_lld_start(hal_pwm_driver_c *pwmp) {
     rp_peripheral_unreset(RESETS_ALLREG_PWM);
     nvicEnableVector(RP_PWM_IRQ_WRAP_0_NUMBER,
                      RP_PWM_IRQ_WRAP_NUMBER_PRIORITY);
-    pwm_lld_lifecycle.irq_core = SIO->CPUID;
+    pwm_lld_lifecycle.irq_core = chSysGetCoreIdX();
   }
+  chDbgAssert(pwm_lld_lifecycle.irq_core == chSysGetCoreIdX(),
+              "wrap vector owned by the other core");
   pwm_lld_lifecycle.starting_mask |= slice_mask;
   chSysRestoreStatusX(sts);
 
@@ -609,10 +611,9 @@ msg_t pwm_lld_start(hal_pwm_driver_c *pwmp) {
  * @brief   Deactivates the PWM peripheral.
  * @details The slice is quiesced, then the shared block is released:
  *          the last user disables the wrap vector and resets the block
- *          within a critical section, serialized against concurrent
- *          slice starts on the other core. The last-user stop must be
- *          performed on the vector owner core, see the SMP notes in the
- *          driver header.
+ *          within a critical section. It executes on the vector owner
+ *          core because all the slices are started, and stopped, by that
+ *          core, see the SMP notes in the driver header.
  *
  * @param[in] pwmp      pointer to a @p hal_pwm_driver_c object
  *
@@ -637,18 +638,16 @@ void pwm_lld_stop(hal_pwm_driver_c *pwmp) {
   /* Clearing any interrupt request still latched for this slice.*/
   p->INTR = PWM_INTR_CH(pwmp->timer_id);
 
-  /* Shared resources release, starts in progress on the other core
-     hold a reference through the starting mask so the teardown cannot
-     happen under them.*/
+  /* Shared resources release, starts in progress hold a reference
+     through the starting mask so the teardown cannot happen under
+     them.*/
   slice_mask = 1U << pwmp->timer_id;
   sts = chSysGetStatusAndLockX();
   pwm_lld_lifecycle.active_mask &= ~slice_mask;
   if ((pwm_lld_lifecycle.active_mask | pwm_lld_lifecycle.starting_mask)
       == 0U) {
-    /* The vector can only be disabled on the core owning it, see the
-       SMP notes in the driver header.*/
-    chDbgAssert(pwm_lld_lifecycle.irq_core == SIO->CPUID,
-                "wrap vector owned by the other core");
+    /* The vector can only be disabled on the core owning it, the one
+       executing here, see the SMP notes in the driver header.*/
     nvicDisableVector(RP_PWM_IRQ_WRAP_0_NUMBER);
     rp_peripheral_reset(RESETS_ALLREG_PWM);
   }

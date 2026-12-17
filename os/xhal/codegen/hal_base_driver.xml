@@ -89,6 +89,11 @@ typedef unsigned driver_mutex_t;
           <field name="arg" ctype="void$I*">
             <brief>Driver argument.</brief>
           </field>
+          <condition check="CH_CFG_SMP_MODE == TRUE">
+            <field name="core" ctype="core_id_t">
+              <brief>Core that started the driver.</brief>
+            </field>
+          </condition>
           <condition check="HAL_USE_MUTUAL_EXCLUSION == TRUE">
             <field name="mutex" ctype="driver_mutex_t">
               <brief>Driver mutual exclusion object.</brief>
@@ -109,6 +114,9 @@ typedef unsigned driver_mutex_t;
 self->state  = HAL_DRV_STATE_STOP;
 self->arg    = NULL;
 self->config = NULL;
+#if CH_CFG_SMP_MODE == TRUE
+self->core   = (core_id_t)0;
+#endif
 #if HAL_USE_MUTUAL_EXCLUSION == TRUE
 #if CH_CFG_USE_MUTEXES == TRUE
 chMtxObjectInit(&self->mutex);
@@ -195,6 +203,12 @@ if (self->name != NULL) {
                 being started or stopped. In case you need multiple threads
                 to perform start and stop operation on the driver then it is
                 suggested to lock/unlock the driver during such operations.]]></note>
+              <note><![CDATA[In SMP systems the calling core becomes the
+                owner of the driver when the peripheral is physically
+                initialized: it serves the driver interrupts and it is the
+                only one that can stop the driver, see @p drvStop() and
+                @p drvGetCoreX(). A live reconfiguration can be performed
+                from any core and does not change the owner.]]></note>
               <param ctype="const void *" name="config" dir="in">Driver
                 configuration or @p NULL.</param>
               <return>The operation status.</return>
@@ -232,6 +246,9 @@ case HAL_DRV_STATE_STOPPING:
   break;
 case HAL_DRV_STATE_STOP:
   self->state = HAL_DRV_STATE_STARTING;
+#if CH_CFG_SMP_MODE == TRUE
+  self->core  = chSysGetCoreIdX();
+#endif
   start = true;
   break;
 case HAL_DRV_STATE_READY:
@@ -277,16 +294,10 @@ return msg;]]></implementation>
               <details><![CDATA[Stops driver operations. The peripheral
                 is physically uninitialized.]]>
               </details>
-              <note><![CDATA[In SMP systems the callbacks are invoked,
-                outside the system lock, by the core serving the driver
-                interrupts. When called from a different core the function
-                can return while the last callback is still executing,
-                resources used by the callback must not be released until
-                it has returned.]]></note>
-              <note><![CDATA[Low level drivers can require the function to
-                be called from the core that started the driver, for example
-                when the interrupt vector is enabled on that core only, refer
-                to the low level driver documentation.]]></note>
+              <note><![CDATA[In SMP systems a started driver must be stopped
+                from the core that started it, see @p drvGetCoreX(), because
+                the interrupt vectors can be enabled on that core only. The
+                constraint is checked by an assertion.]]></note>
               <api />
               <implementation><![CDATA[
 driver_state_t prevstate;
@@ -306,6 +317,8 @@ case HAL_DRV_STATE_STARTING:
 case HAL_DRV_STATE_STOPPING:
   break;
 default:
+  chDbgAssert(drvGetCoreX(self) == chSysGetCoreIdX(), "wrong core");
+
   self->state = HAL_DRV_STATE_STOPPING;
   stop = true;
   break;
@@ -492,6 +505,26 @@ return self->arg;]]></implementation>
               <implementation><![CDATA[
 
 self->arg = arg;]]></implementation>
+            </method>
+            <method name="drvGetCoreX" ctype="core_id_t">
+              <brief>Driver owner core get.</brief>
+              <details><![CDATA[Returns the core that started the driver, the
+                one that has to stop it. The value can be compared with the
+                one returned by @p chSysGetCoreIdX().]]></details>
+              <note><![CDATA[The returned value is only meaningful while the
+                driver is started. It is always zero when the SMP mode is not
+                enabled.]]></note>
+              <return>The core identifier.</return>
+              <xclass />
+              <implementation><![CDATA[
+
+#if CH_CFG_SMP_MODE == TRUE
+return self->core;
+#else
+(void)self;
+
+return (core_id_t)0;
+#endif]]></implementation>
             </method>
             <condition check="HAL_USE_REGISTRY == TRUE">
               <method name="drvGetNameX" ctype="const char *">

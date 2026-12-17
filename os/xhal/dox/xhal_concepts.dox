@@ -189,12 +189,13 @@
  * Starting and stopping a driver from different threads at the same time
  * is not serialized, a thread can get @p HAL_RET_INV_STATE. Threads sharing
  * a driver should lock it around these operations, see @ref xhal_sharing.
- * @note    On SMP systems the callbacks are executed by the core serving the
- *          driver interrupts. When drvStop() is called from another core it
- *          can return while the last callback is still executing, the
- *          resources used by the callback must not be released until it has
- *          returned. Some low level drivers require drvStop() to be called
- *          from the core that started the driver.
+ * @note    On SMP systems the core that calls drvStart() on a driver in the
+ *          STOP state owns the driver until it is stopped: it serves the
+ *          driver interrupts, executes the callbacks invoked by them and is
+ *          the only one that can call drvStop(), an assertion checks it. The
+ *          owner is returned by drvGetCoreX(). The other operations can be
+ *          performed from any core, unless the documentation of the low level
+ *          driver says otherwise.
  *
  * @section xhal_configurations Configurations
  * A configuration is a structure of type @p hal_xxx_config_t, its content

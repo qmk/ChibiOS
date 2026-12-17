@@ -143,8 +143,7 @@
  *          Consequently @p drvStop() must be invoked from the same core
  *          that started the driver, a constraint already imposed by the
  *          per-core NVIC because the stop path could not disable the
- *          vector from another core anyway, it is checked by an
- *          assertion.
+ *          vector from another core anyway.
  * @note    The PL011 TX interrupt is only raised when the TX FIFO level
  *          crosses its trigger level, a write from the other core too
  *          small to cross it does not start the TX-end detection.
@@ -153,8 +152,6 @@
 #define sio_lld_driver_fields                                               \
   /* Pointer to the UARTx registers block.*/                                \
   UART_TypeDef              *uart;                                          \
-  /* Core which started the driver, see the SMP notes above.*/              \
-  uint32_t                  core;                                           \
   /* Software events latch, see the notes above.*/                          \
   sioevents_t               latched_events;                                 \
   /* TX generation counter, incremented on each write, detects              \
@@ -170,8 +167,6 @@
 #define sio_lld_driver_fields                                               \
   /* Pointer to the UARTx registers block.*/                                \
   UART_TypeDef              *uart;                                          \
-  /* Core which started the driver, see the SMP notes above.*/              \
-  uint32_t                  core;                                           \
   /* Software events latch, see the notes above.*/                          \
   sioevents_t               latched_events;                                 \
   /* TX generation counter, incremented on each write, detects              \

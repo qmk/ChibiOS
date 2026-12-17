@@ -288,7 +288,8 @@ static void uart_txend_timer_cb(virtual_timer_t *vtp, void *p) {
 static void uart_txend_start_i(SIODriver *siop) {
 
   if ((siop->state == HAL_DRV_STATE_READY) &&
-      (SIO->CPUID == siop->core) && !chVTIsArmedI(&siop->txend_vt)) {
+      (drvGetCoreX(siop) == chSysGetCoreIdX()) &&
+      !chVTIsArmedI(&siop->txend_vt)) {
     chVTSetI(&siop->txend_vt, siop->txend_step,
              uart_txend_timer_cb, (void *)siop);
   }
@@ -399,10 +400,6 @@ msg_t sio_lld_start(SIODriver *siop) {
     chDbgAssert(false, "invalid SIO instance");
   }
 
-  /* The calling core owns the vector and the TX-end machinery, see the
-     SMP notes in the driver header.*/
-  siop->core = SIO->CPUID;
-
   /* Starting the session with no latched events and an idle TX-end
      machinery.*/
   siop->latched_events = (sioevents_t)0;
@@ -434,8 +431,6 @@ msg_t sio_lld_start(SIODriver *siop) {
  * @notapi
  */
 void sio_lld_stop(SIODriver *siop) {
-
-  chDbgAssert(SIO->CPUID == siop->core, "wrong core");
 
   /* Disables the vector, stops the TX-end machinery and resets the
      peripheral.*/

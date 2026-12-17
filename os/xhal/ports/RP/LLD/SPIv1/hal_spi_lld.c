@@ -260,9 +260,8 @@ static void spi_lld_serve_tx_interrupt(SPIDriver *spip, uint32_t ct) {
  *          transfer is stopped and reported as failed instead.
  * @note    The SSP is only accessed while a transfer is in flight: the
  *          interrupt is unmasked by the transfer start and masked when
- *          the terminal event is claimed. A service left pending on a
- *          core by a terminated transfer, possibly after a stop performed
- *          by the other core which put the SSP in reset, is discarded.
+ *          the terminal event is claimed. A service left pending by a
+ *          transfer terminated from the other core is discarded.
  * @note    The system lock, the SMP spinlock, is held while
  *          @p spi_lld_stop_transfer() waits for up to 8 frames still in
  *          the TX FIFO to be clocked out, about 1-2 us at the bit rates
@@ -397,8 +396,8 @@ static void spi_lld_deactivate(SPIDriver *spip) {
   spip->dmarx = NULL;
   spip->dmatx = NULL;
 
-  /* The SSP vector is disabled on the calling core only, see the notes
-     in the driver header.*/
+  /* The calling core is the one where the SSP vector has been enabled,
+     see the notes in the driver header.*/
   if (false) {
   }
 #if RP_SPI_USE_SPI0 == TRUE

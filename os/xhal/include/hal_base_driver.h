@@ -185,6 +185,12 @@ struct hal_base_driver {
    * @brief       Driver argument.
    */
   void                      *arg;
+#if (CH_CFG_SMP_MODE == TRUE) || defined (__DOXYGEN__)
+  /**
+   * @brief       Core that started the driver.
+   */
+  core_id_t                 core;
+#endif /* CH_CFG_SMP_MODE == TRUE */
 #if (HAL_USE_MUTUAL_EXCLUSION == TRUE) || defined (__DOXYGEN__)
   /**
    * @brief       Driver mutual exclusion object.
@@ -392,6 +398,32 @@ static inline void drvSetArgumentX(void *ip, void *arg) {
   hal_base_driver_c *self = (hal_base_driver_c *)ip;
 
   self->arg = arg;
+}
+
+/**
+ * @brief       Driver owner core get.
+ * @details     Returns the core that started the driver, the one that has to
+ *              stop it. The value can be compared with the one returned by @p
+ *              chSysGetCoreIdX().
+ * @note        The returned value is only meaningful while the driver is
+ *              started. It is always zero when the SMP mode is not enabled.
+ *
+ * @param[in,out] ip            Pointer to a @p hal_base_driver_c instance.
+ * @return                      The core identifier.
+ *
+ * @xclass
+ */
+CC_FORCE_INLINE
+static inline core_id_t drvGetCoreX(void *ip) {
+  hal_base_driver_c *self = (hal_base_driver_c *)ip;
+
+#if CH_CFG_SMP_MODE == TRUE
+  return self->core;
+#else
+  (void)self;
+
+  return (core_id_t)0;
+#endif
 }
 
 #if (HAL_USE_REGISTRY == TRUE) || defined (__DOXYGEN__)

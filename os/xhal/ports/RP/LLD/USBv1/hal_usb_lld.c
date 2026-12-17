@@ -852,10 +852,6 @@ msg_t usb_lld_start(hal_usb_driver_c *usbp) {
     USB->SET.INTE = USB_INTE_ERROR_DATA_SEQ;
 #endif /* RP_USB_USE_ERROR_DATA_SEQ_INTR */
 
-    /* The calling core owns the vector, see the notes in the driver
-       header.*/
-    usbp->core = SIO->CPUID;
-
     /* Enable USB interrupt. */
     nvicEnableVector(RP_USBCTRL_IRQ_NUMBER, RP_IRQ_USB0_PRIORITY);
   }
@@ -878,8 +874,6 @@ msg_t usb_lld_start(hal_usb_driver_c *usbp) {
 void usb_lld_stop(hal_usb_driver_c *usbp) {
 
   if (usbp->state != HAL_DRV_STATE_STOP) {
-    chDbgAssert(SIO->CPUID == usbp->core, "wrong core");
-
 #if RP_USB_USE_USB1 == TRUE
     if (&USBD1 == usbp) {
       /* Disable USB interrupt */

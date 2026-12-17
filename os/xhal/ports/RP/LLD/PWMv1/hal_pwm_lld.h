@@ -45,17 +45,12 @@
  *          vector is enabled only on the core performing the first-user
  *          activation: that core owns the vector and every PWM callback
  *          of every slice executes on it until the last-user teardown.
- *          The stop performing the last-user teardown must be invoked
- *          on the owner core because the per-core NVIC cannot be
- *          disabled from the other core, the constraint is checked by a
- *          debug assertion.
- * @note    A slice can be stopped from either core, the wrap events of a
- *          slice are checked against its driver state under the system
- *          lock and no callback is invoked once its stop has started.
- *          When the stop is invoked on the other core, @p drvStop() can
- *          return while the last callback of the slice is still
- *          executing on the owner core, the application must not rely
- *          on that callback having completed.
+ *          The teardown must happen on the owner core because the
+ *          per-core NVIC cannot be disabled from the other core. Each
+ *          slice must be stopped by the core that started it, see
+ *          @p drvStop(), so all the slices in use at the same time must
+ *          be started from the same core, the constraint is checked by
+ *          an assertion.
  *
  * @addtogroup PWM
  * @{

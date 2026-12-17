@@ -266,6 +266,12 @@ struct hal_cb_driver {
    * @brief       Driver argument.
    */
   void                      *arg;
+#if (CH_CFG_SMP_MODE == TRUE) || defined (__DOXYGEN__)
+  /**
+   * @brief       Core that started the driver.
+   */
+  core_id_t                 core;
+#endif /* CH_CFG_SMP_MODE == TRUE */
 #if (HAL_USE_MUTUAL_EXCLUSION == TRUE) || defined (__DOXYGEN__)
   /**
    * @brief       Driver mutual exclusion object.

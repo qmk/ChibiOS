@@ -227,6 +227,9 @@ void *__drv_objinit_impl(void *ip, const void *vmt) {
   self->state  = HAL_DRV_STATE_STOP;
   self->arg    = NULL;
   self->config = NULL;
+#if CH_CFG_SMP_MODE == TRUE
+  self->core   = (core_id_t)0;
+#endif
 #if HAL_USE_MUTUAL_EXCLUSION == TRUE
 #if CH_CFG_USE_MUTEXES == TRUE
   chMtxObjectInit(&self->mutex);
@@ -285,6 +288,12 @@ void __drv_dispose_impl(void *ip) {
  *              you need multiple threads to perform start and stop operation
  *              on the driver then it is suggested to lock/unlock the driver
  *              during such operations.
+ * @note        In SMP systems the calling core becomes the owner of the driver
+ *              when the peripheral is physically initialized: it serves the
+ *              driver interrupts and it is the only one that can stop the
+ *              driver, see @p drvStop() and @p drvGetCoreX(). A live
+ *              reconfiguration can be performed from any core and does not
+ *              change the owner.
  *
  * @param[in,out] ip            Pointer to a @p hal_base_driver_c instance.
  * @param[in]     config        Driver configuration or @p NULL.
@@ -321,6 +330,9 @@ msg_t drvStart(void *ip, const void *config) {
     break;
   case HAL_DRV_STATE_STOP:
     self->state = HAL_DRV_STATE_STARTING;
+#if CH_CFG_SMP_MODE == TRUE
+    self->core  = chSysGetCoreIdX();
+#endif
     start = true;
     break;
   case HAL_DRV_STATE_READY:
@@ -366,15 +378,10 @@ msg_t drvStart(void *ip, const void *config) {
  * @brief       Driver close.
  * @details     Stops driver operations. The peripheral is physically
  *              uninitialized.
- * @note        In SMP systems the callbacks are invoked, outside the system
- *              lock, by the core serving the driver interrupts. When called
- *              from a different core the function can return while the last
- *              callback is still executing, resources used by the callback
- *              must not be released until it has returned.
- * @note        Low level drivers can require the function to be called from
- *              the core that started the driver, for example when the
- *              interrupt vector is enabled on that core only, refer to the low
- *              level driver documentation.
+ * @note        In SMP systems a started driver must be stopped from the core
+ *              that started it, see @p drvGetCoreX(), because the interrupt
+ *              vectors can be enabled on that core only. The constraint is
+ *              checked by an assertion.
  *
  * @param[in,out] ip            Pointer to a @p hal_base_driver_c instance.
  *
@@ -399,6 +406,8 @@ void drvStop(void *ip) {
   case HAL_DRV_STATE_STOPPING:
     break;
   default:
+    chDbgAssert(drvGetCoreX(self) == chSysGetCoreIdX(), "wrong core");
+
     self->state = HAL_DRV_STATE_STOPPING;
     stop = true;
     break;
