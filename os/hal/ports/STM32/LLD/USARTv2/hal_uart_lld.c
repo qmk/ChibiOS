@@ -839,15 +839,19 @@ void uart_lld_start(UARTDriver *uartp) {
       osalDbgAssert(false, "invalid USART instance");
     }
 
-    /* Static DMA setup, the transfer size depends on the USART settings,
-       it is 16 bits if M=1 and PCE=0 else it is 8 bits.*/
-    if ((uartp->config->cr1 & (USART_CR1_M | USART_CR1_PCE)) == USART_CR1_M0) {
-      uartp->dmarxmode |= STM32_DMA_CR_PSIZE_HWORD | STM32_DMA_CR_MSIZE_HWORD;
-      uartp->dmatxmode |= STM32_DMA_CR_PSIZE_HWORD | STM32_DMA_CR_MSIZE_HWORD;
-    }
     dmaStreamSetPeripheral(uartp->dmarx, &uartp->usart->RDR);
     dmaStreamSetPeripheral(uartp->dmatx, &uartp->usart->TDR);
     uartp->rxbuf = 0;
+  }
+
+  /* Stream DMA transfer size, it depends on the USART settings, it is 16
+     bits if M=1 and PCE=0 else it is 8 bits. It is set on every start,
+     a restart can change the frame format.*/
+  uartp->dmarxmode &= ~STM32_DMA_CR_SIZE_MASK;
+  uartp->dmatxmode &= ~STM32_DMA_CR_SIZE_MASK;
+  if ((uartp->config->cr1 & (USART_CR1_M | USART_CR1_PCE)) == USART_CR1_M0) {
+    uartp->dmarxmode |= STM32_DMA_CR_PSIZE_HWORD | STM32_DMA_CR_MSIZE_HWORD;
+    uartp->dmatxmode |= STM32_DMA_CR_PSIZE_HWORD | STM32_DMA_CR_MSIZE_HWORD;
   }
 
   uartp->rxstate = UART_RX_IDLE;
