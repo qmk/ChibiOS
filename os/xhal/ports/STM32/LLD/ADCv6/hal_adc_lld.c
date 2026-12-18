@@ -422,6 +422,10 @@ void adc_lld_init(void) {
  * @brief   Configures and activates the ADC peripheral.
  *
  * @param[in] adcp      pointer to the @p hal_adc_driver_c object
+ * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      Operation successful.
+ * @retval HAL_RET_CONFIG_ERROR If no configuration is available.
+ * @retval HAL_RET_NO_RESOURCE  If a DMA channel cannot be allocated.
  *
  * @notapi
  */
@@ -448,7 +452,9 @@ msg_t adc_lld_start(hal_adc_driver_c *adcp) {
                                        STM32_IRQ_ADC1_PRIORITY,
                                        adc_lld_serve_dma_interrupt,
                                        (void *)adcp);
-      chDbgAssert(adcp->dmachp != NULL, "unable to allocate stream");
+      if (adcp->dmachp == NULL) {
+        return HAL_RET_NO_RESOURCE;
+      }
 
       clkmask |= ADC1_CLKMASK;
 #if defined(STM32H5XX)
@@ -467,7 +473,9 @@ msg_t adc_lld_start(hal_adc_driver_c *adcp) {
                                        STM32_IRQ_ADC2_PRIORITY,
                                        adc_lld_serve_dma_interrupt,
                                        (void *)adcp);
-      chDbgAssert(adcp->dmachp != NULL, "unable to allocate stream");
+      if (adcp->dmachp == NULL) {
+        return HAL_RET_NO_RESOURCE;
+      }
 
       clkmask |= ADC2_CLKMASK;
 #if defined(STM32H5XX)
@@ -486,7 +494,9 @@ msg_t adc_lld_start(hal_adc_driver_c *adcp) {
                                        STM32_IRQ_ADC3_PRIORITY,
                                        adc_lld_serve_dma_interrupt,
                                        (void *)adcp);
-      chDbgAssert(adcp->dmachp != NULL, "unable to allocate stream");
+      if (adcp->dmachp == NULL) {
+        return HAL_RET_NO_RESOURCE;
+      }
 
       clkmask |= ADC3_CLKMASK;
 #if defined(STM32H5XX)
@@ -505,7 +515,9 @@ msg_t adc_lld_start(hal_adc_driver_c *adcp) {
                                        STM32_IRQ_ADC4_PRIORITY,
                                        adc_lld_serve_dma_interrupt,
                                        (void *)adcp);
-      chDbgAssert(adcp->dmachp != NULL, "unable to allocate stream");
+      if (adcp->dmachp == NULL) {
+        return HAL_RET_NO_RESOURCE;
+      }
 
       clkmask |= ADC4_CLKMASK;
 #if defined(STM32H5XX)

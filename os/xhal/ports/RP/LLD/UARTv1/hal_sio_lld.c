@@ -812,9 +812,7 @@ void sio_lld_put(SIODriver *siop, uint_fast16_t data) {
  * @param[in,out] arg   operation argument
  *
  * @return              The control operation status.
- * @retval MSG_OK       in case of success.
- * @retval MSG_TIMEOUT  in case of operation timeout.
- * @retval MSG_RESET    in case of operation reset.
+ * @retval HAL_RET_UNKNOWN_CTL The driver implements no control operations.
  *
  * @notapi
  */
@@ -824,7 +822,7 @@ msg_t sio_lld_control(SIODriver *siop, unsigned int operation, void *arg) {
   (void)operation;
   (void)arg;
 
-  return MSG_OK;
+  return HAL_RET_UNKNOWN_CTL;
 }
 
 /**

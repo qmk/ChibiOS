@@ -415,6 +415,9 @@ void adc_lld_init(void) {
  * @brief   Configures and activates the ADC peripheral.
  *
  * @param[in] adcp      pointer to the @p hal_adc_driver_c object
+ * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      Operation successful.
+ * @retval HAL_RET_NO_RESOURCE  If a DMA channel cannot be allocated.
  *
  * @notapi
  */
@@ -436,7 +439,9 @@ msg_t adc_lld_start(hal_adc_driver_c *adcp) {
                                     STM32_IRQ_ADC1_PRIORITY,
                                     adc_lld_serve_dma_interrupt,
                                     (void *)adcp);
-    chDbgAssert(adcp->dmachp != NULL, "unable to allocate DMA channel");
+    if (adcp->dmachp == NULL) {
+      return HAL_RET_NO_RESOURCE;
+    }
     mask = 1U;
   }
 #endif
@@ -447,7 +452,9 @@ msg_t adc_lld_start(hal_adc_driver_c *adcp) {
                                     STM32_IRQ_ADC2_PRIORITY,
                                     adc_lld_serve_dma_interrupt,
                                     (void *)adcp);
-    chDbgAssert(adcp->dmachp != NULL, "unable to allocate DMA channel");
+    if (adcp->dmachp == NULL) {
+      return HAL_RET_NO_RESOURCE;
+    }
     mask = 2U;
   }
 #endif
