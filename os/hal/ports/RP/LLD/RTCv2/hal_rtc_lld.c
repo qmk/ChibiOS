@@ -764,6 +764,9 @@ void rtc_lld_get_time(RTCDriver *rtcp, RTCDateTime *timespec) {
  *          re-armed however far its next match is.
  * @note    A specification with no matching fields enabled disables the
  *          alarm.
+ * @note    The next match is searched outside the critical zone. The
+ *          search is repeated if the time or the alarm is set meanwhile,
+ *          so the alarm is never armed from a time no longer current.
  * @note    The function can be called from any context.
  *
  * @param[in] rtcp      pointer to RTC driver structure.
@@ -775,14 +778,15 @@ void rtc_lld_get_time(RTCDriver *rtcp, RTCDateTime *timespec) {
 void rtc_lld_set_alarm(RTCDriver *rtcp,
                        rtcalarm_t alarm,
                        const RTCAlarm *alarmspec) {
-
-  uint64_t next_alarm_ms;
+  uint64_t from_ms, next_alarm_ms;
+  uint32_t setcnt;
+  syssts_t sts;
 
   (void)alarm;
 
   if ((alarmspec == NULL) || (alarmspec->mask == RTC_ALARM_DISABLE_ALL_MATCHING)) {
     /* Entering a reentrant critical zone.*/
-    syssts_t sts = osalSysGetStatusAndLockX();
+    sts = osalSysGetStatusAndLockX();
 
     rtc_disable_alarm(rtcp);
     rtcp->mask = RTC_ALARM_DISABLE_ALL_MATCHING;
@@ -793,12 +797,23 @@ void rtc_lld_set_alarm(RTCDriver *rtcp,
     return;
   }
 
-  /* Strictly after the current second.*/
-  next_alarm_ms = next_match_ms(&alarmspec->alarm, alarmspec->mask,
-                                powman_now_ms() + 1000U);
-
   /* Entering a reentrant critical zone.*/
-  syssts_t sts = osalSysGetStatusAndLockX();
+  sts = osalSysGetStatusAndLockX();
+
+  /* The time to search from is read with the settings counter. A match
+     found from a time set again meanwhile would be armed in the past,
+     firing at once, or after skipping matches: the search is repeated.*/
+  do {
+    setcnt = rtcp->setcnt;
+
+    /* Strictly after the current second.*/
+    from_ms = powman_now_ms() + 1000U;
+
+    osalSysRestoreStatusX(sts);
+    next_alarm_ms = next_match_ms(&alarmspec->alarm, alarmspec->mask,
+                                  from_ms);
+    sts = osalSysGetStatusAndLockX();
+  } while (rtcp->setcnt != setcnt);
 
   if (next_alarm_ms != 0) {
     rtc_arm_alarm(next_alarm_ms);
