@@ -355,8 +355,10 @@ static void adc_lld_serve_overrun_interrupt(hal_adc_driver_c *adcp,
     _adc_isr_error_code_i(adcp, ADC_ERR_OVERFLOW);
   }
   else {
-    /* Stale event of an earlier conversion, the channel is running and the
-       DMA service may have cleared its control word.*/
+    /* Stale event of an earlier conversion. The DMA service disables the
+       channel under the same lock as the restart, which therefore came
+       after it: the channel runs with the control word written by the
+       restart, writing it again is redundant but harmless.*/
     adcp->dma->channel->AL1_CTRL = adc_lld_circular_mode(adcp) |
                                    DMA_CTRL_TRIG_EN;
   }
