@@ -12,6 +12,10 @@ STARTUPINC = $(CHIBIOS)/os/common/portability/GCC \
 
 STARTUPLD  = $(CHIBIOS)/os/common/startup/RISCV-QINGKE/compilers/GCC/ld
 
+# Split word-aligned executable SRAM and initialized data into distinct
+# ELF segments. The CH592 has no MMU or 4 KiB page constraint.
+STARTUPLDOPT = -z,separate-code,-z,max-page-size=4
+
 # Shared variables
 ALLXASMSRC += $(STARTUPASM)
 ALLCSRC    += $(STARTUPSRC)
