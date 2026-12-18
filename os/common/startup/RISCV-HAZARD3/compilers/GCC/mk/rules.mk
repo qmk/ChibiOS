@@ -120,9 +120,11 @@ LIBS      := $(DLIBS) $(ULIBS)
 # zicsr and zifencei are appended here (required for CSR and fence.i
 # instructions, separated from base ISA in newer GCC versions).
 # -mabi=ilp32: 32-bit integer ABI (no floating point)
-# -msave-restore: With Zcmp in -march, GCC emits cm.push/cm.popret in
-#   function prologues/epilogues instead of individual sw/lw sequences.
-MCFLAGS   := -march=$(MCU)_zicsr_zifencei -mabi=ilp32 -msave-restore
+# -fno-shrink-wrap-separate: GCC uses the Zcmp cm.push and cm.pop/cm.popret
+#   instructions for eligible prologues/epilogues, instead of individual
+#   sw/lw sequences, only when separate shrink-wrapping is disabled.
+#   -msave-restore also disables it but prevents sibling calls.
+MCFLAGS   := -march=$(MCU)_zicsr_zifencei -mabi=ilp32 -fno-shrink-wrap-separate
 
 
 ODFLAGS   = -x --syms

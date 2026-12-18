@@ -87,7 +87,7 @@ static void port_local_halt(void) {
  *          hooks. This is used while waiting on a kernel spinlock whose
  *          owner halted, with interrupts masked.
  */
-CC_NO_INLINE CC_SECTION(".ramtext")
+CC_NO_INLINE CC_NO_RETURN CC_SECTION(".ramtext")
 void __port_smp_halt_from_ram(void) {
   os_instance_t *oip;
   const char *reason = "remote panic";

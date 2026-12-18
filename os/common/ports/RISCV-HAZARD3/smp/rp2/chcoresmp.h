@@ -177,7 +177,7 @@ extern "C" {
 #endif
   void __port_smp_init(os_instance_t *oip);
   void __port_smp_notify_panic(void);
-  void __port_smp_halt_from_ram(void);
+  CC_NO_RETURN void __port_smp_halt_from_ram(void);
   void __port_spinlock_take(void);
   void __port_spinlock_release(void);
 #ifdef __cplusplus
