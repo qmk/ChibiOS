@@ -182,6 +182,11 @@ static volatile uint32_t rp_clock_seq;
  *          frequency.
  */
 static uint32_t rp_clock_boot_qmi_div;
+
+/**
+ * @brief   Clock switch in progress flags, one for each core.
+ */
+static volatile uint32_t rp_clock_switching[2];
 #endif
 
 #if (RP_QMI_USE_CONTINUOUS_READ == TRUE) || defined(__DOXYGEN__)
@@ -473,8 +478,8 @@ void rp_clock_init(void) {
   {
     /* Deactivating the dynamic table explicitly: this code can run
        before CRT0 clears BSS and retained SRAM after a warm reset
-       could otherwise present a stale table or an odd sequence to
-       early callers. */
+       could otherwise present a stale table, an odd sequence or a
+       switch in progress to early callers. */
     unsigned i;
 
     for (i = 0U; i < RP_CLK_COUNT; i++) {
@@ -482,6 +487,8 @@ void rp_clock_init(void) {
     }
     rp_clock_seq = 0U;
     rp_clock_boot_qmi_div = 0U;
+    rp_clock_switching[0] = 0U;
+    rp_clock_switching[1] = 0U;
   }
 #endif
 
@@ -784,6 +791,50 @@ RAMFUNC static void rp_clock_set_qmi_clkdiv(uint32_t clkdiv) {
 }
 
 /**
+ * @brief   Marks the beginning of a clock switch, checks for overlaps.
+ * @details Each core writes its own flag, then reads the one of the other
+ *          core. Two switches cannot both go on from here to
+ *          @p rp_clock_switch_end() at the same time without at least one
+ *          finding the flag of the other, no atomic operation or lock is
+ *          required.
+ * @note    The validation of the configuration comes before and changes
+ *          nothing, an overlap limited to it is harmless and not detected.
+ * @note    Interrupts are masked because the switch can be preempted by
+ *          another one on the same core between the check and the write.
+ *
+ * @return              The overlap check result.
+ * @retval false        if no other switch is in progress.
+ * @retval true         if another switch is in progress, on the same core
+ *                      or on the other one.
+ */
+static bool rp_clock_switch_begin(void) {
+  uint32_t core, primask;
+  bool overlap;
+
+  primask = __get_PRIMASK();
+  __disable_irq();
+
+  core = SIO->CPUID;
+  overlap = (bool)(rp_clock_switching[core] != 0U);
+  rp_clock_switching[core] = 1U;
+  __DMB();
+  overlap = overlap || (bool)(rp_clock_switching[core ^ 1U] != 0U);
+
+  __set_PRIMASK(primask);
+
+  return overlap;
+}
+
+/**
+ * @brief   Marks the end of a clock switch.
+ */
+static void rp_clock_switch_end(void) {
+
+  __DMB();
+  rp_clock_switching[SIO->CPUID] = 0U;
+}
+
+/**
  * @brief   Switches to a different clock configuration.
  * @details The switch keeps every clock consumer within specification
  *          at all times: the flash divider is first widened to a value
@@ -801,6 +852,14 @@ RAMFUNC static void rp_clock_set_qmi_clkdiv(uint32_t clkdiv) {
  *          the switch (timing stays in specification throughout); it
  *          slows to the parked frequency while PLL_SYS relocks. Only
  *          local interrupts are masked, no kernel lock is taken.
+ * @note    Switches must not overlap, on the same core or on different
+ *          cores, the caller must serialize them together with the restart
+ *          of the affected drivers. An overlapping switch can return
+ *          success with clk_sys still parked on clk_ref by the other one,
+ *          or corrupt the clock points sequence counter, after which
+ *          @p rp_clock_get_hz() never returns. If assertions are enabled
+ *          then a switch changing the clocks or the core voltage while
+ *          another one is doing it is caught.
  * @note    While PLL_SYS relocks the system transits through the
  *          reference frequency, transiently violating the RP2350-E12
  *          clk_sys/clk_usb ratio; do not switch while USB traffic is
@@ -816,6 +875,7 @@ RAMFUNC static void rp_clock_set_qmi_clkdiv(uint32_t clkdiv) {
  */
 bool hal_lld_clock_switch_mode(const halclkcfg_t *ccp) {
   uint32_t sys_freq, div_old, div_new, div_safe, primask;
+  bool overlap;
 #if RP_QMI_MIN_DESELECT_NS > 0U
   uint32_t cur_freq, sel_new, sel_safe;
 #endif
@@ -827,6 +887,11 @@ bool hal_lld_clock_switch_mode(const halclkcfg_t *ccp) {
   }
   sys_freq = ccp->pll_sys_vco_freq /
              (ccp->pll_sys_postdiv1 * ccp->pll_sys_postdiv2);
+
+  /* The state sampled below is used up to the end of the switch. The
+     flags are also maintained with assertions disabled.*/
+  overlap = rp_clock_switch_begin();
+  chDbgAssert(!overlap, "overlapping clock switches");
 
   /* Effective divider values: the CLKDIV encoding zero means divide by
      256, comparisons must never be done on raw encodings. The boot
@@ -856,6 +921,7 @@ bool hal_lld_clock_switch_mode(const halclkcfg_t *ccp) {
      a timeout aborts the switch with the clocks untouched. */
   if ((ccp->vreg_mv != 0U) && (ccp->vreg_mv > rp_clock_get_vreg_mv())) {
     if (rp_clock_set_vreg(ccp->vreg_mv, 1U)) {
+      rp_clock_switch_end();
       return true;
     }
   }
@@ -930,6 +996,8 @@ bool hal_lld_clock_switch_mode(const halclkcfg_t *ccp) {
     (void)rp_clock_set_vreg(ccp->vreg_mv, 1U);
   }
 #endif
+
+  rp_clock_switch_end();
 
   return false;
 }

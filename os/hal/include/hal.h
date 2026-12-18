@@ -306,6 +306,12 @@ static inline halfreq_t halClockGetPointX(halclkpt_t clkpt) {
 #if defined(HAL_LLD_USE_CLOCK_MANAGEMENT) || defined(__DOXYGEN__)
 /**
  * @brief   Switches to a different clock configuration
+ * @note    Clock switches must not overlap, on the same core or on
+ *          different cores. The function does not serialize them, this is
+ *          up to the caller, which must also include in the serialized
+ *          section the restart of the drivers affected by the switch:
+ *          another switch could otherwise change the clocks again while
+ *          those drivers are being restarted.
  *
  * @param[in] ccp       pointer to a @p halclkcfg_t structure
  * @return              The clock switch result.
