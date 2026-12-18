@@ -24,11 +24,11 @@
 
 #include "hal.h"
 
+#if (HAL_USE_SERIAL_USB == TRUE) || defined(__DOXYGEN__)
+
 #if SERIAL_USB_USE_LINE_CONTROL == TRUE
 #include <string.h>
 #endif
-
-#if (HAL_USE_SERIAL_USB == TRUE) || defined(__DOXYGEN__)
 
 /*===========================================================================*/
 /* Driver local definitions.                                                 */
