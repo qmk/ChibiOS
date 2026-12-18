@@ -187,6 +187,8 @@ void spi_lld_start(SPIDriver *spip) {
   uint32_t dss;
 
   if (spip->state == SPI_STOP) {
+    /* The calling core owns the DMA interrupts.*/
+    spip->core = SIO->CPUID;
 
     if (false) {
     }
@@ -264,6 +266,11 @@ void spi_lld_start(SPIDriver *spip) {
     dmaChannelSetSourceX(spip->dmarx, (uint32_t)&spip->spi->SSPDR);
     dmaChannelSetDestinationX(spip->dmatx, (uint32_t)&spip->spi->SSPDR);
   }
+  else {
+    /* Live reconfiguration, only on the owning core: the configuration is
+       used by the interrupt handler without locking.*/
+    osalDbgAssert(SIO->CPUID == spip->core, "wrong core");
+  }
 
   /* Configuration-dependent DMA settings.*/
   dss = (spip->config->SSPCR0 & SPI_SSPCR0_DSS_Msk);
@@ -301,9 +308,13 @@ void spi_lld_stop(SPIDriver *spip) {
 
   if (spip->state == SPI_READY) {
 
-    /* DMA interrupts disabled on both cores first, the stop can be
-       performed by the core that did not start the driver and a
-       cross-core channel free requires the enables to be clear.*/
+    /* The DMA interrupts belong to the core that started the driver. The
+       handler still uses the driver and the DMA after the state change
+       that allows this call, on another core the stop would not exclude
+       it and could leave it accessing a DMA placed under reset.*/
+    osalDbgAssert(SIO->CPUID == spip->core, "wrong core");
+
+    /* DMA interrupts disabled before releasing the channels.*/
     dmaChannelDisableInterruptX(spip->dmarx);
     dmaChannelDisableInterruptX(spip->dmatx);
 
