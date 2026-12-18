@@ -162,6 +162,7 @@ static void __bsio_default_cb(void *ip) {
   events = sioGetAndClearEventsX(siop, SIO_EV_ALL_EVENTS & ~SIO_EV_TX_END);
   if (txend && ((sioGetEnableFlagsX(siop) & SIO_EV_TX_END) == 0U)) {
     events |= SIO_EV_TX_END;
+    chThdResumeI(&bsiop->sync_txend, MSG_OK);
   }
   bsAddFlagsI(bsiop, (eventflags_t)(events & ~SIO_EV_ALL_DATA));
 
@@ -1104,11 +1105,15 @@ static msg_t __bsio_chn_gett_impl(void *ip, sysinterval_t timeout) {
  */
 static chnflags_t __bsio_chn_getclr_impl(void *ip, chnflags_t mask) {
   hal_buffered_sio_c *self = oopIfGetOwner(hal_buffered_sio_c, ip);
+  chnflags_t flags;
+  syssts_t sts;
 
-  (void)self;
-  (void)mask;
+  sts = chSysGetStatusAndLockX();
+  flags = self->flags & mask;
+  self->flags &= ~mask;
+  chSysRestoreStatusX(sts);
 
-  return 0;
+  return flags;
 }
 
 /**
@@ -1122,12 +1127,36 @@ static chnflags_t __bsio_chn_getclr_impl(void *ip, chnflags_t mask) {
  */
 static msg_t __bsio_chn_ctl_impl(void *ip, unsigned int operation, void *arg) {
   hal_buffered_sio_c *self = oopIfGetOwner(hal_buffered_sio_c, ip);
+  msg_t msg;
 
-  (void)self;
-  (void)operation;
-  (void)arg;
+  switch (operation) {
+  case CHN_CTL_NOP:
+    chDbgCheck(arg == NULL);
+    return HAL_RET_SUCCESS;
+  case CHN_CTL_TX_WAIT:
+    chDbgCheck(arg == NULL);
 
-  return 0;
+    /* The transmission is over when the output queue is empty and the
+       transmission end is no longer requested, see __bsio_push_data().*/
+    chSysLock();
+    if (self->state != HAL_DRV_STATE_READY) {
+      msg = MSG_RESET;
+    }
+    else if (oqIsEmptyI(&self->oqueue) &&
+             ((sioGetEnableFlagsX(self->siop) & SIO_EV_TX_END) == 0U)) {
+      msg = MSG_OK;
+    }
+    else {
+      msg = chThdSuspendTimeoutS(&self->sync_txend, TIME_INFINITE);
+    }
+    chSysUnlock();
+
+    return msg;
+  default:
+    break;
+  }
+
+  return HAL_RET_UNKNOWN_CTL;
 }
 /** @} */
 
@@ -1195,6 +1224,8 @@ void *__bsio_objinit_impl(void *ip, const void *vmt, hal_sio_driver_c *siop,
   }
 
   chEvtObjectInit(&self->event);
+  self->flags = CHN_FL_NONE;
+  self->sync_txend = NULL;
   iqObjectInit(&self->iqueue, ib, ibsize, NULL, NULL);
   oqObjectInit(&self->oqueue, ob, obsize, __bsio_onotify, (void *)self);
   drvSetArgumentX(siop, self);
@@ -1231,6 +1262,9 @@ msg_t __bsio_start_impl(void *ip, const void *config) {
   hal_buffered_sio_c *self = (hal_buffered_sio_c *)ip;
   msg_t msg;
 
+  /* No flags from a previous session, the SIO driver is stopped.*/
+  self->flags = CHN_FL_NONE;
+
   /* Starting the underlying SIO driver.*/
   msg = drvStart(self->siop, config);
   if (msg == HAL_RET_SUCCESS) {
@@ -1259,6 +1293,11 @@ void __bsio_stop_impl(void *ip, driver_state_t prevstate) {
   (void)prevstate;
 
   drvStop(self->siop);
+
+  /* A thread waiting for the transmission end would never be woken.*/
+  chSysLock();
+  chThdResumeI(&self->sync_txend, MSG_RESET);
+  chSysUnlock();
 }
 
 /**

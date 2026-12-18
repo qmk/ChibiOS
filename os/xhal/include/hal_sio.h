@@ -757,6 +757,15 @@ struct hal_buffered_sio {
    */
   event_source_t            event;
   /**
+   * @brief       Pending channel flags, returned by @p chnGetAndClearFlags().
+   */
+  chnflags_t                flags;
+  /**
+   * @brief       Thread waiting for the transmission end, see @p
+   *              CHN_CTL_TX_WAIT.
+   */
+  thread_reference_t        sync_txend;
+  /**
    * @brief       Pointer to the associated @p hal_sio_driver_c instance.
    */
   hal_sio_driver_c          *siop;
@@ -887,6 +896,7 @@ CC_FORCE_INLINE
 static inline void bsAddFlagsI(void *ip, eventflags_t flags) {
   hal_buffered_sio_c *self = (hal_buffered_sio_c *)ip;
 
+  self->flags |= (chnflags_t)flags;
   chEvtBroadcastFlagsI(&self->event, flags);
 }
 /** @} */

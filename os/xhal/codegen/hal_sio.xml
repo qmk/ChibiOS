@@ -1045,20 +1045,48 @@ return iqGetTimeout(&self->iqueue, timeout);]]></implementation>
             </method>
             <method shortname="getclr">
               <implementation><![CDATA[
+chnflags_t flags;
+syssts_t sts;
 
-(void)self;
-(void)mask;
+sts = chSysGetStatusAndLockX();
+flags = self->flags & mask;
+self->flags &= ~mask;
+chSysRestoreStatusX(sts);
 
-return 0;]]></implementation>
+return flags;]]></implementation>
             </method>
             <method shortname="ctl">
               <implementation><![CDATA[
+msg_t msg;
 
-(void)self;
-(void)operation;
-(void)arg;
+switch (operation) {
+case CHN_CTL_NOP:
+  chDbgCheck(arg == NULL);
+  return HAL_RET_SUCCESS;
+case CHN_CTL_TX_WAIT:
+  chDbgCheck(arg == NULL);
 
-return 0;]]></implementation>
+  /* The transmission is over when the output queue is empty and the
+     transmission end is no longer requested, see __bsio_push_data().*/
+  chSysLock();
+  if (self->state != HAL_DRV_STATE_READY) {
+    msg = MSG_RESET;
+  }
+  else if (oqIsEmptyI(&self->oqueue) &&
+           ((sioGetEnableFlagsX(self->siop) & SIO_EV_TX_END) == 0U)) {
+    msg = MSG_OK;
+  }
+  else {
+    msg = chThdSuspendTimeoutS(&self->sync_txend, TIME_INFINITE);
+  }
+  chSysUnlock();
+
+  return msg;
+default:
+  break;
+}
+
+return HAL_RET_UNKNOWN_CTL;]]></implementation>
             </method>
           </if>
         </implements>
@@ -1071,6 +1099,13 @@ return 0;]]></implementation>
           </field>
           <field name="event" ctype="event_source_t">
             <brief>I/O condition event source.</brief>
+          </field>
+          <field name="flags" ctype="chnflags_t">
+            <brief>Pending channel flags, returned by @p chnGetAndClearFlags().</brief>
+          </field>
+          <field name="sync_txend" ctype="thread_reference_t">
+            <brief>Thread waiting for the transmission end, see
+              @p CHN_CTL_TX_WAIT.</brief>
           </field>
           <field name="siop" ctype="hal_sio_driver_c$I*">
             <brief>Pointer to the associated @p hal_sio_driver_c instance.</brief>
@@ -1106,6 +1141,8 @@ __drv_objinit_impl(self, vmt);
 }
 
 chEvtObjectInit(&self->event);
+self->flags = CHN_FL_NONE;
+self->sync_txend = NULL;
 iqObjectInit(&self->iqueue, ib, ibsize, NULL, NULL);
 oqObjectInit(&self->oqueue, ob, obsize, __bsio_onotify, (void *)self);
 drvSetArgumentX(siop, self);
@@ -1174,6 +1211,7 @@ return b;]]></implementation>
               </param>
               <implementation><![CDATA[
 
+self->flags |= (chnflags_t)flags;
 chEvtBroadcastFlagsI(&self->event, flags);]]></implementation>
             </method>
           </inline>
@@ -1181,6 +1219,9 @@ chEvtBroadcastFlagsI(&self->event, flags);]]></implementation>
             <method shortname="start">
               <implementation><![CDATA[
 msg_t msg;
+
+/* No flags from a previous session, the SIO driver is stopped.*/
+self->flags = CHN_FL_NONE;
 
 /* Starting the underlying SIO driver.*/
 msg = drvStart(self->siop, config);
@@ -1200,7 +1241,12 @@ return msg;]]></implementation>
 
 (void)prevstate;
 
-drvStop(self->siop);]]></implementation>
+drvStop(self->siop);
+
+/* A thread waiting for the transmission end would never be woken.*/
+chSysLock();
+chThdResumeI(&self->sync_txend, MSG_RESET);
+chSysUnlock();]]></implementation>
             </method>
             <method shortname="setcfg">
               <implementation><![CDATA[
@@ -1367,6 +1413,7 @@ if (!sioIsTXFullX(siop)) {
 events = sioGetAndClearEventsX(siop, SIO_EV_ALL_EVENTS & ~SIO_EV_TX_END);
 if (txend && ((sioGetEnableFlagsX(siop) & SIO_EV_TX_END) == 0U)) {
   events |= SIO_EV_TX_END;
+  chThdResumeI(&bsiop->sync_txend, MSG_OK);
 }
 bsAddFlagsI(bsiop, (eventflags_t)(events & ~SIO_EV_ALL_DATA));
 
