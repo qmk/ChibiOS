@@ -1039,6 +1039,12 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
   TX completion is now discarded before the transfer ends and before the
   channels are armed again
   ([#771](https://github.com/chibios-upstream/chibios/pull/771)).
+  Under SMP, stopping the driver from the other core could run the end
+  callback on a stopped driver, or hang the core serving the DMA interrupts
+  when the stop released the last DMA channel. The driver belongs to the
+  core that started it, stopping or reconfiguring it from the other core is
+  now caught by an assertion
+  ([#868](https://github.com/chibios-upstream/chibios/pull/868)).
 - [RP] UARTv1 SIO driver: interrupt sources were enabled by an unlocked
   read-modify-write of `UARTIMSC` and the handler wrote back a copy taken
   at its entry, so an enable made in between, by a preempting thread or
