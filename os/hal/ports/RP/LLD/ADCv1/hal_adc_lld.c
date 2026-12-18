@@ -96,21 +96,68 @@ static void adc_lld_wakeup_i(ADCDriver *adcp, msg_t msg) {
 }
 
 /**
+ * @brief   Takes the conversion waiter, if any.
+ * @details Used when a callback is due: the waiter is taken in the same
+ *          critical section which ends the conversion and resumed after
+ *          the callback. The driver is ready during the callback, another
+ *          core can start a new conversion and wait on it, that waiter must
+ *          not be woken by the end of the previous conversion.
+ * @note    Called with the system lock held.
+ *
+ * @param[in] adcp      pointer to the @p ADCDriver object
+ * @return              The waiter reference, @p NULL if none.
+ */
+static thread_reference_t adc_lld_take_waiter_i(ADCDriver *adcp) {
+#if ADC_USE_WAIT == TRUE
+  thread_reference_t tr = adcp->thread;
+
+  adcp->thread = NULL;
+
+  return tr;
+#else
+  (void)adcp;
+
+  return NULL;
+#endif
+}
+
+/**
+ * @brief   Resumes a waiter taken by @p adc_lld_take_waiter_i().
+ * @note    Called with the system lock held.
+ *
+ * @param[in,out] trp   pointer to the waiter reference
+ * @param[in] msg       the wakeup message
+ */
+static void adc_lld_resume_waiter_i(thread_reference_t *trp, msg_t msg) {
+
+#if ADC_USE_WAIT == TRUE
+  osalThreadResumeI(trp, msg);
+#else
+  (void)trp;
+  (void)msg;
+#endif
+}
+
+/**
  * @brief   Terminates the conversion on an error, locked part.
  * @details Stops the conversion and performs the state transitions of
  *          @p _adc_isr_error_code() which precede the callback.
  * @note    Called with the system lock held on an active conversion.
  *
  * @param[in] adcp      pointer to the @p ADCDriver object
+ * @param[out] trp      the waiter to be resumed after the callback, see
+ *                      @p adc_lld_take_waiter_i()
  * @return              The error callback to be invoked after unlocking,
  *                      @p NULL if none.
  */
-static adcerrorcallback_t adc_lld_error_i(ADCDriver *adcp) {
+static adcerrorcallback_t adc_lld_error_i(ADCDriver *adcp,
+                                          thread_reference_t *trp) {
   adcerrorcallback_t ecb = adcp->grpp->error_cb;
 
   adc_lld_stop_conversion(adcp);
   if (ecb != NULL) {
     adcp->state = ADC_ERROR;
+    *trp = adc_lld_take_waiter_i(adcp);
   }
   else {
     adcp->state = ADC_READY;
@@ -129,9 +176,10 @@ static adcerrorcallback_t adc_lld_error_i(ADCDriver *adcp) {
  * @param[in] adcp      pointer to the @p ADCDriver object
  * @param[in] ecb       error callback returned by @p adc_lld_error_i()
  * @param[in] emask     the errors mask
+ * @param[in,out] trp   the waiter taken by @p adc_lld_error_i()
  */
 static void adc_lld_error_cb(ADCDriver *adcp, adcerrorcallback_t ecb,
-                             adcerror_t emask) {
+                             adcerror_t emask, thread_reference_t *trp) {
 
   if (ecb != NULL) {
     ecb(adcp, emask);
@@ -141,7 +189,7 @@ static void adc_lld_error_cb(ADCDriver *adcp, adcerrorcallback_t ecb,
       adcp->state = ADC_READY;
       adcp->grpp  = NULL;
     }
-    adc_lld_wakeup_i(adcp, MSG_TIMEOUT);
+    adc_lld_resume_waiter_i(trp, MSG_TIMEOUT);
     osalSysUnlockFromISR();
   }
 }
@@ -196,6 +244,7 @@ static adcerror_t adc_lld_get_errors(ADCDriver *adcp) {
 static void adc_lld_serve_dma_interrupt(void *p, uint32_t ct) {
   ADCDriver *adcp = (ADCDriver *)p;
   const ADCConversionGroup *grpp;
+  thread_reference_t tr = NULL;
   adccallback_t cb = NULL;
   adcerrorcallback_t ecb = NULL;
   adcerror_t emask = 0U;
@@ -270,14 +319,14 @@ static void adc_lld_serve_dma_interrupt(void *p, uint32_t ct) {
     }
 
     if (emask != 0U) {
-      ecb = adc_lld_error_i(adcp);
+      ecb = adc_lld_error_i(adcp, &tr);
     }
   }
 
   osalSysUnlockFromISR();
 
   if (emask != 0U) {
-    adc_lld_error_cb(adcp, ecb, emask);
+    adc_lld_error_cb(adcp, ecb, emask, &tr);
   }
   /* A stop requested while the lock was held, for example by an
      interrupt masked by it, is served at the unlock: the callback is
@@ -325,6 +374,7 @@ static void adc_lld_serve_dma_interrupt(void *p, uint32_t ct) {
 static void adc_lld_serve_stop_interrupt(void *p, uint32_t ct) {
   ADCDriver *adcp = (ADCDriver *)p;
   const ADCConversionGroup *grpp;
+  thread_reference_t tr = NULL;
   adccallback_t cb = NULL;
   adcerrorcallback_t ecb = NULL;
   adcerror_t emask = 0U;
@@ -337,12 +387,12 @@ static void adc_lld_serve_stop_interrupt(void *p, uint32_t ct) {
       /* The stop transfer failed, the ADC is only stopped by the error
          handling below.*/
       emask = ADC_ERR_DMAFAILURE | adc_lld_get_errors(adcp);
-      ecb = adc_lld_error_i(adcp);
+      ecb = adc_lld_error_i(adcp, &tr);
     }
     else if ((adcp->adc->CS & ADC_CS_START_MANY) == 0U) {
       emask = adc_lld_get_errors(adcp);
       if (emask != 0U) {
-        ecb = adc_lld_error_i(adcp);
+        ecb = adc_lld_error_i(adcp, &tr);
       }
       else {
         /* End conversion, see _adc_isr_full_code().*/
@@ -352,6 +402,9 @@ static void adc_lld_serve_stop_interrupt(void *p, uint32_t ct) {
         if (cb == NULL) {
           adcp->grpp = NULL;
           adc_lld_wakeup_i(adcp, MSG_OK);
+        }
+        else {
+          tr = adc_lld_take_waiter_i(adcp);
         }
       }
     }
@@ -363,11 +416,12 @@ static void adc_lld_serve_stop_interrupt(void *p, uint32_t ct) {
   osalSysUnlockFromISR();
 
   if (emask != 0U) {
-    adc_lld_error_cb(adcp, ecb, emask);
+    adc_lld_error_cb(adcp, ecb, emask, &tr);
   }
-  /* The conversion is complete, its callback is invoked and its waiter
-     is woken whatever is served at the unlock, as _adc_isr_full_code()
-     does.*/
+  /* The conversion is complete, its callback is invoked then its waiter
+     is woken, as _adc_isr_full_code() does. The waiter was taken with the
+     end of the conversion, a conversion started during the callback from
+     the other core has its own.*/
   else if (cb != NULL) {
     cb(adcp);
 
@@ -375,7 +429,7 @@ static void adc_lld_serve_stop_interrupt(void *p, uint32_t ct) {
     if ((adcp->state == ADC_READY) && (adcp->grpp == grpp)) {
       adcp->grpp = NULL;
     }
-    adc_lld_wakeup_i(adcp, MSG_OK);
+    adc_lld_resume_waiter_i(&tr, MSG_OK);
     osalSysUnlockFromISR();
   }
 }
@@ -497,6 +551,13 @@ void adc_lld_stop(ADCDriver *adcp) {
   if (adcp->state == ADC_READY) {
 #if RP_ADC_USE_ADC1
     if (&ADCD1 == adcp) {
+      /* The DMA interrupts belong to the core that started the driver. The
+         end of a linear conversion makes the driver ready before its
+         callback is invoked: on another core the stop would not exclude
+         the DMA handler and could leave it accessing a DMA placed under
+         reset, which hangs the core.*/
+      osalDbgAssert(SIO->CPUID == adcp->dmacore, "wrong core");
+
       /* Stop conversions. NOTE: CLR alias may also clear W1C ERR_STICKY
          as a side-effect; acceptable during shutdown.*/
       adcp->adc->CLR.CS = ADC_CS_START_MANY | ADC_CS_TS_EN;

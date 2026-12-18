@@ -17,6 +17,18 @@
 /**
  * @file    ADCv1/hal_adc_lld.h
  * @brief   RP2040/RP2350 ADC subsystem low level driver header.
+ * @note    In SMP builds the driver belongs to the core that started it:
+ *          the DMA interrupts are served by that core and the callbacks are
+ *          invoked there.  The stop must be performed on that core, this is
+ *          checked by an assertion.  Conversions can be started and stopped
+ *          from both cores, a conversion started during the end callback
+ *          of the previous one is waited for separately.  From the other
+ *          core @p adcStopConversion() must not be called while the full
+ *          buffer callback of a circular conversion or the error callback
+ *          of any conversion is running, the driver is then in the
+ *          @p ADC_COMPLETE or @p ADC_ERROR state, which that function
+ *          does not accept.  The same applies to @p adcStopConversionI()
+ *          during the error callback.
  *
  * @addtogroup ADC
  * @{
