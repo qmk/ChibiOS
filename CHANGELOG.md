@@ -68,6 +68,14 @@ reference the bugs of the former SourceForge tracker.
 
 ### Fixed
 
+- [STM32] USARTv1, USARTv2 and USARTv3 UART drivers: the 16-bit DMA transfer
+  size used for 9 data bits without parity was set only when the driver
+  started from `UART_STOP` and never cleared. After a start with 9 data
+  bits, a stop and a start with 8 data bits, a receive of n frames wrote 2n
+  bytes into an n-byte buffer and a send transmitted every other byte; a
+  restart of a ready driver with a new configuration kept the old size. The
+  size is now set from the configuration on every start
+  ([#885](https://github.com/chibios-upstream/chibios/pull/885)).
 - [HAL] Serial over USB: the data received before a USB suspend into a
   buffer not yet full was lost, the receive restarted by `sduWakeupHookI()`
   since [#180](https://github.com/chibios-upstream/chibios/pull/180)
