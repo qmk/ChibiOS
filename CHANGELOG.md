@@ -937,6 +937,13 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 
 ### Fixed
 
+- [HAL] Serial over USB: without `SERIAL_USB_RX_PACKET_MODE`, the data
+  received before a USB suspend into a buffer not yet full was lost, the
+  receive restarted by `sduWakeupHookI()` since
+  [#180](https://github.com/chibios-upstream/chibios/pull/180) overwrote it.
+  `sduSuspendHookI()` now posts the data already received
+  ([#871](https://github.com/chibios-upstream/chibios/pull/871))
+  *(backported to 21.11.6)*.
 - [RP] DMAv1 (classic and XHAL): under SMP, a channel stopped and restarted
   from one core while the other core was serving its previous event could be
   disabled right after the restart, the new transfer then never completed
