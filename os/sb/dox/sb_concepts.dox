@@ -215,7 +215,13 @@
  * Pointers and ranges passed by the guest are validated by the host
  * against the sandbox regions: a range must lie within a single memory
  * region, writable if the host writes it. An invalid argument makes the
- * call return @p CH_RET_EFAULT, the sandbox keeps running.
+ * call return @p CH_RET_EFAULT, the sandbox keeps running.<br>
+ * The sandbox memory can change during a call, for example because of a DMA
+ * transfer started by the guest. Parameters in memory, like paths and
+ * structures, are copied into host memory while being checked and the host
+ * only uses the copies, handlers of application codes must do the same
+ * using @p sb_copy_string() and @p sb_copy_params(). Data buffers are
+ * accessed in place.
  *
  * @section sb_host_to_guest Host to Guest Communication
  *
@@ -295,6 +301,11 @@
  *   sbRegisterDescriptor(), which takes over the node reference only on
  *   success, the standard descriptors 0, 1 and 2 are not created
  *   automatically.
+ * - The paths passed by the guests are copied into a pool of
+ *   @p SB_CFG_PATHBUFS_NUM path buffer pairs, shared by all the sandboxes
+ *   and separate from the VFS one. A call holds a pair while its paths are
+ *   in use, calls finding no free pair wait. Each call also takes a VFS
+ *   pair, so values above @p VFS_CFG_PATHBUFS_NUM bring no benefit.
  * - The guest library provides the calls, for example sbOpen(), sbRead()
  *   and sbWrite(), and the newlib bindings, so the C library I/O functions
  *   work in the guest. sbIsatty() checks whether a descriptor is a
@@ -355,6 +366,7 @@
  * | @p SB_CFG_ENABLE_VIO            | Virtual I/O support, configured in @p vioconf.h. |
  * | @p SB_CFG_ENABLE_VFS            | POSIX file API, it requires the VFS root driver. |
  * | @p SB_CFG_FD_NUM                | Number of file descriptors of each sandbox. |
+ * | @p SB_CFG_PATHBUFS_NUM          | Number of path buffer pairs for the paths passed by the sandboxes, shared by all of them. |
  * | @p SB_CFG_EXEC_DEBUG            | Places a breakpoint at the entry of the executed ELF images, for debugging. |
  *
  * The host kernel also needs @p CH_CFG_USE_WAITEXIT, @p CH_CFG_USE_DYNAMIC

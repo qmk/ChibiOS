@@ -112,14 +112,49 @@ bool sb_is_valid_coherent_write_range(sb_class_t *sbp, void *start,
   return false;
 }
 
-size_t sb_check_string(sb_class_t *sbp, const char *s, size_t max) {
+/**
+ * @brief   Copies a string from sandbox memory while checking its placement.
+ * @details The string must be entirely contained in one of the sandbox
+ *          memory regions, including its final zero. Each character is read
+ *          once and the check is performed on the copied value.
+ * @note    Sandbox memory can be altered at any time by other bus masters,
+ *          for example by DMA transfers started by the sandbox. The caller
+ *          must only use the copy, the original string is not trusted
+ *          anymore, even if it has been checked.
+ *
+ * @param[in] sbp       pointer to a @p sb_class_t structure
+ * @param[out] dst      pointer to the host destination buffer, its content
+ *                      is undefined if the function fails
+ * @param[in] src       pointer to the string in sandbox memory
+ * @param[in] size      size of the destination buffer
+ * @return              The string size inclusive of the final zero.
+ * @retval 0            if the string is not contained in a memory region or
+ *                      does not fit the destination buffer.
+ *
+ * @api
+ */
+size_t sb_copy_string(sb_class_t *sbp, char *dst, const char *src,
+                      size_t size) {
   const sb_memory_region_t *rp = &sbp->regions[0];
 
   do {
-    if (sb_reg_is_memory(rp)) {
-      size_t n = chMemIsStringWithinX(&rp->area, s, max);
-      if (n > (size_t)0) {
-        return n;
+    if (sb_reg_is_memory(rp) &&
+        chMemIsSpaceWithinX(&rp->area, (const void *)src, (size_t)1)) {
+      const volatile char *p = (const volatile char *)src;
+      size_t last, n;
+
+      /* Offset of the last readable character within the region.*/
+      last = (size_t)((uintptr_t)rp->area.base +
+                      (uintptr_t)rp->area.size - (uintptr_t)1 -
+                      (uintptr_t)src);
+      n = (size_t)0;
+      while ((n <= last) && (n < size)) {
+        char c = p[n];
+
+        dst[n++] = c;
+        if (c == '\0') {
+          return n;
+        }
       }
     }
     rp++;
@@ -128,41 +163,34 @@ size_t sb_check_string(sb_class_t *sbp, const char *s, size_t max) {
   return (size_t)0;
 }
 
-size_t sb_check_pointers_array(sb_class_t *sbp, const void *pp[], size_t max) {
-  const sb_memory_region_t *rp = &sbp->regions[0];
+/**
+ * @brief   Copies parameters from sandbox memory after checking the range.
+ * @details The range must be entirely contained in one of the sandbox
+ *          memory regions, no alignment is required.
+ * @note    The caller must check and use the parameters in the copy only,
+ *          see @p sb_copy_string().
+ * @note    This function can be called from fastcall handlers.
+ *
+ * @param[in] sbp       pointer to a @p sb_class_t structure
+ * @param[out] dst      pointer to the host destination object
+ * @param[in] src       pointer to the parameters in sandbox memory
+ * @param[in] size      size of the parameters
+ * @return              The operation result.
+ * @retval false        if the range is not contained in a memory region,
+ *                      nothing is copied.
+ *
+ * @api
+ */
+bool sb_copy_params(sb_class_t *sbp, void *dst, const void *src,
+                    size_t size) {
 
-  do {
-    if (sb_reg_is_memory(rp)) {
-      size_t an = chMemIsPointersArrayWithinX(&rp->area, pp, max);
-      if (an > (size_t)0) {
-        return an;
-      }
-    }
-    rp++;
-  } while (rp < &sbp->regions[SB_CFG_NUM_REGIONS]);
-
-  return (size_t)0;
-}
-
-size_t sb_check_strings_array(sb_class_t *sbp, const char *pp[], size_t max) {
-  const char *s;
-  size_t n;
-
-  n = sb_check_pointers_array(sbp, (const void **)pp, max);
-  if (n > (size_t)0) {
-    while ((s = *pp++) != NULL) {
-      size_t sn;
-
-      sn = sb_check_string(sbp, s, max - n);
-      if (sn == (size_t)0) {
-        return (size_t)0;
-      }
-
-      n += sn;
-    }
+  if (!sb_is_valid_read_range(sbp, src, size)) {
+    return false;
   }
 
-  return n;
+  memcpy(dst, src, size);
+
+  return true;
 }
 
 /** @} */

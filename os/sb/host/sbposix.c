@@ -57,6 +57,15 @@ __CH_STATIC_ASSERT(sb_direntry_info_fits,
 /* Module local variables.                                                   */
 /*===========================================================================*/
 
+/* Buffers receiving the copies of the paths passed by the sandboxes. This
+   pool is separate from the VFS one because the VFS operations take their own
+   buffers while the copies are in use. Note, a thread can wait for a VFS
+   buffer while holding one of these, never the opposite.*/
+static struct {
+  guarded_memory_pool_t         buffers_pool;
+  vfs_shared_buffer_t           buffers[SB_CFG_PATHBUFS_NUM];
+} sb_io_static;
+
 /*===========================================================================*/
 /* Module local functions.                                                   */
 /*===========================================================================*/
@@ -107,23 +116,24 @@ static void sb_io_copy_stat(struct stat *dst, const vfs_stat_t *src) {
 static uint32_t sb_io_stat(sb_class_t *sbp,
                            const char *path,
                            struct stat *statbuf) {
-  msg_t ret;
+  vfs_shared_buffer_t *shbuf;
   vfs_stat_t vstat;
+  msg_t ret;
 
   if (sbGetRoot(sbp) == NULL) {
     return (uint32_t)CH_RET_ENOSYS;
-  }
-
-  if (sb_check_string(sbp, (void *)path,
-                      VFS_CFG_PATHLEN_MAX + 1) == (size_t)0) {
-    return (uint32_t)CH_RET_EFAULT;
   }
 
   if (!sb_is_valid_write_range(sbp, (void *)statbuf, sizeof (struct stat))) {
     return (uint32_t)CH_RET_EFAULT;
   }
 
-  ret = vfsIOStat(&sbp->io.context, path, &vstat);
+  ret = __sb_io_path_take(sbp, path, &shbuf);
+  CH_RETURN_ON_ERROR(ret);
+
+  ret = vfsIOStat(&sbp->io.context, shbuf->paths.path1, &vstat);
+  __sb_io_path_release(shbuf);
+
   if (!CH_RET_IS_ERROR(ret)) {
     sb_io_copy_stat(statbuf, &vstat);
   }
@@ -132,17 +142,20 @@ static uint32_t sb_io_stat(sb_class_t *sbp,
 }
 
 static uint32_t sb_io_open(sb_class_t *sbp, const char *path, int flags) {
+  vfs_shared_buffer_t *shbuf;
+  int ret;
 
   if (sbGetRoot(sbp) == NULL) {
     return (uint32_t)CH_RET_ENOSYS;
   }
 
-  if (sb_check_string(sbp, (void *)path,
-                      VFS_CFG_PATHLEN_MAX + 1) == (size_t)0) {
-    return (uint32_t)CH_RET_EFAULT;
-  }
+  ret = __sb_io_path_take(sbp, path, &shbuf);
+  CH_RETURN_ON_ERROR(ret);
 
-  return (uint32_t)vfsIOOpen(&sbp->io.context, path, flags);
+  ret = vfsIOOpen(&sbp->io.context, shbuf->paths.path1, flags);
+  __sb_io_path_release(shbuf);
+
+  return (uint32_t)ret;
 }
 
 static uint32_t sb_io_close(sb_class_t *sbp, int fd) {
@@ -203,12 +216,10 @@ static uint32_t sb_io_tcsetattr(sb_class_t *sbp, int fd, int action,
   if ((action != TCSANOW) && (action != TCSADRAIN) && (action != TCSAFLUSH)) {
     return (uint32_t)CH_RET_EINVAL;
   }
-  if (!sb_is_valid_read_range(sbp, attrp, sizeof attr)) {
+  if (!sb_copy_params(sbp, &attr, attrp, sizeof attr)) {
     return (uint32_t)CH_RET_EFAULT;
   }
 
-  /* Snapshot sandbox memory before a potentially blocking driver operation.*/
-  memcpy(&attr, attrp, sizeof attr);
   args.action = action;
   args.attrp = &attr;
 
@@ -344,17 +355,20 @@ static uint32_t sb_io_getdents(sb_class_t *sbp, int fd, void *buf,
 }
 
 static uint32_t sb_io_chdir(sb_class_t *sbp, const char *path) {
+  vfs_shared_buffer_t *shbuf;
+  msg_t ret;
 
   if (sbGetRoot(sbp) == NULL) {
     return (uint32_t)CH_RET_ENOSYS;
   }
 
-  if (sb_check_string(sbp, (void *)path,
-                      VFS_CFG_PATHLEN_MAX + 1) == (size_t)0) {
-    return (uint32_t)CH_RET_EFAULT;
-  }
+  ret = __sb_io_path_take(sbp, path, &shbuf);
+  CH_RETURN_ON_ERROR(ret);
 
-  return (uint32_t)vfsIOChdir(&sbp->io.context, path);
+  ret = vfsIOChdir(&sbp->io.context, shbuf->paths.path1);
+  __sb_io_path_release(shbuf);
+
+  return (uint32_t)ret;
 }
 
 static uint32_t sb_io_getcwd(sb_class_t *sbp, char *buf, size_t size) {
@@ -373,71 +387,154 @@ static uint32_t sb_io_getcwd(sb_class_t *sbp, char *buf, size_t size) {
 }
 
 static uint32_t sb_io_unlink(sb_class_t *sbp, const char *path) {
+  vfs_shared_buffer_t *shbuf;
+  msg_t ret;
 
   if (sbGetRoot(sbp) == NULL) {
     return (uint32_t)CH_RET_ENOSYS;
   }
 
-  if (sb_check_string(sbp, (void *)path,
-                      VFS_CFG_PATHLEN_MAX + 1) == (size_t)0) {
-    return (uint32_t)CH_RET_EFAULT;
-  }
+  ret = __sb_io_path_take(sbp, path, &shbuf);
+  CH_RETURN_ON_ERROR(ret);
 
-  return (uint32_t)vfsIOUnlink(&sbp->io.context, path);
+  ret = vfsIOUnlink(&sbp->io.context, shbuf->paths.path1);
+  __sb_io_path_release(shbuf);
+
+  return (uint32_t)ret;
 }
 
 static uint32_t sb_io_rename(sb_class_t *sbp,
                              const char *oldpath,
                              const char *newpath) {
+  vfs_shared_buffer_t *shbuf;
+  msg_t ret;
 
   if (sbGetRoot(sbp) == NULL) {
     return (uint32_t)CH_RET_ENOSYS;
   }
 
-  if (sb_check_string(sbp, (void *)oldpath,
-                      VFS_CFG_PATHLEN_MAX + 1) == (size_t)0) {
-    return (uint32_t)CH_RET_EFAULT;
-  }
+  ret = __sb_io_path_take(sbp, oldpath, &shbuf);
+  CH_RETURN_ON_ERROR(ret);
 
-  if (sb_check_string(sbp, (void *)newpath,
-                      VFS_CFG_PATHLEN_MAX + 1) == (size_t)0) {
-    return (uint32_t)CH_RET_EFAULT;
+  /* The second path goes in the other half of the buffer.*/
+  if (sb_copy_string(sbp, shbuf->paths.path2, newpath,
+                     sizeof shbuf->paths.path2) == (size_t)0) {
+    ret = CH_RET_EFAULT;
   }
+  else {
+    ret = vfsIORename(&sbp->io.context, shbuf->paths.path1,
+                      shbuf->paths.path2);
+  }
+  __sb_io_path_release(shbuf);
 
-  return (uint32_t)vfsIORename(&sbp->io.context, oldpath, newpath);
+  return (uint32_t)ret;
 }
 
 static uint32_t sb_io_mkdir(sb_class_t *sbp, const char *path, mode_t mode) {
+  vfs_shared_buffer_t *shbuf;
+  msg_t ret;
 
   if (sbGetRoot(sbp) == NULL) {
     return (uint32_t)CH_RET_ENOSYS;
   }
 
-  if (sb_check_string(sbp, (void *)path,
-                      VFS_CFG_PATHLEN_MAX + 1) == (size_t)0) {
-    return (uint32_t)CH_RET_EFAULT;
-  }
+  ret = __sb_io_path_take(sbp, path, &shbuf);
+  CH_RETURN_ON_ERROR(ret);
 
-  return (uint32_t)vfsIOMkdir(&sbp->io.context, path, (vfs_mode_t)mode);
+  ret = vfsIOMkdir(&sbp->io.context, shbuf->paths.path1, (vfs_mode_t)mode);
+  __sb_io_path_release(shbuf);
+
+  return (uint32_t)ret;
 }
 
 static uint32_t sb_io_rmdir(sb_class_t *sbp, const char *path) {
+  vfs_shared_buffer_t *shbuf;
+  msg_t ret;
 
   if (sbGetRoot(sbp) == NULL) {
     return (uint32_t)CH_RET_ENOSYS;
   }
 
-  if (sb_check_string(sbp, (void *)path,
-                      VFS_CFG_PATHLEN_MAX + 1) == (size_t)0) {
-    return (uint32_t)CH_RET_EFAULT;
-  }
+  ret = __sb_io_path_take(sbp, path, &shbuf);
+  CH_RETURN_ON_ERROR(ret);
 
-  return (uint32_t)vfsIORmdir(&sbp->io.context, path);
+  ret = vfsIORmdir(&sbp->io.context, shbuf->paths.path1);
+  __sb_io_path_release(shbuf);
+
+  return (uint32_t)ret;
 }
 
 /*===========================================================================*/
 /* Module exported functions.                                                */
 /*===========================================================================*/
+
+/**
+ * @brief   Initializes the buffers of the sandbox path parameters.
+ *
+ * @init
+ */
+void __sb_io_init(void) {
+
+  chGuardedPoolObjectInit(&sb_io_static.buffers_pool,
+                          sizeof (vfs_shared_buffer_t));
+  chGuardedPoolLoadArray(&sb_io_static.buffers_pool,
+                         &sb_io_static.buffers[0],
+                         SB_CFG_PATHBUFS_NUM);
+}
+
+/**
+ * @brief   Takes a path from sandbox memory.
+ * @details A buffer is taken, waiting if none is available, then the path is
+ *          copied into its @p path1 field while being checked. The @p path2
+ *          field is available to the caller.
+ * @pre     The caller must not hold a VFS path buffer nor another buffer
+ *          returned by this function.
+ * @post    On success the buffer must be released using
+ *          @p __sb_io_path_release().
+ *
+ * @param[in] sbp       pointer to a @p sb_class_t structure
+ * @param[in] path      pointer to the path in sandbox memory
+ * @param[out] shbufp   pointer to the taken buffer, only written on success
+ * @return              The operation status.
+ * @retval CH_RET_EFAULT        if the path is not contained in a sandbox
+ *                              memory region or exceeds
+ *                              @p VFS_CFG_PATHLEN_MAX.
+ * @retval CH_RET_ENOMEM        if the wait for a buffer has been reset.
+ *
+ * @notapi
+ */
+msg_t __sb_io_path_take(sb_class_t *sbp, const char *path,
+                        vfs_shared_buffer_t **shbufp) {
+  vfs_shared_buffer_t *shbuf;
+
+  shbuf = (vfs_shared_buffer_t *)chGuardedPoolAllocTimeout(&sb_io_static.buffers_pool,
+                                                           TIME_INFINITE);
+  if (shbuf == NULL) {
+    return CH_RET_ENOMEM;
+  }
+
+  if (sb_copy_string(sbp, shbuf->paths.path1, path,
+                     sizeof shbuf->paths.path1) == (size_t)0) {
+    __sb_io_path_release(shbuf);
+    return CH_RET_EFAULT;
+  }
+
+  *shbufp = shbuf;
+
+  return CH_RET_SUCCESS;
+}
+
+/**
+ * @brief   Releases a buffer taken with @p __sb_io_path_take().
+ *
+ * @param[in] shbuf     pointer to the buffer to be released
+ *
+ * @notapi
+ */
+void __sb_io_path_release(vfs_shared_buffer_t *shbuf) {
+
+  chGuardedPoolFree(&sb_io_static.buffers_pool, (void *)shbuf);
+}
 
 void __sb_io_cleanup(sb_class_t *sbp) {
 

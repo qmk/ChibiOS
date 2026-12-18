@@ -305,20 +305,31 @@ void sb_sysc_loadelf(sb_class_t *sbp, struct port_extctx *ectxp) {
   const char *fname = (const char *)ectxp->r0;
   uint8_t *buf = (uint8_t *)ectxp->r1;
   size_t size = (size_t)ectxp->r2;
+  vfs_shared_buffer_t *shbuf;
+  vfs_file_node_c *fnp;
+  msg_t ret;
 
   if (sbGetRoot(sbp) == NULL) {
     ectxp->r0 = CH_RET_ENOSYS;
     return;
   }
 
-  if ((sb_check_string(sbp, (void *)fname,
-                       VFS_CFG_PATHLEN_MAX + 1) == (size_t)0) ||
-       !MEM_IS_ALIGNED(buf, MEM_NATURAL_ALIGN) ||
-       !MEM_IS_ALIGNED(size, MEM_NATURAL_ALIGN) ||
-       !sb_is_valid_write_range(sbp, buf, size)) {
+  if (!MEM_IS_ALIGNED(buf, MEM_NATURAL_ALIGN) ||
+      !MEM_IS_ALIGNED(size, MEM_NATURAL_ALIGN) ||
+      !sb_is_valid_write_range(sbp, buf, size)) {
     ectxp->r0 = CH_RET_EFAULT;
+    return;
   }
-  else {
+
+  /* The path is only required for opening the file, its buffer is released
+     before loading the image.*/
+  ret = __sb_io_path_take(sbp, fname, &shbuf);
+  if (!CH_RET_IS_ERROR(ret)) {
+    ret = vfsFSOpenFile(sbGetRoot(sbp), shbuf->paths.path1, VO_RDONLY, &fnp);
+    __sb_io_path_release(shbuf);
+  }
+
+  if (!CH_RET_IS_ERROR(ret)) {
     memory_area_t ma = {buf, size};
     const sb_memory_region_t *ncrp;
 
@@ -328,8 +339,11 @@ void sb_sysc_loadelf(sb_class_t *sbp, struct port_extctx *ectxp) {
        regions are zeroed on load, only one loaded image at a time can use
        coherent data within a sandbox.*/
     ncrp = sbGetDiscoverableRegion(sbp, SB_REG_ATTR_CACHEABLE, 0U);
-    ectxp->r0 = (uint32_t)sbElfLoadFile(sbGetRoot(sbp), fname, &ma, ncrp);
+    ret = sbElfLoad(fnp, &ma, ncrp);
+    vfsNodeClose(fnp);
   }
+
+  ectxp->r0 = (uint32_t)ret;
 #else
   (void)sbp;
 

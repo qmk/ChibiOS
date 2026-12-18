@@ -21,6 +21,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <termios.h>
 #include <dirent.h>
@@ -41,6 +42,11 @@
 #define SBUSER_H
 #define SB_CFG_ENABLE_VFS TRUE
 #define SB_CFG_FD_NUM 8
+/* Different from the VFS default, so that the two pool sizes cannot be
+   mixed up without a failure.*/
+#if !defined(SB_CFG_PATHBUFS_NUM)
+#define SB_CFG_PATHBUFS_NUM 2
+#endif
 #define SB_CFG_NUM_REGIONS 2
 #define port_extctx sb_test_extctx
 struct sb_test_extctx {
@@ -264,6 +270,7 @@ int sbRunElfAt(int argc, char *argv[], char *envp[], void *p) {
 
 static void sandbox_setup(vfs_fs_c *fsp) {
 
+  __sb_io_init();
   memset(&sandbox, 0, sizeof sandbox);
   sandbox.regions[0].area.base = (uint8_t *)(uintptr_t)4096;
   sandbox.regions[0].area.size = SIZE_MAX - 4096U;
@@ -473,6 +480,150 @@ void vfs_test_sb_directory_wait(void) {
               directory.disposals == 1U && replacement.next == 0U,
               "getdents lost its node across the buffer wait");
   sandbox_cleanup();
+}
+
+static THD_WORKING_AREA(path_wa, 4096);
+static struct {
+  unsigned op;
+  uintptr_t a, b;
+  msg_t result;
+} path_call;
+
+static THD_FUNCTION(path_worker, arg) {
+
+  (void)arg;
+  path_call.result = sb_test_call(path_call.op, path_call.a, path_call.b, 0);
+}
+
+static thread_t *path_call_start(unsigned op, const void *a, const void *b) {
+
+  path_call.op = op;
+  path_call.a = (uintptr_t)a;
+  path_call.b = (uintptr_t)b;
+  path_call.result = (msg_t)1;
+  return chThdCreateStatic(path_wa, sizeof path_wa, chThdGetPriorityX() + 1,
+                           path_worker, NULL);
+}
+
+/* The guest region ends at an inaccessible page, the paths are at its end and
+   lose their terminator while the calls wait for a buffer. Any access beyond
+   the region, or to a path after its check, is detected.*/
+void vfs_test_sb_path_copies(void) {
+  static const struct {
+    unsigned op, operation;
+  } calls[] = {
+    {SB_POSIX_STAT,   VFS_TEST_FS_OP_STAT},
+    {SB_POSIX_OPEN,   VFS_TEST_FS_OP_OPENFILE},
+    {SB_POSIX_UNLINK, VFS_TEST_FS_OP_UNLINK},
+    {SB_POSIX_RENAME, VFS_TEST_FS_OP_RENAME},
+    {SB_POSIX_MKDIR,  VFS_TEST_FS_OP_MKDIR},
+    {SB_POSIX_RMDIR,  VFS_TEST_FS_OP_RMDIR},
+    {SB_POSIX_CHDIR,  VFS_TEST_FS_OP_OPENDIR}
+  };
+  static const char oldname[] = "/first", newname[] = "/second";
+  vfs_shared_buffer_t *held[VFS_CFG_PATHBUFS_NUM];
+  vfs_shared_buffer_t *sbheld[SB_CFG_PATHBUFS_NUM] = {NULL};
+  const size_t page = (size_t)sysconf(_SC_PAGESIZE);
+  char *guest, *end, *oldpath, *newpath, *path;
+  thread_t *thread;
+  unsigned i, j;
+  cnt_t available;
+  bool waited;
+
+  guest = mmap(NULL, 2U * page, PROT_READ | PROT_WRITE,
+               MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  test_assert(guest != MAP_FAILED &&
+              mprotect(guest + page, page, PROT_NONE) == 0,
+              "guest memory not available");
+  end = guest + page;
+  newpath = end - sizeof newname;
+  oldpath = newpath - sizeof oldname;
+
+  vfs_test_fs_reset();
+  sandbox_setup((vfs_fs_c *)&vfs_test_fs);
+  sandbox.regions[0].area.base = (uint8_t *)guest;
+  sandbox.regions[0].area.size = page;
+
+  /* Length and placement limits.*/
+  path = end - (VFS_CFG_PATHLEN_MAX + 1U);
+  memset(path - 1, '/', 2U);
+  memset(path + 1, 'x', VFS_CFG_PATHLEN_MAX - 1U);
+  end[-1] = '\0';
+  test_assert(sbStat(path - 1, guest) == CH_RET_EFAULT &&
+              vfs_test_fs.calls == 0U, "path beyond the limit accepted");
+  test_assert(sbStat(path, guest) == CH_RET_ENAMETOOLONG,
+              "path of maximum size not passed to the VFS");
+  end[-1] = 'x';
+  test_assert(sbStat(end - 4, guest) == CH_RET_EFAULT &&
+              sbStat(end, guest) == CH_RET_EFAULT &&
+              sbStat(NULL, guest) == CH_RET_EFAULT &&
+              vfs_test_fs.calls == 0U, "path outside the region accepted");
+  memcpy(oldpath, oldname, sizeof oldname);
+  test_assert(sbRename(oldpath, NULL) == CH_RET_EFAULT &&
+              sbRename(oldpath, end - 4) == CH_RET_EFAULT &&
+              vfs_test_fs.calls == 0U, "second path not checked");
+
+  /* Paths altered while the calls wait for a VFS buffer, the original paths
+     are used.*/
+  for (i = 0U; i < sizeof calls / sizeof calls[0]; i++) {
+    memcpy(oldpath, oldname, sizeof oldname);
+    memcpy(newpath, newname, sizeof newname);
+    path = calls[i].op == SB_POSIX_RENAME ? oldpath : newpath;
+    vfs_test_fs_reset();
+    vfs_test_fs.opendir_result  = CH_RET_ENOENT;
+    vfs_test_fs.openfile_result = CH_RET_ENOENT;
+    for (j = 0U; j < VFS_CFG_PATHBUFS_NUM; j++) {
+      held[j] = vfs_buffer_take_immediate();
+      test_assert(held[j] != NULL, "VFS buffer not available");
+    }
+    thread = path_call_start(calls[i].op, path,
+                             calls[i].op == SB_POSIX_RENAME ? newpath :
+                             calls[i].op == SB_POSIX_STAT ? guest : NULL);
+    waited = vfs_test_fs.calls == 0U && path_call.result == (msg_t)1;
+    memset(oldpath, 'x', (size_t)(end - oldpath));
+    for (j = 0U; j < VFS_CFG_PATHBUFS_NUM; j++) {
+      vfs_buffer_release(held[j]);
+    }
+    (void)chThdWait(thread);
+    test_assert(waited, "call did not wait for a VFS buffer");
+    test_assert(path_call.result ==
+                (calls[i].operation == VFS_TEST_FS_OP_OPENFILE ||
+                 calls[i].operation == VFS_TEST_FS_OP_OPENDIR ?
+                 CH_RET_ENOENT : CH_RET_SUCCESS),
+                "unexpected call result");
+    test_assert(vfs_test_fs.operation == calls[i].operation &&
+                strcmp(vfs_test_fs.path, path == oldpath ?
+                       oldname : newname) == 0,
+                "altered path reached the driver");
+    test_assert(calls[i].op != SB_POSIX_RENAME ||
+                strcmp(vfs_test_fs.newpath, newname) == 0,
+                "altered second path reached the driver");
+  }
+
+  /* Path altered before being copied, the check applies to the new content.*/
+  memcpy(newpath, newname, sizeof newname);
+  vfs_test_fs_reset();
+  for (j = 0U; j < SB_CFG_PATHBUFS_NUM; j++) {
+    test_assert(__sb_io_path_take(&sandbox, newpath, &sbheld[j]) ==
+                CH_RET_SUCCESS, "path buffer not available");
+  }
+  thread = path_call_start(SB_POSIX_STAT, newpath, guest);
+  waited = path_call.result == (msg_t)1;
+  memset(oldpath, 'x', (size_t)(end - oldpath));
+  for (j = 0U; j < SB_CFG_PATHBUFS_NUM; j++) {
+    __sb_io_path_release(sbheld[j]);
+  }
+  (void)chThdWait(thread);
+  test_assert(waited, "call did not wait for a path buffer");
+  test_assert(path_call.result == CH_RET_EFAULT && vfs_test_fs.calls == 0U,
+              "path changed before the copy not checked");
+
+  chSysLock();
+  available = chGuardedPoolGetCounterI(&sb_io_static.buffers_pool);
+  chSysUnlock();
+  test_assert(available == (cnt_t)SB_CFG_PATHBUFS_NUM, "path buffer lost");
+  sandbox_cleanup();
+  (void)munmap(guest, 2U * page);
 }
 
 void vfs_test_sb_stat_conversion(void) {

@@ -86,7 +86,11 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
+  void __sb_io_init(void);
   void __sb_io_cleanup(sb_class_t *sbp);
+  msg_t __sb_io_path_take(sb_class_t *sbp, const char *path,
+                          vfs_shared_buffer_t **shbufp);
+  void __sb_io_path_release(vfs_shared_buffer_t *shbuf);
   void sb_sysc_stdio(sb_class_t *sbp, struct port_extctx *ectxp);
 #ifdef __cplusplus
 }

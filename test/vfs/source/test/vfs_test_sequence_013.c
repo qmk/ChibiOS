@@ -38,6 +38,7 @@
  * - @subpage vfs_test_013_001
  * - @subpage vfs_test_013_002
  * - @subpage vfs_test_013_003
+ * - @subpage vfs_test_013_004
  * .
  */
 
@@ -138,6 +139,34 @@ static const testcase_t vfs_test_013_003 = {
   vfs_test_013_003_execute
 };
 
+/**
+ * @page vfs_test_013_004 [13.4] Paths copied from the sandbox memory
+ *
+ * <h2>Description</h2>
+ * Paths copied from the sandbox memory.
+ *
+ * <h2>Test Steps</h2>
+ * - [13.4.1] Paths copied from the sandbox memory.
+ * .
+ */
+
+static void vfs_test_013_004_execute(void) {
+
+  /* [13.4.1] Paths copied from the sandbox memory.*/
+  test_set_step(1);
+  {
+    vfs_test_sb_path_copies();
+  }
+  test_end_step(1);
+}
+
+static const testcase_t vfs_test_013_004 = {
+  "Paths copied from the sandbox memory",
+  NULL,
+  NULL,
+  vfs_test_013_004_execute
+};
+
 /*===========================================================================*/
 /* Exported data.                                                            */
 /*===========================================================================*/
@@ -149,6 +178,7 @@ const testcase_t * const vfs_test_sequence_013_array[] = {
   &vfs_test_013_001,
   &vfs_test_013_002,
   &vfs_test_013_003,
+  &vfs_test_013_004,
   NULL
 };
 

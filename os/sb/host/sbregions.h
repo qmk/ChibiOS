@@ -130,10 +130,10 @@ extern "C" {
                                        size_t size);
   bool sb_is_valid_coherent_write_range(sb_class_t *sbp, void *start,
                                         size_t size);
-  size_t sb_check_string(sb_class_t *sbp, const char *s, size_t max);
-  size_t sb_check_pointers_array(sb_class_t *sbp, const void *pp[],
-                                 size_t max);
-  size_t sb_check_strings_array(sb_class_t *sbp, const char *pp[], size_t max);
+  size_t sb_copy_string(sb_class_t *sbp, char *dst, const char *src,
+                        size_t size);
+  bool sb_copy_params(sb_class_t *sbp, void *dst, const void *src,
+                      size_t size);
 #ifdef __cplusplus
 }
 #endif

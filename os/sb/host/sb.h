@@ -125,6 +125,14 @@
 #error "SB_CFG_FD_NUM not defined in sbconf.h"
 #endif
 
+#if !defined(SB_CFG_PATHBUFS_NUM) || defined(__DOXYGEN__)
+#error "SB_CFG_PATHBUFS_NUM not defined in sbconf.h"
+#endif
+
+#if SB_CFG_PATHBUFS_NUM < 1
+#error "invalid value for SB_CFG_PATHBUFS_NUM"
+#endif
+
 /* License checks.*/
 #if !defined(CH_CUSTOMER_LIC_SB) || !defined(CH_LICENSE_FEATURES)
 #error "malformed chlicense.h"

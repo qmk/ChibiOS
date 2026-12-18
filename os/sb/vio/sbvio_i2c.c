@@ -77,18 +77,6 @@ static void vi2c_cb(void *ip) {
   chSysUnlockFromISR();
 }
 
-static bool vi2c_get_transfer(sb_class_t *sbp,
-                              const sb_vi2c_transfer_t *transferp,
-                              sb_vi2c_transfer_t *transferbufp) {
-
-  if (!sb_is_valid_read_range(sbp, transferp, sizeof (*transferp))) {
-    return false;
-  }
-
-  memcpy(transferbufp, transferp, sizeof (*transferp));
-  return true;
-}
-
 /*===========================================================================*/
 /* Module exported functions.                                                */
 /*===========================================================================*/
@@ -231,7 +219,7 @@ void sb_fastc_vio_i2c(sb_class_t *sbp, struct port_extctx *ectxp) {
         msg_t msg;
 
         transferp = (const sb_vi2c_transfer_t *)ectxp->r1;
-        if (!vi2c_get_transfer(sbp, transferp, &transfer)) {
+        if (!sb_copy_params(sbp, &transfer, transferp, sizeof transfer)) {
           ectxp->r0 = (uint32_t)CH_RET_EFAULT;
           break;
         }
@@ -288,7 +276,7 @@ void sb_fastc_vio_i2c(sb_class_t *sbp, struct port_extctx *ectxp) {
         msg_t msg;
 
         transferp = (const sb_vi2c_transfer_t *)ectxp->r1;
-        if (!vi2c_get_transfer(sbp, transferp, &transfer)) {
+        if (!sb_copy_params(sbp, &transfer, transferp, sizeof transfer)) {
           ectxp->r0 = (uint32_t)CH_RET_EFAULT;
           break;
         }

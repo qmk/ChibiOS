@@ -84,6 +84,19 @@
 #endif
 
 /**
+ * @brief   Number of path buffer pairs for the sandbox calls.
+ * @details The paths passed by the sandboxes are copied into a pool of path
+ *          buffer pairs, shared by all the sandboxes and separate from the
+ *          VFS one. A call holds a pair while its paths are in use, calls
+ *          finding no free pair wait.
+ * @note    Values above @p VFS_CFG_PATHBUFS_NUM bring no benefit, each call
+ *          also takes a VFS pair.
+ */
+#if !defined(SB_CFG_PATHBUFS_NUM) || defined(__DOXYGEN__)
+#define SB_CFG_PATHBUFS_NUM                 ${doc.SB_CFG_PATHBUFS_NUM!"1"}
+#endif
+
+/**
  * @brief   Enables a breakpoint in RAM-executed programs.
  * @note    This option is only usable during development with an attached
  *          debug, it causes a crash in stand-alone systems.

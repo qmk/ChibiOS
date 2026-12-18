@@ -8181,6 +8181,21 @@ test_assert(vfs_test_api_files[0].disposals == 1U &&
             <code><value>vfs_test_sb_directory_wait();</value></code>
           </step></steps>
         </case>
+        <case>
+          <brief><value>Paths copied from the sandbox memory</value></brief>
+          <description><value>Paths copied from the sandbox memory</value></description>
+          <condition><value /></condition>
+          <various_code>
+            <setup_code><value /></setup_code>
+            <teardown_code><value /></teardown_code>
+            <local_variables><value /></local_variables>
+          </various_code>
+          <steps><step>
+            <description><value>Paths copied from the sandbox memory</value></description>
+            <tags><value /></tags>
+            <code><value>vfs_test_sb_path_copies();</value></code>
+          </step></steps>
+        </case>
       </cases>
     </sequence>
   </sequences>
