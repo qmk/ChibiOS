@@ -68,6 +68,11 @@ reference the bugs of the former SourceForge tracker.
 
 ### Fixed
 
+- [HAL] Serial over USB: the data received before a USB suspend into a
+  buffer not yet full was lost, the receive restarted by `sduWakeupHookI()`
+  since [#180](https://github.com/chibios-upstream/chibios/pull/180)
+  overwrote it. `sduSuspendHookI()` now posts the data already received
+  ([#871](https://github.com/chibios-upstream/chibios/pull/871)).
 - [STM32] USBv1 and USBv2: on a bus suspend the endpoints stayed armed, so
   after the resume a packet could be written into a buffer already returned
   to the application, or a packet of an aborted transfer could be sent. The

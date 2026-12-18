@@ -346,6 +346,9 @@ void sduStop(SerialUSBDriver *sdup) {
  * @details Generates a @p CHN_DISCONNECT event and puts queues in
  *          non-blocking mode, this way the application cannot get stuck
  *          in the middle of an I/O operations.
+ * @note    The suspend terminates the bulk OUT transaction. The data already
+ *          received in its buffer is posted in the input queue, it can be
+ *          read while the device is suspended.
  * @note    If this function is not called from an ISR then an explicit call
  *          to @p osalOsRescheduleS() is necessary afterward.
  *
@@ -354,6 +357,21 @@ void sduStop(SerialUSBDriver *sdup) {
  * @iclass
  */
 void sduSuspendHookI(SerialUSBDriver *sdup) {
+  size_t n;
+
+  /* The USB driver calls this hook before declaring the transactions
+     terminated. The OUT transaction spans a whole buffer, it can already
+     hold some packets, the receive restarted on wakeup would overwrite
+     them.*/
+  if ((sdup->config != NULL) &&
+      usbGetReceiveStatusI(sdup->config->usbp, sdup->config->bulk_out)) {
+    n = usbGetReceiveTransactionSizeX(sdup->config->usbp,
+                                      sdup->config->bulk_out);
+    if (n > (size_t)0) {
+      chnAddFlagsI(sdup, CHN_INPUT_AVAILABLE);
+      ibqPostFullBufferI(&sdup->ibqueue, n);
+    }
+  }
 
   /* Avoiding events spam.*/
   if (bqIsSuspendedX(&sdup->ibqueue) && bqIsSuspendedX(&sdup->obqueue)) {
@@ -390,7 +408,8 @@ void sduWakeupHookI(SerialUSBDriver *sdup) {
      destroying the previously armed OUT transfer, without this call the
      host-to-device direction would remain inactive after wakeup. On ports
      retaining endpoint state across suspend this is harmless, the receive
-     operation is re-armed using the same buffer.*/
+     operation is re-armed on the first free buffer, sduSuspendHookI() has
+     already posted the data received before the suspend.*/
   (void) sdu_start_receive(sdup);
 
   /* Re-arming any pending bulk IN transmit transaction. Suspend clears the
