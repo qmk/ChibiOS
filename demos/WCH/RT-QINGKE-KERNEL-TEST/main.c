@@ -40,8 +40,7 @@
 
 #include "testlog.h"
 
-/* The chip runs at its reset clock frequency. The device-specific
-   portab.h defines HCLK_FREQUENCY.*/
+/* The device-specific portab.h defines the clock used by SysTick.*/
 #define TICK_PERIOD             (HCLK_FREQUENCY / CH_CFG_ST_FREQUENCY)
 #define TICK_MARGIN             16U
 
@@ -81,11 +80,17 @@ volatile struct test_log test_log __attribute__((section(".noinit"), used));
 static char log_line[128];
 static size_t log_line_len;
 
+/* With TEST_COMPACT_LOG each case takes one byte (+/-), followed by
+   one suite result (P/F). Other targets retain the text log.*/
 static bool log_line_is_wanted(void) {
   static const char * const keep[] = {
+#if defined(TEST_COMPACT_LOG)
+    "--- Result: ", "Final result: "
+#else
     "--- Test Case", "--- Result", "=== Test Sequence", "Final result",
     "*** ChibiOS", "*** Compiled", "--- Port Info", "--- Core Variant",
     "--- Compiler", "--- SysTick"
+#endif
   };
   size_t i, j;
 
@@ -96,15 +101,34 @@ static bool log_line_is_wanted(void) {
       }
     }
     if (keep[i][j] == '\0') {
+#if defined(TEST_COMPACT_LOG)
+      /* One case verdict or a terminating suite verdict. Unrecognized
+         verdicts count as failures.*/
+      static const char success[] = "SUCCESS";
+      size_t k;
+      bool passed;
+
+      for (k = 0; (k < sizeof success - 1U) && (j < log_line_len); k++, j++) {
+        if (log_line[j] != success[k]) {
+          break;
+        }
+      }
+      passed = (k == sizeof success - 1U) && (j == log_line_len);
+
+      log_line[0] = (i == 0U) ? (passed ? '+' : '-') : (passed ? 'P' : 'F');
+      log_line_len = 1U;
+#endif
       return true;
     }
   }
+#if !defined(TEST_COMPACT_LOG)
   for (i = 0; i + 4 <= log_line_len; i++) {
     if ((log_line[i] == 'F') && (log_line[i + 1] == 'A') &&
         (log_line[i + 2] == 'I') && (log_line[i + 3] == 'L')) {
       return true;
     }
   }
+#endif
   return false;
 }
 
@@ -131,7 +155,9 @@ static void log_char(uint8_t b) {
       for (i = 0; i < log_line_len; i++) {
         test_log.text[test_log.length++] = log_line[i];
       }
+#if !defined(TEST_COMPACT_LOG)
       test_log.text[test_log.length++] = '\n';
+#endif
     }
     else {
       test_log.dropped++;
@@ -495,6 +521,14 @@ void test_halt_hook(const char *reason) {
  */
 int main(void) {
   uint32_t i;
+
+#if defined(TEST_CHIP_MATCH)
+  if (!TEST_CHIP_MATCH()) {
+    test_log.magic = 0U;
+    while (true) {
+    }
+  }
+#endif
 
   test_log.status       = 0U;
   test_log.rt_failed    = 0U;

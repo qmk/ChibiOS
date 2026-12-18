@@ -22,6 +22,11 @@ ifneq ($(USE_LDOPT),)
   LDOPT := $(LDOPT),$(USE_LDOPT)
 endif
 
+# Startup-specific linker options
+ifneq ($(STARTUPLDOPT),)
+  LDOPT := $(LDOPT),$(STARTUPLDOPT)
+endif
+
 # Link time optimizations
 ifneq ($(USE_LTO),no)
   ifeq ($(USE_LTO),yes)

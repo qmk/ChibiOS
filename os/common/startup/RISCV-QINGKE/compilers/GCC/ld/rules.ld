@@ -118,7 +118,7 @@ SECTIONS
 
     /* Small data section for linker relaxation.
        NOTE: Data copy symbols start here so CRT0 copies both .sdata
-       and .data from flash to RAM. */
+       and .data, including any following RAM code, from flash to RAM. */
     .sdata : ALIGN(4)
     {
         __global_pointer$ = . + 0x800;
@@ -141,19 +141,32 @@ SECTIONS
         *(.data)
         *(.data.*)
         *(.gnu.linkonce.d.*)
-        *(.ramtext)
         . = ALIGN(4);
-        PROVIDE(_edata = .);
-        __data_end__ = .;
+        __data_end__ = SIZEOF(.ramtext) ? ADDR(.ramtext) + SIZEOF(.ramtext) : .;
+        PROVIDE(_edata = __data_end__);
     } > DATA_RAM AT > DATA_RAM_LMA
 
-    /* CRT0 copies .sdata and .data with one loop, their spacing must be the
+    /* Executable RAM is copied in the same pass as initialized data. */
+    .ramtext : ALIGN_WITH_INPUT
+    {
+        *(.ramtext)
+        . = ALIGN(4);
+    } > DATA_RAM AT > DATA_RAM_LMA
+
+    /* CRT0 copies all three sections with one loop, their spacing must be the
        same in the load image and in RAM.*/
-    ASSERT((LOADADDR(.data) - LOADADDR(.sdata)) == (ADDR(.data) - ADDR(.sdata)),
+    ASSERT(!SIZEOF(.data) ||
+           (LOADADDR(.data) - LOADADDR(.sdata)) == (ADDR(.data) - ADDR(.sdata)),
            "initialized data sections are not contiguous in the load image")
 
-    /* Uninitialized data (BSS) - .sbss must be included so crt0 clears it */
-    .bss (NOLOAD) : ALIGN(4)
+    ASSERT(!SIZEOF(.ramtext) ||
+           (LOADADDR(.ramtext) - LOADADDR(.sdata)) == (ADDR(.ramtext) - ADDR(.sdata)),
+           "RAM code is not contiguous with the initialized data")
+
+    /* BSS has no flash image. Give it its own RAM load address so ld
+       cannot merge it with preceding executable .ramtext in a RWX segment.
+       Include .sbss so crt0 clears it too. */
+    .bss (NOLOAD) : AT(ADDR(.bss)) ALIGN(4)
     {
         __bss_base__ = .;
         *(.sbss)
