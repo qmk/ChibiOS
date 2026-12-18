@@ -139,11 +139,15 @@ gpt_lld_driver_fields;]]></verbatim>
 ]]></implementation>
           </dispose>
           <regular>
-            <method name="gptChangeIntervalI" ctype="void">
+            <method name="gptChangeIntervalI" ctype="msg_t">
               <brief>Changes the interval of GPT peripheral.</brief>
               <param name="interval" ctype="gptcnt_t" dir="in">
                 New cycle time in timer ticks.
               </param>
+              <return>The operation status.</return>
+              <retval value="HAL_RET_SUCCESS">If the operation succeeded.</retval>
+              <retval value="HAL_RET_INV_ARG">If the interval cannot be
+                used by the timer.</retval>
               <iclass />
               <implementation><![CDATA[
 
@@ -151,58 +155,87 @@ chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == GPT_CONTINUOUS, "invalid state");
 
-gpt_lld_change_interval(self, interval);]]></implementation>
+return gpt_lld_change_interval(self, interval);]]></implementation>
             </method>
-            <method name="gptChangeInterval" ctype="void">
+            <method name="gptChangeInterval" ctype="msg_t">
               <brief>Changes the interval of GPT peripheral.</brief>
               <param name="interval" ctype="gptcnt_t" dir="in">
                 New cycle time in timer ticks.
               </param>
+              <return>The operation status.</return>
+              <retval value="HAL_RET_SUCCESS">If the operation succeeded.</retval>
+              <retval value="HAL_RET_INV_ARG">If the interval cannot be
+                used by the timer.</retval>
               <api />
               <implementation><![CDATA[
+msg_t msg;
 
 chDbgCheck(self != NULL);
 
 chSysLock();
-gptChangeIntervalI(self, interval);
-chSysUnlock();]]></implementation>
+msg = gptChangeIntervalI(self, interval);
+chSysUnlock();
+
+return msg;]]></implementation>
             </method>
-            <method name="gptStartContinuousI" ctype="void">
+            <method name="gptStartContinuousI" ctype="msg_t">
               <brief>Starts the timer in continuous mode.</brief>
               <param name="interval" ctype="gptcnt_t" dir="in">
                 Period in ticks.
               </param>
+              <return>The operation status.</return>
+              <retval value="HAL_RET_SUCCESS">If the operation succeeded.</retval>
+              <retval value="HAL_RET_INV_ARG">If the interval cannot be
+                used by the timer.</retval>
               <iclass />
               <implementation><![CDATA[
+msg_t msg;
 
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
 self->state = GPT_CONTINUOUS;
-gpt_lld_start_timer(self, interval);]]></implementation>
+msg = gpt_lld_start_timer(self, interval);
+if (msg != HAL_RET_SUCCESS) {
+  self->state = HAL_DRV_STATE_READY;
+}
+
+return msg;]]></implementation>
             </method>
-            <method name="gptStartContinuous" ctype="void">
+            <method name="gptStartContinuous" ctype="msg_t">
               <brief>Starts the timer in continuous mode.</brief>
               <param name="interval" ctype="gptcnt_t" dir="in">
                 Period in ticks.
               </param>
+              <return>The operation status.</return>
+              <retval value="HAL_RET_SUCCESS">If the operation succeeded.</retval>
+              <retval value="HAL_RET_INV_ARG">If the interval cannot be
+                used by the timer.</retval>
               <api />
               <implementation><![CDATA[
+msg_t msg;
 
 chDbgCheck(self != NULL);
 
 chSysLock();
-gptStartContinuousI(self, interval);
-chSysUnlock();]]></implementation>
+msg = gptStartContinuousI(self, interval);
+chSysUnlock();
+
+return msg;]]></implementation>
             </method>
-            <method name="gptStartOneShotI" ctype="void">
+            <method name="gptStartOneShotI" ctype="msg_t">
               <brief>Starts the timer in one-shot mode.</brief>
               <param name="interval" ctype="gptcnt_t" dir="in">
                 Time interval in ticks.
               </param>
+              <return>The operation status.</return>
+              <retval value="HAL_RET_SUCCESS">If the operation succeeded.</retval>
+              <retval value="HAL_RET_INV_ARG">If the interval cannot be
+                used by the timer.</retval>
               <iclass />
               <implementation><![CDATA[
+msg_t msg;
 
 chDbgCheckClassI();
 chDbgCheck(self != NULL);
@@ -210,21 +243,33 @@ chDbgAssert(drvGetCallbackX(self) != NULL, "callback not set");
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
 self->state = GPT_ONESHOT;
-gpt_lld_start_timer(self, interval);]]></implementation>
+msg = gpt_lld_start_timer(self, interval);
+if (msg != HAL_RET_SUCCESS) {
+  self->state = HAL_DRV_STATE_READY;
+}
+
+return msg;]]></implementation>
             </method>
-            <method name="gptStartOneShot" ctype="void">
+            <method name="gptStartOneShot" ctype="msg_t">
               <brief>Starts the timer in one-shot mode.</brief>
               <param name="interval" ctype="gptcnt_t" dir="in">
                 Time interval in ticks.
               </param>
+              <return>The operation status.</return>
+              <retval value="HAL_RET_SUCCESS">If the operation succeeded.</retval>
+              <retval value="HAL_RET_INV_ARG">If the interval cannot be
+                used by the timer.</retval>
               <api />
               <implementation><![CDATA[
+msg_t msg;
 
 chDbgCheck(self != NULL);
 
 chSysLock();
-gptStartOneShotI(self, interval);
-chSysUnlock();]]></implementation>
+msg = gptStartOneShotI(self, interval);
+chSysUnlock();
+
+return msg;]]></implementation>
             </method>
             <method name="gptStopTimerI" ctype="void">
               <brief>Stops the timer.</brief>
@@ -253,20 +298,24 @@ chSysLock();
 gptStopTimerI(self);
 chSysUnlock();]]></implementation>
             </method>
-            <method name="gptPolledDelayX" ctype="void">
+            <method name="gptPolledDelayX" ctype="msg_t">
               <brief>Starts the timer in one-shot mode and waits for completion.</brief>
               <note>This is a busy-wait that does not take the OS lock nor
                 deschedule, so it is safe to call from any context.</note>
               <param name="interval" ctype="gptcnt_t" dir="in">
                 Time interval in ticks.
               </param>
+              <return>The operation status.</return>
+              <retval value="HAL_RET_SUCCESS">If the operation succeeded.</retval>
+              <retval value="HAL_RET_INV_ARG">If the interval cannot be
+                used by the timer.</retval>
               <xclass />
               <implementation><![CDATA[
 
 chDbgCheck(self != NULL);
 chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
-gpt_lld_polled_delay(self, interval);]]></implementation>
+return gpt_lld_polled_delay(self, interval);]]></implementation>
             </method>
           </regular>
           <inline>

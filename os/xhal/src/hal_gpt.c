@@ -215,17 +215,20 @@ const struct hal_gpt_driver_vmt __hal_gpt_driver_vmt = {
  *
  * @param[in,out] ip            Pointer to a @p hal_gpt_driver_c instance.
  * @param[in]     interval      New cycle time in timer ticks.
+ * @return                      The operation status.
+ * @retval HAL_RET_SUCCESS      If the operation succeeded.
+ * @retval HAL_RET_INV_ARG      If the interval cannot be used by the timer.
  *
  * @iclass
  */
-void gptChangeIntervalI(void *ip, gptcnt_t interval) {
+msg_t gptChangeIntervalI(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
 
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == GPT_CONTINUOUS, "invalid state");
 
-  gpt_lld_change_interval(self, interval);
+  return gpt_lld_change_interval(self, interval);
 }
 
 /**
@@ -233,17 +236,23 @@ void gptChangeIntervalI(void *ip, gptcnt_t interval) {
  *
  * @param[in,out] ip            Pointer to a @p hal_gpt_driver_c instance.
  * @param[in]     interval      New cycle time in timer ticks.
+ * @return                      The operation status.
+ * @retval HAL_RET_SUCCESS      If the operation succeeded.
+ * @retval HAL_RET_INV_ARG      If the interval cannot be used by the timer.
  *
  * @api
  */
-void gptChangeInterval(void *ip, gptcnt_t interval) {
+msg_t gptChangeInterval(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+  msg_t msg;
 
   chDbgCheck(self != NULL);
 
   chSysLock();
-  gptChangeIntervalI(self, interval);
+  msg = gptChangeIntervalI(self, interval);
   chSysUnlock();
+
+  return msg;
 }
 
 /**
@@ -251,18 +260,27 @@ void gptChangeInterval(void *ip, gptcnt_t interval) {
  *
  * @param[in,out] ip            Pointer to a @p hal_gpt_driver_c instance.
  * @param[in]     interval      Period in ticks.
+ * @return                      The operation status.
+ * @retval HAL_RET_SUCCESS      If the operation succeeded.
+ * @retval HAL_RET_INV_ARG      If the interval cannot be used by the timer.
  *
  * @iclass
  */
-void gptStartContinuousI(void *ip, gptcnt_t interval) {
+msg_t gptStartContinuousI(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+  msg_t msg;
 
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
   self->state = GPT_CONTINUOUS;
-  gpt_lld_start_timer(self, interval);
+  msg = gpt_lld_start_timer(self, interval);
+  if (msg != HAL_RET_SUCCESS) {
+    self->state = HAL_DRV_STATE_READY;
+  }
+
+  return msg;
 }
 
 /**
@@ -270,17 +288,23 @@ void gptStartContinuousI(void *ip, gptcnt_t interval) {
  *
  * @param[in,out] ip            Pointer to a @p hal_gpt_driver_c instance.
  * @param[in]     interval      Period in ticks.
+ * @return                      The operation status.
+ * @retval HAL_RET_SUCCESS      If the operation succeeded.
+ * @retval HAL_RET_INV_ARG      If the interval cannot be used by the timer.
  *
  * @api
  */
-void gptStartContinuous(void *ip, gptcnt_t interval) {
+msg_t gptStartContinuous(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+  msg_t msg;
 
   chDbgCheck(self != NULL);
 
   chSysLock();
-  gptStartContinuousI(self, interval);
+  msg = gptStartContinuousI(self, interval);
   chSysUnlock();
+
+  return msg;
 }
 
 /**
@@ -288,11 +312,15 @@ void gptStartContinuous(void *ip, gptcnt_t interval) {
  *
  * @param[in,out] ip            Pointer to a @p hal_gpt_driver_c instance.
  * @param[in]     interval      Time interval in ticks.
+ * @return                      The operation status.
+ * @retval HAL_RET_SUCCESS      If the operation succeeded.
+ * @retval HAL_RET_INV_ARG      If the interval cannot be used by the timer.
  *
  * @iclass
  */
-void gptStartOneShotI(void *ip, gptcnt_t interval) {
+msg_t gptStartOneShotI(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+  msg_t msg;
 
   chDbgCheckClassI();
   chDbgCheck(self != NULL);
@@ -300,7 +328,12 @@ void gptStartOneShotI(void *ip, gptcnt_t interval) {
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
   self->state = GPT_ONESHOT;
-  gpt_lld_start_timer(self, interval);
+  msg = gpt_lld_start_timer(self, interval);
+  if (msg != HAL_RET_SUCCESS) {
+    self->state = HAL_DRV_STATE_READY;
+  }
+
+  return msg;
 }
 
 /**
@@ -308,17 +341,23 @@ void gptStartOneShotI(void *ip, gptcnt_t interval) {
  *
  * @param[in,out] ip            Pointer to a @p hal_gpt_driver_c instance.
  * @param[in]     interval      Time interval in ticks.
+ * @return                      The operation status.
+ * @retval HAL_RET_SUCCESS      If the operation succeeded.
+ * @retval HAL_RET_INV_ARG      If the interval cannot be used by the timer.
  *
  * @api
  */
-void gptStartOneShot(void *ip, gptcnt_t interval) {
+msg_t gptStartOneShot(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
+  msg_t msg;
 
   chDbgCheck(self != NULL);
 
   chSysLock();
-  gptStartOneShotI(self, interval);
+  msg = gptStartOneShotI(self, interval);
   chSysUnlock();
+
+  return msg;
 }
 
 /**
@@ -367,16 +406,19 @@ void gptStopTimer(void *ip) {
  *
  * @param[in,out] ip            Pointer to a @p hal_gpt_driver_c instance.
  * @param[in]     interval      Time interval in ticks.
+ * @return                      The operation status.
+ * @retval HAL_RET_SUCCESS      If the operation succeeded.
+ * @retval HAL_RET_INV_ARG      If the interval cannot be used by the timer.
  *
  * @xclass
  */
-void gptPolledDelayX(void *ip, gptcnt_t interval) {
+msg_t gptPolledDelayX(void *ip, gptcnt_t interval) {
   hal_gpt_driver_c *self = (hal_gpt_driver_c *)ip;
 
   chDbgCheck(self != NULL);
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
-  gpt_lld_polled_delay(self, interval);
+  return gpt_lld_polled_delay(self, interval);
 }
 /** @} */
 

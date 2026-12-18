@@ -837,7 +837,8 @@ static inline msg_t vgptSetCallback(uint32_t unit, bool enable) {
  *
  * @param[in] unit      VIO GPT unit
  * @param[in] interval  period in timer ticks, zero is not allowed
- * @return              The operation status.
+ * @return              The operation status, @p HAL_RET_INV_ARG if
+ *                      the host timer cannot use the interval.
  */
 static inline msg_t vgptStartContinuous(uint32_t unit, uint32_t interval) {
 
@@ -851,7 +852,8 @@ static inline msg_t vgptStartContinuous(uint32_t unit, uint32_t interval) {
  *
  * @param[in] unit      VIO GPT unit
  * @param[in] interval  time interval in timer ticks, zero is not allowed
- * @return              The operation status.
+ * @return              The operation status, @p HAL_RET_INV_ARG if
+ *                      the host timer cannot use the interval.
  */
 static inline msg_t vgptStartOneShot(uint32_t unit, uint32_t interval) {
 
@@ -877,7 +879,8 @@ static inline msg_t vgptStopTimer(uint32_t unit) {
  *
  * @param[in] unit      VIO GPT unit
  * @param[in] interval  new period in timer ticks, zero is not allowed
- * @return              The operation status.
+ * @return              The operation status, @p HAL_RET_INV_ARG if
+ *                      the host timer cannot use the interval.
  */
 static inline msg_t vgptChangeInterval(uint32_t unit, uint32_t interval) {
 
@@ -892,7 +895,8 @@ static inline msg_t vgptChangeInterval(uint32_t unit, uint32_t interval) {
  *
  * @param[in] unit      VIO GPT unit
  * @param[in] interval  time interval in timer ticks, zero is not allowed
- * @return              The operation status.
+ * @return              The operation status, @p HAL_RET_INV_ARG if
+ *                      the host timer cannot use the interval.
  */
 static inline msg_t vgptPolledDelay(uint32_t unit, uint32_t interval) {
 

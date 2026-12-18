@@ -287,15 +287,15 @@ extern "C" {
   const void *__gpt_setcfg_impl(void *ip, const void *config);
   const void *__gpt_selcfg_impl(void *ip, unsigned cfgnum);
   void __gpt_oncbset_impl(void *ip, drv_cb_t cb);
-  void gptChangeIntervalI(void *ip, gptcnt_t interval);
-  void gptChangeInterval(void *ip, gptcnt_t interval);
-  void gptStartContinuousI(void *ip, gptcnt_t interval);
-  void gptStartContinuous(void *ip, gptcnt_t interval);
-  void gptStartOneShotI(void *ip, gptcnt_t interval);
-  void gptStartOneShot(void *ip, gptcnt_t interval);
+  msg_t gptChangeIntervalI(void *ip, gptcnt_t interval);
+  msg_t gptChangeInterval(void *ip, gptcnt_t interval);
+  msg_t gptStartContinuousI(void *ip, gptcnt_t interval);
+  msg_t gptStartContinuous(void *ip, gptcnt_t interval);
+  msg_t gptStartOneShotI(void *ip, gptcnt_t interval);
+  msg_t gptStartOneShot(void *ip, gptcnt_t interval);
   void gptStopTimerI(void *ip);
   void gptStopTimer(void *ip);
-  void gptPolledDelayX(void *ip, gptcnt_t interval);
+  msg_t gptPolledDelayX(void *ip, gptcnt_t interval);
   /* Regular functions.*/
   void gptInit(void);
 #ifdef __cplusplus

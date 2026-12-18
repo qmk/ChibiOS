@@ -30,6 +30,13 @@
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
 
+/**
+ * @brief   Longest interval of a timer, in ticks.
+ * @note    The auto-reload register holds the interval minus one.
+ */
+#define GPT_MAX_INTERVAL(is32bits)                                          \
+  ((is32bits) ? (gptcnt_t)0xFFFFFFFFU : (gptcnt_t)0x10000U)
+
 static const hal_gpt_config_t gpt_default_config = {
   .frequency = GPT_DEFAULT_FREQUENCY,
   .cr2       = 0U,
@@ -208,6 +215,24 @@ hal_gpt_driver_c GPTD22;
 /* Driver local functions.                                                   */
 /*===========================================================================*/
 
+/**
+ * @brief   Checks an interval against the limits of the timer.
+ * @note    Intervals 0 and 1 cannot be used, the counter does not run
+ *          with an auto-reload value of zero.
+ *
+ * @param[in] gptp      pointer to the @p hal_gpt_driver_c object
+ * @param[in] interval  interval in ticks
+ * @return              The check result.
+ * @retval true         if the timer can use the interval.
+ * @retval false        if the interval is out of range.
+ */
+static bool gpt_is_valid_interval(hal_gpt_driver_c *gptp,
+                                  gptcnt_t interval) {
+
+  return (bool)((interval >= (gptcnt_t)2) &&
+                (interval <= gptp->maxinterval));
+}
+
 /*===========================================================================*/
 /* Driver exported functions.                                                */
 /*===========================================================================*/
@@ -221,101 +246,121 @@ void gpt_lld_init(void) {
 
 #if STM32_GPT_USE_TIM1
   GPTD1.tim = STM32_TIM1;
+  GPTD1.maxinterval = GPT_MAX_INTERVAL(STM32_TIM1_IS_32BITS);
   gptObjectInit(&GPTD1);
 #endif
 
 #if STM32_GPT_USE_TIM2
   GPTD2.tim = STM32_TIM2;
+  GPTD2.maxinterval = GPT_MAX_INTERVAL(STM32_TIM2_IS_32BITS);
   gptObjectInit(&GPTD2);
 #endif
 
 #if STM32_GPT_USE_TIM3
   GPTD3.tim = STM32_TIM3;
+  GPTD3.maxinterval = GPT_MAX_INTERVAL(STM32_TIM3_IS_32BITS);
   gptObjectInit(&GPTD3);
 #endif
 
 #if STM32_GPT_USE_TIM4
   GPTD4.tim = STM32_TIM4;
+  GPTD4.maxinterval = GPT_MAX_INTERVAL(STM32_TIM4_IS_32BITS);
   gptObjectInit(&GPTD4);
 #endif
 
 #if STM32_GPT_USE_TIM5
   GPTD5.tim = STM32_TIM5;
+  GPTD5.maxinterval = GPT_MAX_INTERVAL(STM32_TIM5_IS_32BITS);
   gptObjectInit(&GPTD5);
 #endif
 
 #if STM32_GPT_USE_TIM6
   GPTD6.tim = STM32_TIM6;
+  GPTD6.maxinterval = GPT_MAX_INTERVAL(STM32_TIM6_IS_32BITS);
   gptObjectInit(&GPTD6);
 #endif
 
 #if STM32_GPT_USE_TIM7
   GPTD7.tim = STM32_TIM7;
+  GPTD7.maxinterval = GPT_MAX_INTERVAL(STM32_TIM7_IS_32BITS);
   gptObjectInit(&GPTD7);
 #endif
 
 #if STM32_GPT_USE_TIM8
   GPTD8.tim = STM32_TIM8;
+  GPTD8.maxinterval = GPT_MAX_INTERVAL(STM32_TIM8_IS_32BITS);
   gptObjectInit(&GPTD8);
 #endif
 
 #if STM32_GPT_USE_TIM9
   GPTD9.tim = STM32_TIM9;
+  GPTD9.maxinterval = GPT_MAX_INTERVAL(STM32_TIM9_IS_32BITS);
   gptObjectInit(&GPTD9);
 #endif
 
 #if STM32_GPT_USE_TIM10
   GPTD10.tim = STM32_TIM10;
+  GPTD10.maxinterval = GPT_MAX_INTERVAL(STM32_TIM10_IS_32BITS);
   gptObjectInit(&GPTD10);
 #endif
 
 #if STM32_GPT_USE_TIM11
   GPTD11.tim = STM32_TIM11;
+  GPTD11.maxinterval = GPT_MAX_INTERVAL(STM32_TIM11_IS_32BITS);
   gptObjectInit(&GPTD11);
 #endif
 
 #if STM32_GPT_USE_TIM12
   GPTD12.tim = STM32_TIM12;
+  GPTD12.maxinterval = GPT_MAX_INTERVAL(STM32_TIM12_IS_32BITS);
   gptObjectInit(&GPTD12);
 #endif
 
 #if STM32_GPT_USE_TIM13
   GPTD13.tim = STM32_TIM13;
+  GPTD13.maxinterval = GPT_MAX_INTERVAL(STM32_TIM13_IS_32BITS);
   gptObjectInit(&GPTD13);
 #endif
 
 #if STM32_GPT_USE_TIM14
   GPTD14.tim = STM32_TIM14;
+  GPTD14.maxinterval = GPT_MAX_INTERVAL(STM32_TIM14_IS_32BITS);
   gptObjectInit(&GPTD14);
 #endif
 
 #if STM32_GPT_USE_TIM15
   GPTD15.tim = STM32_TIM15;
+  GPTD15.maxinterval = GPT_MAX_INTERVAL(STM32_TIM15_IS_32BITS);
   gptObjectInit(&GPTD15);
 #endif
 
 #if STM32_GPT_USE_TIM16
   GPTD16.tim = STM32_TIM16;
+  GPTD16.maxinterval = GPT_MAX_INTERVAL(STM32_TIM16_IS_32BITS);
   gptObjectInit(&GPTD16);
 #endif
 
 #if STM32_GPT_USE_TIM17
   GPTD17.tim = STM32_TIM17;
+  GPTD17.maxinterval = GPT_MAX_INTERVAL(STM32_TIM17_IS_32BITS);
   gptObjectInit(&GPTD17);
 #endif
 
 #if STM32_GPT_USE_TIM20
   GPTD20.tim = STM32_TIM20;
+  GPTD20.maxinterval = GPT_MAX_INTERVAL(STM32_TIM20_IS_32BITS);
   gptObjectInit(&GPTD20);
 #endif
 
 #if STM32_GPT_USE_TIM21
   GPTD21.tim = STM32_TIM21;
+  GPTD21.maxinterval = GPT_MAX_INTERVAL(STM32_TIM21_IS_32BITS);
   gptObjectInit(&GPTD21);
 #endif
 
 #if STM32_GPT_USE_TIM22
   GPTD22.tim = STM32_TIM22;
+  GPTD22.maxinterval = GPT_MAX_INTERVAL(STM32_TIM22_IS_32BITS);
   gptObjectInit(&GPTD22);
 #endif
 }
@@ -780,16 +825,21 @@ void gpt_lld_set_callback(hal_gpt_driver_c *gptp, drv_cb_t cb) {
 
 /**
  * @brief   Starts the timer in continuous mode.
- * @note    Interval values 0 and 1 are invalid on this architecture.
  *
  * @param[in] gptp      pointer to the @p hal_gpt_driver_c object
  * @param[in] interval  period in ticks
+ * @return              The operation status.
+ * @retval HAL_RET_SUCCESS  if the operation succeeded.
+ * @retval HAL_RET_INV_ARG  if the interval is 0 or 1, or above 0x10000
+ *                          on a 16-bit timer.
  *
  * @notapi
  */
-void gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t interval) {
+msg_t gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t interval) {
 
-  chDbgAssert(interval > (gptcnt_t)0, "invalid interval");
+  if (!gpt_is_valid_interval(gptp, interval)) {
+    return HAL_RET_INV_ARG;
+  }
 
   gptp->tim->ARR = (uint32_t)(interval - 1U);
   gptp->tim->EGR = STM32_TIM_EGR_UG;
@@ -802,6 +852,35 @@ void gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t interval) {
   }
   gptp->tim->CR1 = STM32_TIM_CR1_ARPE | STM32_TIM_CR1_URS |
                    STM32_TIM_CR1_CEN;
+
+  return HAL_RET_SUCCESS;
+}
+
+/**
+ * @brief   Changes the interval of GPT peripheral.
+ * @details This function changes the interval of a running GPT unit.
+ * @pre     The GPT unit must be running in continuous mode.
+ * @post    The GPT unit interval is changed to the new value.
+ * @note    The function has effect at the next cycle start.
+ *
+ * @param[in] gptp      pointer to the @p hal_gpt_driver_c object
+ * @param[in] interval  new cycle time in timer ticks
+ * @return              The operation status.
+ * @retval HAL_RET_SUCCESS  if the operation succeeded.
+ * @retval HAL_RET_INV_ARG  if the interval is 0 or 1, or above 0x10000
+ *                          on a 16-bit timer.
+ *
+ * @notapi
+ */
+msg_t gpt_lld_change_interval(hal_gpt_driver_c *gptp, gptcnt_t interval) {
+
+  if (!gpt_is_valid_interval(gptp, interval)) {
+    return HAL_RET_INV_ARG;
+  }
+
+  gptp->tim->ARR = (uint32_t)(interval - 1U);
+
+  return HAL_RET_SUCCESS;
 }
 
 /**
@@ -823,16 +902,21 @@ void gpt_lld_stop_timer(hal_gpt_driver_c *gptp) {
  * @details This function specifically polls the timer waiting for completion
  *          in order to not have extra delays caused by interrupt servicing,
  *          this function is only recommended for short delays.
- * @note    Interval values 0 and 1 are invalid on this architecture.
  *
  * @param[in] gptp      pointer to the @p hal_gpt_driver_c object
  * @param[in] interval  time interval in ticks
+ * @return              The operation status.
+ * @retval HAL_RET_SUCCESS  if the operation succeeded.
+ * @retval HAL_RET_INV_ARG  if the interval is 0 or 1, or above 0x10000
+ *                          on a 16-bit timer.
  *
  * @notapi
  */
-void gpt_lld_polled_delay(hal_gpt_driver_c *gptp, gptcnt_t interval) {
+msg_t gpt_lld_polled_delay(hal_gpt_driver_c *gptp, gptcnt_t interval) {
 
-  chDbgAssert(interval > (gptcnt_t)0, "invalid interval");
+  if (!gpt_is_valid_interval(gptp, interval)) {
+    return HAL_RET_INV_ARG;
+  }
 
   gptp->tim->CR1 = STM32_TIM_CR1_UDIS;
   gptp->tim->ARR = (uint32_t)(interval - 1U);
@@ -843,6 +927,8 @@ void gpt_lld_polled_delay(hal_gpt_driver_c *gptp, gptcnt_t interval) {
   while ((gptp->tim->SR & STM32_TIM_SR_UIF) == 0U) {
   }
   gptp->tim->SR = 0U;
+
+  return HAL_RET_SUCCESS;
 }
 
 /**

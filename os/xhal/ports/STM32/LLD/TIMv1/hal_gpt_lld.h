@@ -571,26 +571,12 @@
 
 #define gpt_lld_driver_fields                                               \
   uint32_t                  clock;                                          \
-  stm32_tim_t               *tim
+  stm32_tim_t               *tim;                                           \
+  gptcnt_t                  maxinterval
 
 /*===========================================================================*/
 /* Driver macros.                                                            */
 /*===========================================================================*/
-
-/**
- * @brief   Changes the interval of GPT peripheral.
- * @details This function changes the interval of a running GPT unit.
- * @pre     The GPT unit must be running in continuous mode.
- * @post    The GPT unit interval is changed to the new value.
- * @note    The function has effect at the next cycle start.
- *
- * @param[in] gptp      pointer to a @p hal_gpt_driver_c object
- * @param[in] interval  new cycle time in timer ticks
- *
- * @notapi
- */
-#define gpt_lld_change_interval(gptp, interval)                             \
-  ((gptp)->tim->ARR = (uint32_t)((interval) - 1U))
 
 /**
  * @brief   Returns the interval of GPT peripheral.
@@ -721,9 +707,10 @@ extern "C" {
   const hal_gpt_config_t *gpt_lld_selcfg(hal_gpt_driver_c *gptp,
                                          unsigned cfgnum);
   void gpt_lld_set_callback(hal_gpt_driver_c *gptp, drv_cb_t cb);
-  void gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t period);
+  msg_t gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t interval);
+  msg_t gpt_lld_change_interval(hal_gpt_driver_c *gptp, gptcnt_t interval);
   void gpt_lld_stop_timer(hal_gpt_driver_c *gptp);
-  void gpt_lld_polled_delay(hal_gpt_driver_c *gptp, gptcnt_t interval);
+  msg_t gpt_lld_polled_delay(hal_gpt_driver_c *gptp, gptcnt_t interval);
   void gpt_lld_serve_interrupt(hal_gpt_driver_c *gptp);
 #ifdef __cplusplus
 }

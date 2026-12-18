@@ -37,7 +37,8 @@ static uint8_t txbuf[32];
 #define ADC_LINEAR_DEPTH                    1U
 #define ADC_STREAM_DEPTH                    8U
 #define ADC_STREAM_TIMEOUT                  TIME_MS2I(2000)
-#define ADC_GPT_TRIGGER_PERIOD              100000U
+/* In ticks of the host GPT unit, a 16-bit timer clocked at 1MHz.*/
+#define ADC_GPT_TRIGGER_PERIOD              50000U
 
 /* DMA-accessed by the host side, must reside in the coherent region.*/
 static SB_NOCACHE adcsample_t adc_linear_samples[ADC_CHANNELS * ADC_LINEAR_DEPTH];
@@ -122,8 +123,14 @@ static void adc_stream(xshell_t *xshp) {
     return;
   }
 
+  msg = gptStartContinuous(&GPTD1, ADC_GPT_TRIGGER_PERIOD);
+  if (msg != HAL_RET_SUCCESS) {
+    adcStopConversion(&ADCD1);
+    chprintf(xshp->stream, "GPT start failed (%d)" XSHELL_NEWLINE_STR, msg);
+    return;
+  }
+
   chprintf(xshp->stream, "Streaming, press any key to stop" XSHELL_NEWLINE_STR);
-  gptStartContinuous(&GPTD1, ADC_GPT_TRIGGER_PERIOD);
 
   state = HAL_DRV_STATE_HALF;
   while (!adc_stop_requested(xshp)) {

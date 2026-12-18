@@ -231,16 +231,20 @@ void gpt_lld_set_callback(hal_gpt_driver_c *gptp, drv_cb_t cb) {
  *
  * @param[in] gptp      pointer to the @p hal_gpt_driver_c object
  * @param[in] interval  new cycle time in timer ticks
+ * @return              The operation status returned by the host.
  *
  * @notapi
  */
-void gpt_lld_change_interval_impl(hal_gpt_driver_c *gptp,
-                                  gptcnt_t interval) {
+msg_t gpt_lld_change_interval_impl(hal_gpt_driver_c *gptp,
+                                   gptcnt_t interval) {
   msg_t msg;
 
   msg = vgptChangeInterval(gptp->nvgpt, (uint32_t)interval);
-  chDbgAssert(msg == HAL_RET_SUCCESS, "unexpected failure");
-  gptp->interval = interval;
+  if (msg == HAL_RET_SUCCESS) {
+    gptp->interval = interval;
+  }
+
+  return msg;
 }
 
 /**
@@ -261,10 +265,11 @@ gptcnt_t gpt_lld_get_counter_impl(hal_gpt_driver_c *gptp) {
  *
  * @param[in] gptp      pointer to the @p hal_gpt_driver_c object
  * @param[in] interval  period in ticks
+ * @return              The operation status returned by the host.
  *
  * @notapi
  */
-void gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t interval) {
+msg_t gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t interval) {
   msg_t msg;
 
   if (gptp->state == GPT_CONTINUOUS) {
@@ -274,8 +279,11 @@ void gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t interval) {
     chDbgAssert(gptp->state == GPT_ONESHOT, "invalid state");
     msg = vgptStartOneShot(gptp->nvgpt, (uint32_t)interval);
   }
-  chDbgAssert(msg == HAL_RET_SUCCESS, "unexpected failure");
-  gptp->interval = interval;
+  if (msg == HAL_RET_SUCCESS) {
+    gptp->interval = interval;
+  }
+
+  return msg;
 }
 
 /**
@@ -298,14 +306,13 @@ void gpt_lld_stop_timer(hal_gpt_driver_c *gptp) {
  *
  * @param[in] gptp      pointer to the @p hal_gpt_driver_c object
  * @param[in] interval  time interval in ticks
+ * @return              The operation status returned by the host.
  *
  * @notapi
  */
-void gpt_lld_polled_delay(hal_gpt_driver_c *gptp, gptcnt_t interval) {
-  msg_t msg;
+msg_t gpt_lld_polled_delay(hal_gpt_driver_c *gptp, gptcnt_t interval) {
 
-  msg = vgptPolledDelay(gptp->nvgpt, (uint32_t)interval);
-  chDbgAssert(msg == HAL_RET_SUCCESS, "unexpected failure");
+  return vgptPolledDelay(gptp->nvgpt, (uint32_t)interval);
 }
 
 #endif /* HAL_USE_GPT */

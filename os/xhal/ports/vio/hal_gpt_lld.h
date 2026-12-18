@@ -96,6 +96,7 @@
  *
  * @param[in] gptp      pointer to a @p hal_gpt_driver_c object
  * @param[in] interval  new cycle time in timer ticks
+ * @return              The operation status returned by the host.
  *
  * @notapi
  */
@@ -141,12 +142,12 @@ extern "C" {
   const hal_gpt_config_t *gpt_lld_selcfg(hal_gpt_driver_c *gptp,
                                          unsigned cfgnum);
   void gpt_lld_set_callback(hal_gpt_driver_c *gptp, drv_cb_t cb);
-  void gpt_lld_change_interval_impl(hal_gpt_driver_c *gptp,
-                                    gptcnt_t interval);
+  msg_t gpt_lld_change_interval_impl(hal_gpt_driver_c *gptp,
+                                     gptcnt_t interval);
   gptcnt_t gpt_lld_get_counter_impl(hal_gpt_driver_c *gptp);
-  void gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t interval);
+  msg_t gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t interval);
   void gpt_lld_stop_timer(hal_gpt_driver_c *gptp);
-  void gpt_lld_polled_delay(hal_gpt_driver_c *gptp, gptcnt_t interval);
+  msg_t gpt_lld_polled_delay(hal_gpt_driver_c *gptp, gptcnt_t interval);
 #ifdef __cplusplus
 }
 #endif

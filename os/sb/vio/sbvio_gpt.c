@@ -207,8 +207,7 @@ void sb_fastc_vio_gpt(sb_class_t *sbp, struct port_extctx *ectxp) {
 
         /* Function gptPolledDelayX() is X-class (a busy-wait that takes no
            lock), callable directly from this fastcall.*/
-        gptPolledDelayX(unitp->gptp, interval);
-        ectxp->r0 = (uint32_t)HAL_RET_SUCCESS;
+        ectxp->r0 = (uint32_t)gptPolledDelayX(unitp->gptp, interval);
         break;
       }
     case SB_VGPT_SELCFG:
@@ -276,8 +275,7 @@ void sb_fastc_vio_gpt(sb_class_t *sbp, struct port_extctx *ectxp) {
           msg = HAL_RET_INV_STATE;
         }
         else if (mode == SB_VGPT_CONTINUOUS) {
-          gptStartContinuousI(unitp->gptp, interval);
-          msg = HAL_RET_SUCCESS;
+          msg = gptStartContinuousI(unitp->gptp, interval);
         }
         else if (mode == SB_VGPT_ONESHOT) {
           if (drvGetCallbackX(unitp->gptp) == NULL) {
@@ -285,8 +283,7 @@ void sb_fastc_vio_gpt(sb_class_t *sbp, struct port_extctx *ectxp) {
             msg = HAL_RET_INV_STATE;
           }
           else {
-            gptStartOneShotI(unitp->gptp, interval);
-            msg = HAL_RET_SUCCESS;
+            msg = gptStartOneShotI(unitp->gptp, interval);
           }
         }
         else {
@@ -338,8 +335,7 @@ void sb_fastc_vio_gpt(sb_class_t *sbp, struct port_extctx *ectxp) {
           msg = HAL_RET_INV_STATE;
         }
         else {
-          gptChangeIntervalI(unitp->gptp, interval);
-          msg = HAL_RET_SUCCESS;
+          msg = gptChangeIntervalI(unitp->gptp, interval);
         }
         chSysUnlockFromISR();
         CH_IRQ_EPILOGUE();
