@@ -130,6 +130,14 @@
  * @details The driver cannot accept the request in its current state.
  */
 #define HAL_RET_INV_STATE       (msg_t)-22
+/**
+ * @brief   Argument not supported by the driver.
+ * @details An operation argument exceeds a limit of the low level driver
+ *          or of the hardware, for example a transfer count larger than
+ *          the DMA can handle. These limits depend on the driver and
+ *          cannot be checked by the caller.
+ */
+#define HAL_RET_INV_ARG         (msg_t)-23
 /** @} */
 
 /*===========================================================================*/

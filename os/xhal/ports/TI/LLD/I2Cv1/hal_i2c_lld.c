@@ -69,6 +69,10 @@
    previous transaction.*/
 #define I2C_BUS_FREE_LOOPS          100000U
 
+/* Maximum number of bytes of a transfer segment, the data counter in
+   I2C_CNT is 16 bits wide.*/
+#define I2C_MAX_SEGMENT_BYTES       65535U
+
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
@@ -667,6 +671,7 @@ void i2c_lld_set_callback(hal_i2c_driver_c *i2cp, drv_cb_t cb) {
  * @param[out] rxbuf    pointer to the receive buffer
  * @param[in] rxbytes   number of bytes to be received
  * @return              The operation status.
+ * @retval HAL_RET_INV_ARG     if a byte count exceeds the transfer limit.
  *
  * @notapi
  */
@@ -674,6 +679,9 @@ msg_t i2c_lld_start_master_transmit(hal_i2c_driver_c *i2cp, i2caddr_t addr,
                                     const uint8_t *txbuf, size_t txbytes,
                                     uint8_t *rxbuf, size_t rxbytes) {
 
+  if ((txbytes > I2C_MAX_SEGMENT_BYTES) || (rxbytes > I2C_MAX_SEGMENT_BYTES)) {
+    return HAL_RET_INV_ARG;
+  }
   if (!i2cp->ready) {
     return HAL_RET_HW_FAILURE;
   }
@@ -702,12 +710,16 @@ msg_t i2c_lld_start_master_transmit(hal_i2c_driver_c *i2cp, i2caddr_t addr,
  * @param[out] rxbuf    pointer to the receive buffer
  * @param[in] rxbytes   number of bytes to be received
  * @return              The operation status.
+ * @retval HAL_RET_INV_ARG     if a byte count exceeds the transfer limit.
  *
  * @notapi
  */
 msg_t i2c_lld_start_master_receive(hal_i2c_driver_c *i2cp, i2caddr_t addr,
                                    uint8_t *rxbuf, size_t rxbytes) {
 
+  if (rxbytes > I2C_MAX_SEGMENT_BYTES) {
+    return HAL_RET_INV_ARG;
+  }
   if (!i2cp->ready) {
     return HAL_RET_HW_FAILURE;
   }

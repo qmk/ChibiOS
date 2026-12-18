@@ -652,10 +652,16 @@ const hal_spi_config_t *spi_lld_selcfg(SPIDriver *spip,
  * @param[in] spip      pointer to the @p SPIDriver object
  * @param[in] n         number of words to be ignored
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit.
  *
  * @notapi
  */
 msg_t spi_lld_ignore(SPIDriver *spip, size_t n) {
+
+  if (!RP_DMA_IS_VALID_COUNT(n)) {
+    return HAL_RET_INV_ARG;
+  }
 
   spi_lld_tgen_open(spip);
 
@@ -686,11 +692,17 @@ msg_t spi_lld_ignore(SPIDriver *spip, size_t n) {
  * @param[in] txbuf     the pointer to the transmit buffer
  * @param[out] rxbuf    the pointer to the receive buffer
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit.
  *
  * @notapi
  */
 msg_t spi_lld_exchange(SPIDriver *spip, size_t n,
                        const void *txbuf, void *rxbuf) {
+
+  if (!RP_DMA_IS_VALID_COUNT(n)) {
+    return HAL_RET_INV_ARG;
+  }
 
   spi_lld_tgen_open(spip);
 
@@ -719,10 +731,16 @@ msg_t spi_lld_exchange(SPIDriver *spip, size_t n,
  * @param[in] n         number of words to send
  * @param[in] txbuf     the pointer to the transmit buffer
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit.
  *
  * @notapi
  */
 msg_t spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf) {
+
+  if (!RP_DMA_IS_VALID_COUNT(n)) {
+    return HAL_RET_INV_ARG;
+  }
 
   spi_lld_tgen_open(spip);
 
@@ -751,10 +769,16 @@ msg_t spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf) {
  * @param[in] n         number of words to receive
  * @param[out] rxbuf    the pointer to the receive buffer
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit.
  *
  * @notapi
  */
 msg_t spi_lld_receive(SPIDriver *spip, size_t n, void *rxbuf) {
+
+  if (!RP_DMA_IS_VALID_COUNT(n)) {
+    return HAL_RET_INV_ARG;
+  }
 
   spi_lld_tgen_open(spip);
 

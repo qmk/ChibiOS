@@ -51,6 +51,29 @@
 /* Module local functions.                                                   */
 /*===========================================================================*/
 
+/**
+ * @brief       Checks if a transfer count is supported by the current mode.
+ *
+ * @param[in]     self          Pointer to the @p hal_spi_driver_c object.
+ * @param[in]     n             Number of frames to be transferred.
+ * @return                      The check result.
+ *
+ * @notapi
+ */
+static bool spi_is_valid_count(hal_spi_driver_c *self, size_t n) {
+
+#if SPI_SUPPORTS_CIRCULAR == TRUE
+  /* Circular transfers are served by halves, the count must be even.*/
+  return ((__spi_getfield(self, mode) & SPI_MODE_CIRCULAR) == 0U) ||
+         ((n & 1U) == 0U);
+#else
+  (void)self;
+  (void)n;
+
+  return true;
+#endif
+}
+
 /*===========================================================================*/
 /* Module exported functions.                                                */
 /*===========================================================================*/
@@ -242,20 +265,21 @@ msg_t spiStartIgnoreI(void *ip, size_t n) {
   chDbgCheckClassI();
 
   chDbgCheck((self != NULL) && (n > 0U));
-#if SPI_SUPPORTS_CIRCULAR
-  chDbgCheck(((__spi_getfield(self, mode) & SPI_MODE_CIRCULAR) == 0U) ||
-               ((n & 1U) == 0U));
-#endif
 
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
-  self->state = HAL_DRV_STATE_ACTIVE;
+  if (!spi_is_valid_count(self, n)) {
+    msg = HAL_RET_INV_ARG;
+  }
+  else {
+    self->state = HAL_DRV_STATE_ACTIVE;
 #if SPI_SUPPORTS_CIRCULAR == TRUE
-  self->sequence++;
+    self->sequence++;
 #endif
-  msg = spi_lld_ignore(self, n);
-  if (msg != HAL_RET_SUCCESS) {
-    self->state = HAL_DRV_STATE_READY;
+    msg = spi_lld_ignore(self, n);
+    if (msg != HAL_RET_SUCCESS) {
+      self->state = HAL_DRV_STATE_READY;
+    }
   }
 
 #if SPI_USE_ASSERT_ON_ERROR == TRUE
@@ -316,20 +340,21 @@ msg_t spiStartExchangeI(void *ip, size_t n, const void *txbuf, void *rxbuf) {
 
   chDbgCheck((self != NULL) && (n > 0U) &&
                (rxbuf != NULL) && (txbuf != NULL));
-#if SPI_SUPPORTS_CIRCULAR
-  chDbgCheck(((__spi_getfield(self, mode) & SPI_MODE_CIRCULAR) == 0U) ||
-               ((n & 1U) == 0U));
-#endif
 
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
-  self->state = HAL_DRV_STATE_ACTIVE;
+  if (!spi_is_valid_count(self, n)) {
+    msg = HAL_RET_INV_ARG;
+  }
+  else {
+    self->state = HAL_DRV_STATE_ACTIVE;
 #if SPI_SUPPORTS_CIRCULAR == TRUE
-  self->sequence++;
+    self->sequence++;
 #endif
-  msg = spi_lld_exchange(self, n, txbuf, rxbuf);
-  if (msg != HAL_RET_SUCCESS) {
-    self->state = HAL_DRV_STATE_READY;
+    msg = spi_lld_exchange(self, n, txbuf, rxbuf);
+    if (msg != HAL_RET_SUCCESS) {
+      self->state = HAL_DRV_STATE_READY;
+    }
   }
 
 #if SPI_USE_ASSERT_ON_ERROR == TRUE
@@ -391,20 +416,21 @@ msg_t spiStartSendI(void *ip, size_t n, const void *txbuf) {
   chDbgCheckClassI();
 
   chDbgCheck((self != NULL) && (n > 0U) && (txbuf != NULL));
-#if SPI_SUPPORTS_CIRCULAR
-  chDbgCheck(((__spi_getfield(self, mode) & SPI_MODE_CIRCULAR) == 0U) ||
-               ((n & 1U) == 0U));
-#endif
 
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
-  self->state = HAL_DRV_STATE_ACTIVE;
+  if (!spi_is_valid_count(self, n)) {
+    msg = HAL_RET_INV_ARG;
+  }
+  else {
+    self->state = HAL_DRV_STATE_ACTIVE;
 #if SPI_SUPPORTS_CIRCULAR == TRUE
-  self->sequence++;
+    self->sequence++;
 #endif
-  msg = spi_lld_send(self, n, txbuf);
-  if (msg != HAL_RET_SUCCESS) {
-    self->state = HAL_DRV_STATE_READY;
+    msg = spi_lld_send(self, n, txbuf);
+    if (msg != HAL_RET_SUCCESS) {
+      self->state = HAL_DRV_STATE_READY;
+    }
   }
 
 #if SPI_USE_ASSERT_ON_ERROR == TRUE
@@ -464,20 +490,21 @@ msg_t spiStartReceiveI(void *ip, size_t n, void *rxbuf) {
   chDbgCheckClassI();
 
   chDbgCheck((self != NULL) && (n > 0U) && (rxbuf != NULL));
-#if SPI_SUPPORTS_CIRCULAR
-  chDbgCheck(((__spi_getfield(self, mode) & SPI_MODE_CIRCULAR) == 0U) ||
-               ((n & 1U) == 0U));
-#endif
 
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "not ready");
 
-  self->state = HAL_DRV_STATE_ACTIVE;
+  if (!spi_is_valid_count(self, n)) {
+    msg = HAL_RET_INV_ARG;
+  }
+  else {
+    self->state = HAL_DRV_STATE_ACTIVE;
 #if SPI_SUPPORTS_CIRCULAR == TRUE
-  self->sequence++;
+    self->sequence++;
 #endif
-  msg = spi_lld_receive(self, n, rxbuf);
-  if (msg != HAL_RET_SUCCESS) {
-    self->state = HAL_DRV_STATE_READY;
+    msg = spi_lld_receive(self, n, rxbuf);
+    if (msg != HAL_RET_SUCCESS) {
+      self->state = HAL_DRV_STATE_READY;
+    }
   }
 
 #if SPI_USE_ASSERT_ON_ERROR == TRUE

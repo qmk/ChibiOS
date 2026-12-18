@@ -99,8 +99,7 @@
 /**
  * @brief   Configuration error.
  * @details An error has been detected in a driver configuration structure
- *          or conversion group. Operation preconditions such as transfer
- *          sizes and buffer alignment are checked using debug assertions.
+ *          or conversion group.
  */
 #define HAL_RET_CONFIG_ERROR    (msg_t)-16
 /**
@@ -133,6 +132,14 @@
  * @details The driver cannot accept the request in its current state.
  */
 #define HAL_RET_INV_STATE       (msg_t)-22
+/**
+ * @brief   Argument not supported by the driver.
+ * @details An operation argument exceeds a limit of the low level driver
+ *          or of the hardware, for example a transfer count larger than
+ *          the DMA can handle. These limits depend on the driver and
+ *          cannot be checked by the caller.
+ */
+#define HAL_RET_INV_ARG         (msg_t)-23
 /** @} */
 
 /*===========================================================================*/

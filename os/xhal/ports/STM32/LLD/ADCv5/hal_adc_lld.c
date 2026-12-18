@@ -331,6 +331,13 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   }
 
   grpp = &config->grps->grps[grpnum];
+  if (grpp->num_channels == 0U) {
+    return HAL_RET_CONFIG_ERROR;
+  }
+  if (depth > ((size_t)STM32_DMA_MAX_TRANSFER / (size_t)grpp->num_channels)) {
+    return HAL_RET_INV_ARG;
+  }
+
   adcp->grpp = grpp;
   circular = (adcp->state == ADC_ACTIVE_CIRCULAR);
 

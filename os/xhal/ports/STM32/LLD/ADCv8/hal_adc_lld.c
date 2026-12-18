@@ -583,6 +583,9 @@ void adc_lld_set_callback(hal_adc_driver_c *adcp, drv_cb_t cb) {
  * @param[out] samples  samples buffer
  * @param[in] depth     samples buffer depth
  * @return              operation status
+ * @retval HAL_RET_SUCCESS      if the conversion has been started.
+ * @retval HAL_RET_CONFIG_ERROR if the conversion group is not valid.
+ * @retval HAL_RET_INV_ARG      if @p depth exceeds the DMA transfer limit.
  *
  * @notapi
  */
@@ -593,6 +596,7 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   uint32_t cfgr1;
   uint32_t dmaccr;
   uint32_t dmallr;
+  size_t channels;
   bool circular;
 #if STM32_ADC_DUAL_MODE
   uint32_t ccr;
@@ -628,6 +632,17 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   }
 #endif
 
+  /* The DMA counts bytes, an item is one sample, or one packed pair in dual
+     mode.*/
+  channels = (size_t)grpp->num_channels;
+#if STM32_ADC_DUAL_MODE
+  channels /= 2U;
+#endif
+  if (depth > ((size_t)STM32_DMA3_MAX_TRANSFER /
+               (channels * (size_t)ADC_SAMPLE_MULTIPLIER))) {
+    return HAL_RET_INV_ARG;
+  }
+
   adcp->grpp = grpp;
   circular = adcp->state == ADC_ACTIVE_CIRCULAR;
 
@@ -662,15 +677,12 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   dma3ChannelSetDestination(adcp->dmachp, samples);
 #if STM32_ADC_DUAL_MODE
   dma3ChannelSetSource(adcp->dmachp, &adcp->adcc->CDR);
-  dma3ChannelSetTransactionSize(adcp->dmachp,
-                                (((uint32_t)grpp->num_channels / 2U) *
-                                 (uint32_t)depth) * ADC_SAMPLE_MULTIPLIER);
 #else
   dma3ChannelSetSource(adcp->dmachp, &adcp->adcm->DR);
-  dma3ChannelSetTransactionSize(adcp->dmachp,
-                                ((uint32_t)grpp->num_channels *
-                                 (uint32_t)depth) * ADC_SAMPLE_MULTIPLIER);
 #endif
+  dma3ChannelSetTransactionSize(adcp->dmachp,
+                                (uint32_t)(channels * depth) *
+                                ADC_SAMPLE_MULTIPLIER);
   dma3ChannelSetMode(adcp->dmachp,
                      dmaccr,
                      (cfg->dmactr1                     |

@@ -502,13 +502,15 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   }
   channels /= 2U;
 #endif
+  if ((channels == 0U) || (channels > 16U)) {
+    return HAL_RET_CONFIG_ERROR;
+  }
   /* GPDMA BNDT is a byte count; a dual-mode item is a packed pair.*/
-  if ((channels == 0U) || (channels > 16U) || (samples == NULL) ||
-      (depth == 0U) ||
+  if ((samples == NULL) || (depth == 0U) ||
       (depth > 65535U / (channels * ADC_SAMPLE_MULTIPLIER)) ||
       ((depth != 1U) && ((depth & 1U) != 0U)) ||
       (((uintptr_t)samples & (ADC_SAMPLE_MULTIPLIER - 1U)) != 0U)) {
-    return HAL_RET_CONFIG_ERROR;
+    return HAL_RET_INV_ARG;
   }
 #if STM32_ADC_COMPACT_SAMPLES
   if ((grpp->cfgr & ADC_CFGR1_RES_MASK) < ADC_CFGR1_RES_8BITS) {

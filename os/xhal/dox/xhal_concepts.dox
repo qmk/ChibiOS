@@ -253,11 +253,14 @@
  * Stopping the driver releases the waiting threads with @p MSG_RESET.<br>
  * Driver functions return the codes of type @p msg_t: @p HAL_RET_SUCCESS
  * or one of the errors above, plus @p HAL_RET_UNKNOWN_CTL, an unknown
- * control code, @p HAL_RET_IS_INVALID, an invalid instance, and
- * @p HAL_RET_INV_STATE, a request in an invalid driver state. The codes
- * are the same in the classic HAL and are also transferred across the
- * sandbox virtual I/O. Wrong parameters and preconditions, for example
- * buffer sizes and alignments, are checked by debug assertions.
+ * control code, @p HAL_RET_IS_INVALID, an invalid instance,
+ * @p HAL_RET_INV_STATE, a request in an invalid driver state, and
+ * @p HAL_RET_INV_ARG, an argument exceeding a limit of the low level driver
+ * or of the hardware, for example a transfer count larger than the DMA can
+ * handle. The codes are the same in the classic HAL and are also
+ * transferred across the sandbox virtual I/O, which cannot know the low
+ * level driver limits. Other wrong parameters and preconditions, for
+ * example @p NULL buffers or zero sizes, are checked by debug assertions.
  *
  * @section xhal_sharing Drivers Sharing and Registry
  * The driver functions do not serialize the threads using the same driver.

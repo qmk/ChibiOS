@@ -824,12 +824,16 @@ const hal_spi_config_t *spi_lld_selcfg(SPIDriver *spip,
  * @param[in] spip      pointer to the @p SPIDriver object
  * @param[in] n         number of words to be ignored
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit.
  *
  * @notapi
  */
 msg_t spi_lld_ignore(SPIDriver *spip, size_t n) {
 
-  chDbgAssert(n <= STM32_DMA_MAX_TRANSFER, "unsupported DMA transfer size");
+  if (n > STM32_DMA_MAX_TRANSFER) {
+    return HAL_RET_INV_ARG;
+  }
 
   dmaStreamSetMemory0(spip->dmarx, &spip->rxsink);
   dmaStreamSetTransactionSize(spip->dmarx, n);
@@ -858,13 +862,17 @@ msg_t spi_lld_ignore(SPIDriver *spip, size_t n) {
  * @param[in] txbuf     the pointer to the transmit buffer
  * @param[out] rxbuf    the pointer to the receive buffer
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit.
  *
  * @notapi
  */
 msg_t spi_lld_exchange(SPIDriver *spip, size_t n,
                        const void *txbuf, void *rxbuf) {
 
-  chDbgAssert(n <= STM32_DMA_MAX_TRANSFER, "unsupported DMA transfer size");
+  if (n > STM32_DMA_MAX_TRANSFER) {
+    return HAL_RET_INV_ARG;
+  }
 
   dmaStreamSetMemory0(spip->dmarx, rxbuf);
   dmaStreamSetTransactionSize(spip->dmarx, n);
@@ -891,12 +899,16 @@ msg_t spi_lld_exchange(SPIDriver *spip, size_t n,
  * @param[in] n         number of words to send
  * @param[in] txbuf     the pointer to the transmit buffer
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit.
  *
  * @notapi
  */
 msg_t spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf) {
 
-  chDbgAssert(n <= STM32_DMA_MAX_TRANSFER, "unsupported DMA transfer size");
+  if (n > STM32_DMA_MAX_TRANSFER) {
+    return HAL_RET_INV_ARG;
+  }
 
   dmaStreamSetMemory0(spip->dmarx, &spip->rxsink);
   dmaStreamSetTransactionSize(spip->dmarx, n);
@@ -923,12 +935,16 @@ msg_t spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf) {
  * @param[in] n         number of words to receive
  * @param[out] rxbuf    the pointer to the receive buffer
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit.
  *
  * @notapi
  */
 msg_t spi_lld_receive(SPIDriver *spip, size_t n, void *rxbuf) {
 
-  chDbgAssert(n <= STM32_DMA_MAX_TRANSFER, "unsupported DMA transfer size");
+  if (n > STM32_DMA_MAX_TRANSFER) {
+    return HAL_RET_INV_ARG;
+  }
 
   dmaStreamSetMemory0(spip->dmarx, rxbuf);
   dmaStreamSetTransactionSize(spip->dmarx, n);

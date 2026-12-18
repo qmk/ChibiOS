@@ -51,6 +51,24 @@
 #define RP_DMA_IS_VALID_PRIORITY(prio) (((prio) >= 0U) && ((prio) <= 1U))
 
 /**
+ * @brief   Checks if a transfer count is supported by the DMA channels.
+ * @note    On the RP2350 the @p TRANS_COUNT bits [31:28] are the count MODE
+ *          field, the count is limited to 28 bits.
+ *
+ * @param[in] n         transfer count
+ *
+ * @retval              The check result.
+ * @retval false        count not supported.
+ * @retval true         count supported.
+ */
+#if defined(RP2350) || defined(__DOXYGEN__)
+#define RP_DMA_IS_VALID_COUNT(n)                                            \
+  (((uint32_t)(n) & DMA_TRANS_COUNT_MODE_Msk) == 0U)
+#else
+#define RP_DMA_IS_VALID_COUNT(n)        true
+#endif
+
+/**
  * @brief   Any channel selector.
  */
 #define RP_DMA_CHANNEL_ID_ANY           RP_DMA_NUM_CHANNELS

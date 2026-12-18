@@ -587,12 +587,15 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
     channels /= 2U;
   }
 #endif
+  if ((channels == 0U) || (channels > 16U)) {
+    return HAL_RET_CONFIG_ERROR;
+  }
   /* One DMA item is one sample, or one packed pair in dual mode.*/
-  if ((channels == 0U) || (channels > 16U) || (samples == NULL) ||
+  if ((samples == NULL) ||
       (depth == 0U) || (depth > 65535U / channels) ||
       ((depth != 1U) && ((depth & 1U) != 0U)) ||
       (((uintptr_t)samples & (sizeof(adcsample_t) - 1U)) != 0U)) {
-    return HAL_RET_CONFIG_ERROR;
+    return HAL_RET_INV_ARG;
   }
   /* Clock, packing and dual mode are fixed at startup. CCR group options
      only select internal sensors; mode/prescaler changes require shutdown.*/

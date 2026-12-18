@@ -86,6 +86,14 @@
 
 #define I2C_MAX_XFR_BYTES   (I2C_CR2_NBYTES >> I2C_CR2_NBYTES_Pos)
 
+#if (STM32_I2C_USE_DMA == TRUE) || defined(__DOXYGEN__)
+/**
+ * @brief   Maximum number of bytes of a DMA transfer.
+ * @note    The DMA and GPDMA transfer counters are 16 bits wide.
+ */
+#define I2C_DMA_MAX_BYTES                   65535U
+#endif
+
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
@@ -895,12 +903,19 @@ msg_t i2c_lld_stop_transfer(hal_i2c_driver_c *i2cp) {
  * @return              The operation status.
  * @retval HAL_RET_SUCCESS     if the function succeeded.
  * @retval HAL_RET_HW_BUSY     if the I2C bus is busy.
+ * @retval HAL_RET_INV_ARG     if a byte count exceeds the DMA transfer limit.
  *
  * @notapi
  */
 msg_t i2c_lld_start_master_receive(hal_i2c_driver_c *i2cp, i2caddr_t addr,
                                    uint8_t *rxbuf, size_t rxbytes) {
   I2C_TypeDef *dp = i2cp->i2c;
+
+#if STM32_I2C_USE_DMA == TRUE
+  if (rxbytes > I2C_DMA_MAX_BYTES) {
+    return HAL_RET_INV_ARG;
+  }
+#endif
 
   i2cp->txptr   = NULL;
   i2cp->txbytes = (size_t)0;
@@ -950,6 +965,7 @@ msg_t i2c_lld_start_master_receive(hal_i2c_driver_c *i2cp, i2caddr_t addr,
  * @return              The operation status.
  * @retval HAL_RET_SUCCESS     if the function succeeded.
  * @retval HAL_RET_HW_BUSY     if the I2C bus is busy.
+ * @retval HAL_RET_INV_ARG     if a byte count exceeds the DMA transfer limit.
  *
  * @notapi
  */
@@ -957,6 +973,12 @@ msg_t i2c_lld_start_master_transmit(hal_i2c_driver_c *i2cp, i2caddr_t addr,
                                     const uint8_t *txbuf, size_t txbytes,
                                     uint8_t *rxbuf, size_t rxbytes) {
   I2C_TypeDef *dp = i2cp->i2c;
+
+#if STM32_I2C_USE_DMA == TRUE
+  if ((txbytes > I2C_DMA_MAX_BYTES) || (rxbytes > I2C_DMA_MAX_BYTES)) {
+    return HAL_RET_INV_ARG;
+  }
+#endif
 
   /* Resetting error flags for this transfer.*/
   i2cp->errors = I2C_NO_ERROR;

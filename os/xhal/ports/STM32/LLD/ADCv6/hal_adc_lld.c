@@ -648,6 +648,7 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   const hal_adc_config_t *cfg = (const hal_adc_config_t *)adcp->config;
   const adc_conversion_group_t *grpp;
   uint32_t cfgr, dmaccr, dmallr;
+  size_t channels;
   bool circular;
 #if STM32_ADC_DUAL_MODE
   uint32_t ccr;
@@ -661,6 +662,20 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   grpp = &cfg->grps->grps[grpnum];
   if (STM32_ADC_DUAL_MODE && ((grpp->num_channels & 1U) != 0U)) {
     return HAL_RET_CONFIG_ERROR;
+  }
+
+  /* The DMA counts bytes, an item is one sample, or one packed pair in dual
+     mode.*/
+  channels = (size_t)grpp->num_channels;
+#if STM32_ADC_DUAL_MODE
+  channels /= 2U;
+#endif
+  if (channels == 0U) {
+    return HAL_RET_CONFIG_ERROR;
+  }
+  if (depth > ((size_t)STM32_DMA3_MAX_TRANSFER /
+               (channels * (size_t)ADC_SAMPLE_MULTIPLIER))) {
+    return HAL_RET_INV_ARG;
   }
 
   adcp->grpp = grpp;
@@ -703,13 +718,12 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   dma3ChannelSetDestination(adcp->dmachp, samples);
 #if STM32_ADC_DUAL_MODE
   dma3ChannelSetSource(adcp->dmachp, &adcp->adcc->CDR);
-  dma3ChannelSetTransactionSize(adcp->dmachp, (((uint32_t)grpp->num_channels / 2) *
-                                                (uint32_t)depth) * ADC_SAMPLE_MULTIPLIER);
 #else
   dma3ChannelSetSource(adcp->dmachp, &adcp->adcm->DR);
-  dma3ChannelSetTransactionSize(adcp->dmachp, ((uint32_t)grpp->num_channels *
-                                                (uint32_t)depth) * ADC_SAMPLE_MULTIPLIER);
 #endif
+  dma3ChannelSetTransactionSize(adcp->dmachp,
+                                (uint32_t)(channels * depth) *
+                                ADC_SAMPLE_MULTIPLIER);
   dma3ChannelSetMode(adcp->dmachp,
                       dmaccr,
                       (cfg->dmactr1                                 |

@@ -847,6 +847,7 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   const hal_adc_config_t *config = (const hal_adc_config_t *)adcp->config;
   const adc_conversion_group_t *grpp;
   uint32_t dmamode, cfgr;
+  size_t channels;
   bool circular;
 #if STM32_ADC_DUAL_MODE
   uint32_t ccr;
@@ -860,6 +861,18 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   grpp = &config->grps->grps[grpnum];
   if (STM32_ADC_DUAL_MODE && ((grpp->num_channels & 1U) != 0U)) {
     return HAL_RET_CONFIG_ERROR;
+  }
+
+  /* One DMA item is one sample, or one packed pair in dual mode.*/
+  channels = (size_t)grpp->num_channels;
+#if STM32_ADC_DUAL_MODE
+  channels /= 2U;
+#endif
+  if (channels == 0U) {
+    return HAL_RET_CONFIG_ERROR;
+  }
+  if (depth > ((size_t)STM32_DMA_MAX_TRANSFER / channels)) {
+    return HAL_RET_INV_ARG;
   }
 
   adcp->grpp = grpp;
@@ -887,13 +900,7 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
 
   /* DMA setup.*/
   dmaStreamSetMemory0(adcp->dmastp, samples);
-#if STM32_ADC_DUAL_MODE
-  dmaStreamSetTransactionSize(adcp->dmastp, ((uint32_t)grpp->num_channels/2) *
-                                            (uint32_t)depth);
-#else
-  dmaStreamSetTransactionSize(adcp->dmastp, (uint32_t)grpp->num_channels *
-                                            (uint32_t)depth);
-#endif
+  dmaStreamSetTransactionSize(adcp->dmastp, (uint32_t)(channels * depth));
   dmaStreamSetMode(adcp->dmastp, dmamode);
   dmaStreamEnable(adcp->dmastp);
 

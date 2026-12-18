@@ -1055,12 +1055,17 @@ const hal_spi_config_t *spi_lld_selcfg(hal_spi_driver_c *spip,
  * @param[in] spip      pointer to the @p hal_spi_driver_c object
  * @param[in] n         number of words to be ignored
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit or
+ *                              is odd in circular mode.
  *
  * @notapi
  */
 msg_t spi_lld_ignore(hal_spi_driver_c *spip, size_t n) {
 
-  chDbgAssert(spi_lld_validate_transfer(spip, n), "invalid transfer size");
+  if (!spi_lld_validate_transfer(spip, n)) {
+    return HAL_RET_INV_ARG;
+  }
 
 #if defined(STM32_SPI_DMA_REQUIRED) && defined(STM32_SPI_BDMA_REQUIRED)
   if (spip->is_bdma)
@@ -1115,13 +1120,18 @@ msg_t spi_lld_ignore(hal_spi_driver_c *spip, size_t n) {
  * @param[in] txbuf     the pointer to the transmit buffer
  * @param[out] rxbuf    the pointer to the receive buffer
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit or
+ *                              is odd in circular mode.
  *
  * @notapi
  */
 msg_t spi_lld_exchange(hal_spi_driver_c *spip, size_t n,
                        const void *txbuf, void *rxbuf) {
 
-  chDbgAssert(spi_lld_validate_transfer(spip, n), "invalid transfer size");
+  if (!spi_lld_validate_transfer(spip, n)) {
+    return HAL_RET_INV_ARG;
+  }
 
 #if defined(STM32_SPI_DMA_REQUIRED) && defined(STM32_SPI_BDMA_REQUIRED)
   if (spip->is_bdma)
@@ -1174,12 +1184,17 @@ msg_t spi_lld_exchange(hal_spi_driver_c *spip, size_t n,
  * @param[in] n         number of words to send
  * @param[in] txbuf     the pointer to the transmit buffer
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit or
+ *                              is odd in circular mode.
  *
  * @notapi
  */
 msg_t spi_lld_send(hal_spi_driver_c *spip, size_t n, const void *txbuf) {
 
-  chDbgAssert(spi_lld_validate_transfer(spip, n), "invalid transfer size");
+  if (!spi_lld_validate_transfer(spip, n)) {
+    return HAL_RET_INV_ARG;
+  }
 
 #if defined(STM32_SPI_DMA_REQUIRED) && defined(STM32_SPI_BDMA_REQUIRED)
   if (spip->is_bdma)
@@ -1232,12 +1247,17 @@ msg_t spi_lld_send(hal_spi_driver_c *spip, size_t n, const void *txbuf) {
  * @param[in] n         number of words to receive
  * @param[out] rxbuf    the pointer to the receive buffer
  * @return              The operation status.
+ * @retval HAL_RET_SUCCESS      if the operation has been started.
+ * @retval HAL_RET_INV_ARG      if @p n exceeds the DMA transfer limit or
+ *                              is odd in circular mode.
  *
  * @notapi
  */
 msg_t spi_lld_receive(hal_spi_driver_c *spip, size_t n, void *rxbuf) {
 
-  chDbgAssert(spi_lld_validate_transfer(spip, n), "invalid transfer size");
+  if (!spi_lld_validate_transfer(spip, n)) {
+    return HAL_RET_INV_ARG;
+  }
 
 #if defined(STM32_SPI_DMA_REQUIRED) && defined(STM32_SPI_BDMA_REQUIRED)
   if (spip->is_bdma)
