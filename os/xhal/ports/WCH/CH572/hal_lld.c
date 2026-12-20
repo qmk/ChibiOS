@@ -65,7 +65,13 @@ static inline __attribute__((always_inline)) void unlock_clock(void) {
  * @retval true         if the clock has been switched.
  */
 static __attribute__((noinline, section(".ramtext"))) bool switch_clock(void) {
-  if ((CH5_CHIP_ID != 0x72U) || (CH5_CLK_SYS_CFG != 5U)) {
+  uint8_t source = CH5_CLK_SYS_CFG & CH5_CLK_SYS_MASK;
+
+  /* A debugger can restart at the reset vector with the selected
+     clock still running. Only accept the reset or configured source.
+     Never change flash timing under an unknown, possibly faster HCLK.*/
+  if ((CH5_CHIP_ID != 0x72U) ||
+      ((source != 5U) && (source != CH5_CLK_SELECT))) {
     return false;
   }
 #if (CH5_CLK_SELECT & CH5_CLK_PLL_SEL) != 0U
@@ -74,6 +80,10 @@ static __attribute__((noinline, section(".ramtext"))) bool switch_clock(void) {
   if ((CH5_HFCK_PWR_CTRL & (CH5_CLK_HSE_PWR | CH5_CLK_PLL_PWR)) !=
       (CH5_CLK_HSE_PWR | CH5_CLK_PLL_PWR)) {
     return false;
+  }
+  if (source == CH5_CLK_SELECT) {
+    return ((CH5_FLASH_SCK & CH5_FLASH_SCK_50M) != 0U) &&
+           ((CH5_FLASH_CFG & 7U) == CH5_FLASH_TIMING);
   }
   unlock_clock();
   CH5_FLASH_SCK |= CH5_FLASH_SCK_50M;
@@ -90,6 +100,9 @@ static __attribute__((noinline, section(".ramtext"))) bool switch_clock(void) {
     return false;
   }
 #if CH5_CLK_SELECT != 5U
+  if (source == CH5_CLK_SELECT) {
+    return true;
+  }
   unlock_clock();
   CH5_CLK_SYS_CFG = CH5_CLK_SELECT;
   asm volatile ("nop\nnop\nnop\nnop" : : : "memory");

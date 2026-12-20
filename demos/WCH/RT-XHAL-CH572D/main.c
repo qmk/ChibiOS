@@ -21,6 +21,9 @@
  *          After the self-test the UART1 interrupt callback echoes data
  *          on PA3 (TX) and PA2 (RX) at 115200 baud, 8N1. Keep PA0
  *          and PA1 available for the debugger.
+ * @note    Use 60 MHz under load. At 6.4 and 16 MHz, unrelated IRQs
+ *          can overrun the FIFO at 115200 baud. The elapsed count tests
+ *          tick consistency. Time CLOCK to PASS externally for frequency.
  */
 
 #include "ch.h"
