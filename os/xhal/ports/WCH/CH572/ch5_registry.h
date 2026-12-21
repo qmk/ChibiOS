@@ -49,6 +49,9 @@
 #define CH5_HAS_UART1               TRUE
 #define CH5_HAS_UART2               FALSE
 #define CH5_HAS_UART3               FALSE
+
+/* At PLL rates only FIFO RX and IRQ entry need scarce SRAM.*/
+#define CH5_UART_COMPACT_FROM       60000000U
 /** @} */
 
 #endif /* CH5_REGISTRY_H */

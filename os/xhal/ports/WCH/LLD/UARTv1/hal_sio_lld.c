@@ -35,7 +35,7 @@
    At the CH572 PLL rates keep the RX and interrupt entry points in
    SRAM and let the remaining helpers run from flash to save RAM.*/
 #define UART_RX_RAM             __attribute__((section(".ramtext")))
-#if defined(CH572D) && (CH5_HCLK >= 60000000U)
+#if defined(CH5_UART_COMPACT_FROM) && (CH5_HCLK >= CH5_UART_COMPACT_FROM)
 #define UART_RAM
 #else
 #define UART_RAM                UART_RX_RAM
@@ -275,15 +275,26 @@ static void init_uart(SIODriver *siop, CH5_UART_TypeDef *uart, uint32_t irq) {
  * @param[in] siop      pointer to the @p SIODriver object
  */
 static void reset_uart(SIODriver *siop) {
+#if !defined(CH5_UART_IER_RESET)
+  unsigned i;
+#endif
 
   siop->uart->MCR = 0U;
 #if defined(CH5_UART_IER_RESET)
   siop->uart->IER = CH5_UART_IER_RESET;
 #else
-  /* CH572 has no peripheral reset bit in IER.*/
+  /* CH572 has no peripheral reset bit in IER and its datasheet marks the
+     FIFO clear bits as reserved. Drain the receiver explicitly, at most
+     one full FIFO, then retire the read-to-clear status so that neither
+     data nor errors of the previous session reach the new one.*/
   siop->uart->IER = 0U;
   siop->uart->FCR = CH5_UART_FCR_ENABLE |
                     CH5_UART_FCR_RX_CLR | CH5_UART_FCR_TX_CLR;
+  for (i = 0U; (i < 8U) && (siop->uart->RFC != 0U); i++) {
+    (void)siop->uart->DATA;
+  }
+  (void)siop->uart->LSR;
+  (void)siop->uart->IIR;
 #endif
   chVTResetI(&siop->rxvt);
   chVTResetI(&siop->txvt);
