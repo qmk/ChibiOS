@@ -186,6 +186,25 @@
 #endif
 
 /**
+ * @brief   Sets the boot flash's Quad Enable bit when the bootrom found no
+ *          quad read.
+ * @details Status register 2 is read with 35h and, if its bit 1 (QE) is
+ *          clear, written back with it set, using 31h. QE is non-volatile,
+ *          so the write happens at most once, and from the next reset the
+ *          bootrom's scan finds the EBh quad read. Without it a part that
+ *          ships with QE clear, such as the Puya PY25Q32HB, runs XIP on the
+ *          BBh dual I/O read, at half the data rate.
+ * @note    Only for a flash that keeps QE in bit 1 of status register 2
+ *          and writes that register with 31h, as Winbond and Puya parts do,
+ *          with its IO2 and IO3 wired to the QSPI pins. On other parts 35h
+ *          can mean something else: Macronix and ISSI parts take it as
+ *          Enable QPI, after which the board cannot boot.
+ */
+#if !defined(RP_QMI_SET_QUAD_ENABLE) || defined(__DOXYGEN__)
+#define RP_QMI_SET_QUAD_ENABLE              FALSE
+#endif
+
+/**
  * @brief   Minimum boot flash chip select high time between reads, in
  *          nanoseconds.
  * @details Zero keeps the value the bootrom programmed. Otherwise the QMI
