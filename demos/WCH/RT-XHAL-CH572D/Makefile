@@ -85,14 +85,20 @@ endif
 PROJECT = ch
 
 # Target settings.
-# The CH572 uses the V3C compact core without atomic instructions.
+# Both D packages use the V3C compact core without atomic instructions.
 MCU  = rv32imc
+CHIP ?= CH572D
+ifeq ($(CHIP),CH570D)
+  override USE_COPT += -DCH5_TARGET_CH570D
+else ifneq ($(CHIP),CH572D)
+  $(error Select CHIP=CH572D or CHIP=CH570D)
+endif
 
 # Imported source files and paths.
 CHIBIOS  := ../../..
 CONFDIR  := ./cfg
-BUILDDIR := ./build
-DEPDIR   := ./.dep
+BUILDDIR := ./$(if $(filter CH570D,$(CHIP)),ch570d/)build
+DEPDIR   := ./$(if $(filter CH570D,$(CHIP)),ch570d/).dep
 
 # Licensing files.
 include $(CHIBIOS)/os/license/license.mk

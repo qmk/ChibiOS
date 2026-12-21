@@ -16,8 +16,9 @@
 
 /**
  * @file    RT-XHAL-CH572D/main.c
- * @brief   CH572D clock, PAL and SIO test.
- * @details Leave PA8 open. Its internal pulls exercise both GPIO edges.
+ * @brief   CH572D and CH570D clock, PAL and SIO test.
+ * @details Leave PA8 open on CH572D or PA9 open on CH570D.
+ *          Its internal pulls exercise both GPIO edges.
  *          After the self-test the UART1 interrupt callback echoes data
  *          on PA3 (TX) and PA2 (RX) at 115200 baud, 8N1. Keep PA0
  *          and PA1 available for the debugger.
@@ -29,7 +30,12 @@
 #include "ch.h"
 #include "hal.h"
 
+/* Leave the test pin open. PA8 can be held high by the CH570D board. */
+#if defined(CH570D)
+#define LINE_TEST                   PAL_LINE(GPIOA, 9U)
+#else
 #define LINE_TEST                   PAL_LINE(GPIOA, 8U)
+#endif
 
 static volatile unsigned edges;
 
@@ -155,7 +161,7 @@ int main(void) {
 
   ok = ok && print_line(BOARD_NAME " RT/XHAL " __DATE__ " " __TIME__
                         " " STRINGIFY(CH5_SYSCLK) "\r\n");
-  ok = ok && (CH5_CHIP_ID == 0x72U) &&
+  ok = ok && (CH5_CHIP_ID == CH5_EXPECTED_ID) &&
        ((CH5_CLK_SYS_CFG & CH5_CLK_SYS_MASK) == CH5_CLK_SELECT);
   palSetLineMode(LINE_TEST, PAL_MODE_INPUT_PULLDOWN);
   chThdSleepMilliseconds(2);
@@ -173,9 +179,10 @@ int main(void) {
   palDisableLineEvent(LINE_TEST);
   ok = ok && (edges == 2U) && (palReadLine(LINE_TEST) == PAL_LOW);
   palSetLineMode(LINE_TEST, PAL_MODE_RESET);
-  ok = print_line("CH572D CLOCK\r\n") && ok;
+  ok = print_line(PLATFORM_NAME " CLOCK\r\n") && ok;
   chThdSleepMilliseconds(1000);
-  (void)print_line(ok ? "CH572D PASS\r\n" : "CH572D FAIL\r\n");
+  (void)print_line(ok ? PLATFORM_NAME " PASS\r\n" :
+                        PLATFORM_NAME " FAIL\r\n");
 
   /* A byte can arrive between drvStart() and the callback handoff.
      Clear any previous RX notification so enabling RX serves it again.*/

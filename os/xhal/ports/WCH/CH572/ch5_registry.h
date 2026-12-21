@@ -16,7 +16,7 @@
 
 /**
  * @file    CH572/ch5_registry.h
- * @brief   CH572D package capabilities.
+ * @brief   CH572D and CH570D package capabilities.
  *
  * @addtogroup HAL
  * @{
@@ -25,8 +25,12 @@
 #ifndef CH5_REGISTRY_H
 #define CH5_REGISTRY_H
 
-#if !defined(CH572D)
-#error "Select the CH572D package in board.h"
+#if defined(CH572D) == defined(CH570D)
+#error "Select exactly one of CH572D and CH570D in board.h"
+#elif defined(CH570D)
+#define CH5_EXPECTED_ID             0x70U
+#else
+#define CH5_EXPECTED_ID             0x72U
 #endif
 
 /*===========================================================================*/
@@ -34,7 +38,7 @@
 /*===========================================================================*/
 
 /**
- * @name    CH572D capabilities
+ * @name    CH572D and CH570D capabilities
  * @{
  */
 /* GPIO attributes. Masks of the pads bonded out in the package.*/

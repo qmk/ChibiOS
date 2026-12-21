@@ -17,7 +17,7 @@
 /**
  * @file    CH572/hal_lld.h
  * @brief   CH572 HAL subsystem low level driver header.
- * @pre     Define CH572D and CH5_HSECLK in board.h.
+ * @pre     Select CH572D or CH570D and define CH5_HSECLK in board.h.
  *
  * @addtogroup HAL
  * @{
@@ -37,7 +37,11 @@
  * @name    Platform identification
  * @{
  */
+#if defined(CH570D)
+#define PLATFORM_NAME           "CH570D"
+#else
 #define PLATFORM_NAME           "CH572D"
+#endif
 /** @} */
 
 /**

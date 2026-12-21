@@ -70,7 +70,7 @@ static __attribute__((noinline, section(".ramtext"))) bool switch_clock(void) {
   /* A debugger can restart at the reset vector with the selected
      clock still running. Only accept the reset or configured source.
      Never change flash timing under an unknown, possibly faster HCLK.*/
-  if ((CH5_CHIP_ID != 0x72U) ||
+  if ((CH5_CHIP_ID != CH5_EXPECTED_ID) ||
       ((source != 5U) && (source != CH5_CLK_SELECT))) {
     return false;
   }
@@ -153,7 +153,11 @@ void ch5_clock_init(void) {
   ok = switch_clock();
   asm volatile ("csrs mstatus, %0" : : "r" (saved & 8U) : "memory");
   if (!ok) {
+#if defined(CH570D)
+    chSysHalt("CH570 clock");
+#else
     chSysHalt("CH572 clock");
+#endif
   }
 
   /* The V3C has a 32-bit counter. The kernel adopts the running counter
