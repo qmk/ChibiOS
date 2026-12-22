@@ -98,10 +98,11 @@ CH_IRQ_HANDLER(Vector30) {
 
 /**
  * @brief   Low level ST driver initialization.
- * @note    The counter must already run free on HCLK, as the platform's
- *          clock initialization leaves it: it is not touched here. A
- *          counter left for @p port_init() to start would be started after
- *          this driver, the compare armed here would be lost.
+ * @pre     The board clock hook has started a free-running up-counter
+ *          on HCLK with reload disabled.
+ * @note    This driver arms the compare before @p port_init() runs.
+ *          If the port has to restart the counter, it resets the compare
+ *          and clears STIE. Kernel time then stops.
  *
  * @notapi
  */

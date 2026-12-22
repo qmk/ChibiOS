@@ -112,7 +112,8 @@
 
 /**
  * @brief   Input pad with weak pull down resistor.
- * @note    Only on the pads that implement the resistor.
+ * @note    On CH32X035 only PA0..PA15 and PC16..PC17 implement this
+ *          resistor. The driver leaves other pads unchanged.
  */
 #define PAL_MODE_INPUT_PULLDOWN         (PAL_CH32_MODE_INPUT |              \
                                          PAL_CH32_PUPDR_PULLDOWN)

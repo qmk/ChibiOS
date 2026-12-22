@@ -262,7 +262,9 @@ _crt0_entry:
                 call    __cpu_init
 #endif /* CRT0_INIT_CORE == TRUE */
 
-                /* Early initialization. */
+                /* Board code can access registers here. Stack filling,
+                   data and RAM code copies and BSS clearing still follow.
+                   Keep any state needed across that work in .noinit. */
                 call    __early_init
 
 #if CRT0_INIT_STACKS == TRUE
@@ -319,7 +321,8 @@ _crt0_entry:
 .Lbloop_done:
 #endif /* CRT0_INIT_BSS == TRUE */
 
-                /* Late initialization after C runtime setup, before main. */
+                /* RAM code is now executable. Boards that must change
+                   flash timing from SRAM do so here, before constructors. */
                 call    __late_init
 
 #if CRT0_CALL_CONSTRUCTORS == TRUE

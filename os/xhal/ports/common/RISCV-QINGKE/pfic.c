@@ -129,7 +129,9 @@ void pficDisableVector(uint32_t n) {
 }
 
 /**
- * @brief   Clears a pending interrupt source.
+ * @brief   Clears the pending request in the PFIC.
+ * @note    A peripheral holding its request active can pend again.
+ *          Acknowledge its flags as specified by the peripheral first.
  *
  * @param[in] n         the interrupt number
  */

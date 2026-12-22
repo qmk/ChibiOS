@@ -285,6 +285,10 @@
 
 /**
  * @brief   Low level fields of the SIO configuration structure.
+ * @details Supply the baud rate and framing bits. The driver masks the
+ *          enable, interrupt, DMA and oversampling controls in CTLR1..3,
+ *          then enables both directions with 16 samples per bit. Route
+ *          the signals and configure the pads separately in board code.
  */
 #define sio_lld_config_fields                                               \
   /* Desired baud rate.*/                                                   \

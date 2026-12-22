@@ -18,9 +18,11 @@
  * @file    UARTv1/hal_sio_lld.h
  * @brief   WCH CH5xx FIFO UART low level driver.
  * @note    The UART has no shift register empty interrupt. Completion is
- *          checked after FIFO empty, at system tick resolution. Receive
- *          idle is estimated from four quiet frame times after the last
- *          observed FIFO activity. A full FIFO cannot show further growth.
+ *          checked after FIFO empty, at system tick resolution.
+ * @note    With @p SIO_EV_RX_IDLE enabled, observed FIFO activity starts
+ *          a virtual timer for 48 bit times rounded up to ticks plus
+ *          one tick. The driver infers idle from FIFO activity. A full
+ *          FIFO cannot show further growth. Read the pad for line level.
  *
  * @addtogroup SIO
  * @{

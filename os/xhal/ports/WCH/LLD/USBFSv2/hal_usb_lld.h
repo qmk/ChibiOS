@@ -18,6 +18,11 @@
  * @file    USBFSv2/hal_usb_lld.h
  * @brief   WCH USBFS (CH32X035 variant) USB subsystem low level driver
  *          header.
+ * @details Starting USB takes over PC16 (D-) and PC17 (D+) and sets the
+ *          transceiver supply and pull-up in AFIO. Stopping leaves both
+ *          pads as floating inputs. Reconfigure them before reuse.
+ * @note    Isochronous endpoints are unsupported. Check packet sizes and
+ *          the endpoint buffer budget with assertions enabled.
  *
  * @addtogroup USB
  * @{

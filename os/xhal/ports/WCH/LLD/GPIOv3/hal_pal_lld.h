@@ -17,6 +17,10 @@
 /**
  * @file    GPIOv3/hal_pal_lld.h
  * @brief   CH5xx port and pad low level driver.
+ * @note    On an event input the output latch selects interrupt polarity.
+ *          Exclude these pads from port writes and toggles. Where the
+ *          hardware cannot arm both edges the ISR samples the input and
+ *          arms the opposite edge. Closely spaced changes can coalesce.
  *
  * @addtogroup PAL
  * @{

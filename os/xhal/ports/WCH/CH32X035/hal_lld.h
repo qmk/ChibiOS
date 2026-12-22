@@ -130,7 +130,10 @@
  * @{
  */
 /**
- * @brief   Disables the clock initialization in the HAL.
+ * @brief   Keeps the clock tree and flash timing set by earlier code.
+ * @details Still call @p ch32_clock_init() from the board hook to start
+ *          SysTick. The configured clocks must match the running clocks
+ *          for tick intervals, timeouts and baud rates to be correct.
  */
 #if !defined(CH32_NO_INIT) || defined(__DOXYGEN__)
 #define CH32_NO_INIT                        FALSE
