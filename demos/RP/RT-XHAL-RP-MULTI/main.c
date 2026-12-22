@@ -107,11 +107,31 @@ static void pwm_wrap_cb(void *ip) {
 }
 
 /*
+ * Writes a whole buffer on the stream. A write on the buffered console
+ * transfers what fits in its buffer and returns, waiting only when nothing
+ * fits: it is repeated until everything has been taken. A write that
+ * transfers nothing means that the console has been stopped.
+ */
+static void print_buf(BaseSequentialStream *stream, const char *bp, size_t n) {
+
+  while (n > 0U) {
+    size_t done;
+
+    done = stmWrite(stream, (const uint8_t *)bp, n);
+    if (done == 0U) {
+      break;
+    }
+    bp += done;
+    n -= done;
+  }
+}
+
+/*
  * Writes a zero-terminated string on the stream.
  */
 static void print_str(BaseSequentialStream *stream, const char *s) {
 
-  stmWrite(stream, (const uint8_t *)s, strlen(s));
+  print_buf(stream, s, strlen(s));
 }
 
 /*
@@ -138,7 +158,7 @@ static void print_dec(BaseSequentialStream *stream, int32_t value) {
     i--;
     buf[i] = '-';
   }
-  stmWrite(stream, (const uint8_t *)&buf[i], sizeof buf - i);
+  print_buf(stream, &buf[i], sizeof buf - i);
 }
 
 #if (HAL_USE_I2C == TRUE) || (HAL_USE_RTC == TRUE) || defined(__DOXYGEN__)
@@ -160,7 +180,7 @@ static void print_udec(BaseSequentialStream *stream, uint32_t value) {
     buf[i] = (char)('0' + (char)(value % 10U));
     value = value / 10U;
   } while (value > 0U);
-  stmWrite(stream, (const uint8_t *)&buf[i], sizeof buf - i);
+  print_buf(stream, &buf[i], sizeof buf - i);
 }
 #endif /* HAL_USE_I2C == TRUE || HAL_USE_RTC == TRUE */
 
@@ -178,7 +198,7 @@ static void print_hex2(BaseSequentialStream *stream, uint32_t value) {
   buf[2] = digits[(value >> 4) & 0x0FU];
   buf[3] = digits[value & 0x0FU];
 
-  stmWrite(stream, (const uint8_t *)buf, sizeof buf);
+  print_buf(stream, buf, sizeof buf);
 }
 #endif /* HAL_USE_I2C == TRUE */
 
@@ -569,7 +589,7 @@ int main(void) {
    * Prints the banner then executes the kernel test suites once. Core 1
    * stays quiescent so that results are attributable to core 0.
    */
-  stmWrite(stream, (const uint8_t *)banner, sizeof banner - 1U);
+  print_buf(stream, banner, sizeof banner - 1U);
   test_execute(stream, &rt_test_suite);
   test_execute(stream, &oslib_test_suite);
 
