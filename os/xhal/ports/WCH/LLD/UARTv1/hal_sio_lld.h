@@ -102,6 +102,10 @@
 #error "SIO enabled without an assigned UART"
 #endif
 
+#if !defined(__CHIBIOS_RT__)
+#error "the CH5xx UART SIO driver requires ChibiOS/RT virtual timers"
+#endif
+
 /* Checks on allocation of UARTx units.*/
 #if CH5_SIO_USE_UART0
 #if !CH5_HAS_UART0 || defined(CH5_UART0_IS_USED)
@@ -161,11 +165,14 @@
   uint32_t                  irq;                                            \
   sioevents_t               latched;                                        \
   sioevents_t               delivered;                                      \
+  sioevents_t               wakeups;                                        \
   virtual_timer_t           txvt;                                           \
   virtual_timer_t           rxvt;                                           \
   sysinterval_t             idle_delay;                                     \
   uint8_t                   rxcount;                                        \
   bool                      rx_seen;                                        \
+  bool                      rx_burst;                                       \
+  bool                      rx_idle;                                        \
   bool                      tx_pending
 
 /**
@@ -192,19 +199,6 @@
  */
 #define sio_lld_is_tx_full(siop)        ((siop)->uart->TFC >= 8U)
 
-/**
- * @brief   Determines the activity state of the receiver.
- *
- * @param[in] siop      pointer to the @p SIODriver object
- * @return              The RX activity state.
- * @retval false        if RX is in active state.
- * @retval true         if RX is in idle state.
- *
- * @notapi
- */
-#define sio_lld_is_rx_idle(siop)                                            \
-  (((siop)->latched & SIO_EV_RX_IDLE) != 0U)
-
 /*===========================================================================*/
 /* External declarations.                                                    */
 /*===========================================================================*/
@@ -229,6 +223,7 @@ extern SIODriver SIOD3;
 extern "C" {
 #endif
   bool sio_lld_has_rx_errors(SIODriver *siop);
+  bool sio_lld_is_rx_idle(SIODriver *siop);
   bool sio_lld_is_tx_ongoing(SIODriver *siop);
   void sio_lld_init(void);
   msg_t sio_lld_start(SIODriver *siop);

@@ -60,6 +60,26 @@ static bool print_line(const char *line) {
          (sioSynchronizeTXEnd(&SIOD0, WAIT_TIME) == MSG_OK);
 }
 
+/* Use the last eight bytes of the clock marker to fill the TX FIFO on
+   PB7. With all notifications masked and loopback off, only the TX end
+   waiter needs the completion interrupt.*/
+static bool test_tx_end(void) {
+  static const uint8_t tail[] = " CLOCK\r\n";
+  const size_t n = sizeof tail - 1U;
+  sioevents_t enabled = sioGetEnableFlagsX(&SIOD0);
+  bool ok;
+
+  if (!print_line("CH592F")) {
+    return false;
+  }
+  sioWriteEnableFlags(&SIOD0, SIO_EV_NONE);
+  ok = (sioAsyncWriteX(&SIOD0, tail, n) == n) &&
+       (sioSynchronizeTXEnd(&SIOD0, WAIT_TIME) == MSG_OK) &&
+       !sioIsTXOngoingX(&SIOD0);
+  sioWriteEnableFlags(&SIOD0, enabled);
+  return ok;
+}
+
 /* UART0 has an internal loopback. Exercise the full FIFO, then deliberately
    overrun it and prove the next good frame can still be received. OUT2
    loops back to DCD in this mode. Allow the frames to arrive at 9600
@@ -217,10 +237,15 @@ int main(void) {
     (void)print_line(failure);
     ok = false;
   }
-  ok = print_line("CH592F CLOCK\r\n") && ok;
+  ok = test_tx_end() && ok;
   chThdSleepMilliseconds(1000);
   (void)print_line(ok ? "CH592F PASS\r\n" : "CH592F FAIL\r\n");
 
+  /* The drvStart() call enabled all the events. Clear them while the
+     callback is installed, enabling RX_NOTEMPTY again then serves the data
+     still pending in the FIFO, whatever the SIO driver did with it. Data
+     beyond the FIFO depth is lost to overrun.*/
+  sioWriteEnableFlags(&SIOD0, 0U);
   drvSetCallbackX(&SIOD0, echo_cb);
   sioWriteEnableFlags(&SIOD0, SIO_EV_RX_NOTEMPTY | SIO_EV_ALL_ERRORS |
                       SIO_EV_RX_BREAK);
