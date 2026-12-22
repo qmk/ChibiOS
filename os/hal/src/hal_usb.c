@@ -443,8 +443,10 @@ void usbStop(USBDriver *usbp) {
                 "invalid state");
 
   usb_lld_stop(usbp);
-  usbp->config = NULL;
-  usbp->state  = USB_STOP;
+  usbp->config       = NULL;
+  usbp->state        = USB_STOP;
+  usbp->transmitting = 0;
+  usbp->receiving    = 0;
 
   /* Resetting all ongoing synchronous operations.*/
   for (i = 0; i <= (unsigned)USB_MAX_ENDPOINTS; i++) {

@@ -81,6 +81,12 @@ reference the bugs of the former SourceForge tracker.
   since [#180](https://github.com/chibios-upstream/chibios/pull/180)
   overwrote it. `sduSuspendHookI()` now posts the data already received
   ([#871](https://github.com/chibios-upstream/chibios/pull/871)).
+  `usbStop()` released the endpoints but left their transmitting and
+  receiving masks set, so `sduSuspendHookI()` called after a stop, or on a
+  suspend after a restart before the first bus reset, read the state of a
+  released endpoint through a NULL pointer. The masks are now cleared with
+  the endpoints
+  ([#878](https://github.com/chibios-upstream/chibios/pull/878)).
 - [STM32] USBv1 and USBv2: on a bus suspend the endpoints stayed armed, so
   after the resume a packet could be written into a buffer already returned
   to the application, or a packet of an aborted transfer could be sent. The
