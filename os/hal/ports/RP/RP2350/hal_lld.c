@@ -151,7 +151,8 @@ void hal_lld_init(void) {
 #endif
 
 #if (RP_QMI_USE_CONTINUOUS_READ == TRUE) ||                                 \
-    (RP_QMI_MIN_DESELECT_NS > 0U) || (RP_QMI_CLKDIV > 0U)
+    (RP_QMI_MIN_DESELECT_NS > 0U) || (RP_QMI_CLKDIV > 0U) ||                \
+    (RP_QMI_SET_QUAD_ENABLE == TRUE)
   /* Boot flash timing and read options, before core 1 can fetch from
      flash.*/
   rp_qmi_init();

@@ -937,6 +937,15 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 
 ### Fixed
 
+- [RT] Test suite: the time checks of cases 9.3, 9.4, 10.4, 10.5, 10.6 and
+  10.8 took their start time before the sleeping thread armed its sleep, or
+  read the end time only after other operations, and could fail on slow
+  debug builds although the event arrived in time. The times are now taken
+  next to the events they measure. A failed assertion in cases 9.2, 9.4, 9.5,
+  10.3 to 10.6 or 10.8 left a sender queued, listeners registered or a
+  thread unjoined, so the suite hung or halted in the next teardown or
+  case. The teardowns now release, unregister and join them
+  ([#888](https://github.com/chibios-upstream/chibios/pull/888)).
 - [STM32] USARTv1, USARTv2 and USARTv3 UART drivers: the 16-bit DMA transfer
   size used for 9 data bits without parity was set only when the driver
   started from `UART_STOP` and never cleared. After a start with 9 data
@@ -951,7 +960,13 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
   receive restarted by `sduWakeupHookI()` since
   [#180](https://github.com/chibios-upstream/chibios/pull/180) overwrote it.
   `sduSuspendHookI()` now posts the data already received
-  ([#871](https://github.com/chibios-upstream/chibios/pull/871))
+  ([#871](https://github.com/chibios-upstream/chibios/pull/871)).
+  `usbStop()` released the endpoints but left their transmitting and
+  receiving masks set, so `sduSuspendHookI()` called after a stop, or on a
+  suspend after a restart before the first bus reset, read the state of a
+  released endpoint through a NULL pointer. The masks are now cleared with
+  the endpoints
+  ([#878](https://github.com/chibios-upstream/chibios/pull/878))
   *(backported to 21.11.6)*.
 - [RP] DMAv1 (classic and XHAL): under SMP, a channel stopped and restarted
   from one core while the other core was serving its previous event could be

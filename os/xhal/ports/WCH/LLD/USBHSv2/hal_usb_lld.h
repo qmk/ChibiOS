@@ -28,16 +28,11 @@
  *          bus reset, see @p usb_lld_is_high_speed(). An application that
  *          supports both speeds selects its descriptors when they are
  *          requested, not on the reset event.
- * @note    Isochronous endpoints are not supported, unlike in the other USB
- *          drivers: no isochronous transfer has been tested on this
- *          controller, the driver has no support for high bandwidth
- *          endpoints and the reference manual does not say what the
- *          controller sends on an isochronous endpoint with no packet ready
- *          or halted. Initializing one is a programming error, caught by an
- *          assertion in a build with @p CH_DBG_ENABLE_ASSERTS, also when an
- *          application does it on a @p SET_INTERFACE request of a
- *          configured device. The support can come back together with a
- *          test of isochronous transfers.
+ * @note    Isochronous endpoints are unsupported. There is no high
+ *          bandwidth support and the manual leaves the response of an
+ *          empty or halted isochronous endpoint unspecified. Initializing
+ *          one triggers an assertion with @p CH_DBG_ENABLE_ASSERTS,
+ *          including on @p SET_INTERFACE after configuration.
  * @note    Link power management (LPM) is not supported: the controller's
  *          LPM enable bit is left clear and its LPM events are not handled.
  *          An application that has a BOS descriptor must not advertise the

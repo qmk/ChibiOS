@@ -405,7 +405,8 @@ static msg_t hid_setup(void *ip, bool *handledp) {
 }
 
 /*
- * Frames, or microframes at high speed, seen while measuring.
+ * USBFS virtual timer notifications while measuring. Their phase is
+ * independent of the host frames. Use the IN completions for report timing.
  */
 static void hid_sof(void *ip) {
 

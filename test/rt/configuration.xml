@@ -5083,10 +5083,16 @@ static THD_FUNCTION(msg_thread2, p) {
   test_emit_token(msg);
 }
 
+static CH_MEM_GLOBAL_COHERENT_BSS systime_t msg_thread3_start;
+
 static THD_FUNCTION(msg_thread3, p) {
   msg_t msg;
 
-  chThdSleepMilliseconds(50);
+  /* The start time and the sleep are taken in the same critical zone.*/
+  chSysLock();
+  msg_thread3_start = chVTGetSystemTimeX();
+  chThdSleepS(TIME_MS2I(50));
+  chSysUnlock();
   msg = chMsgSend(p, 'F');
   test_emit_token(msg);
 }
@@ -5124,6 +5130,16 @@ static THD_FUNCTION(msg_release_all_thread, p) {
   chSysLock();
   chMsgReleaseAllI();
   chThdExitS(MSG_OK);
+}
+
+static void msg_release_pending(void) {
+
+  /* Rejects any sender still queued on the tester thread, a failed
+     assertion can leave one waiting for a release.*/
+  chSysLock();
+  chMsgReleaseAllI();
+  chSchRescheduleS();
+  chSysUnlock();
 }
 
 static THD_FUNCTION(msg_release_all_after_wait, p) {
@@ -5216,7 +5232,8 @@ test_assert_sequence("ABCD", "invalid sequence");]]></value>
               <value />
             </setup_code>
             <teardown_code>
-              <value><![CDATA[test_wait_threads();]]></value>
+              <value><![CDATA[msg_release_pending();
+test_wait_threads();]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[thread_t *tp;
@@ -5290,7 +5307,8 @@ test_assert_sequence("e", "invalid sequence");]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[thread_t *tp;
-systime_t target_time;]]></value>
+systime_t target_time;
+systime_t now;]]></value>
             </local_variables>
           </various_code>
           <steps>
@@ -5305,10 +5323,11 @@ systime_t target_time;]]></value>
               <code>
                 <value><![CDATA[target_time = chTimeAddX(test_wait_tick(), TIME_MS2I(50));
 tp = chMsgWaitTimeout(TIME_MS2I(50));
+now = chVTGetSystemTime();
 test_assert(tp == NULL, "unexpected message");
-test_assert_time_window(target_time,
-                        chTimeAddX(target_time, ALLOWED_DELAY),
-                        "out of time window");]]></value>
+test_assert(chTimeIsInRangeX(now, target_time,
+                             chTimeAddX(target_time, ALLOWED_DELAY)),
+            "out of time window");]]></value>
               </code>
             </step>
           </steps>
@@ -5330,12 +5349,14 @@ test_assert_time_window(target_time,
               <value />
             </setup_code>
             <teardown_code>
-              <value><![CDATA[test_wait_threads();]]></value>
+              <value><![CDATA[msg_release_pending();
+test_wait_threads();]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[thread_t *tp;
 msg_t msg;
-systime_t target_time;]]></value>
+systime_t target_time;
+systime_t now;]]></value>
             </local_variables>
           </various_code>
           <steps>
@@ -5348,14 +5369,15 @@ systime_t target_time;]]></value>
                 <value />
               </tags>
               <code>
-                <value><![CDATA[target_time = chTimeAddX(test_wait_tick(), TIME_MS2I(50));
-threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
+                <value><![CDATA[threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
                                msg_thread3, chThdGetSelfX());
 tp = chMsgWaitTimeout(TIME_MS2I(500));
+now = chVTGetSystemTime();
 test_assert(tp == threads[0], "wrong sender");
-test_assert_time_window(target_time,
-                        chTimeAddX(target_time, ALLOWED_DELAY),
-                        "out of time window");
+target_time = chTimeAddX(msg_thread3_start, TIME_MS2I(50));
+test_assert(chTimeIsInRangeX(now, target_time,
+                             chTimeAddX(target_time, ALLOWED_DELAY)),
+            "out of time window");
 msg = chMsgGet(tp);
 test_assert(msg == 'F', "wrong message");
 chMsgRelease(tp, 'f');
@@ -5404,7 +5426,8 @@ test_assert_sequence("e", "invalid sequence");]]></value>
               <value />
             </setup_code>
             <teardown_code>
-              <value><![CDATA[test_wait_threads();]]></value>
+              <value><![CDATA[msg_release_pending();
+test_wait_threads();]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[thread_t *receiver;
@@ -5579,17 +5602,35 @@ static void h2(eventid_t id) {(void)id;test_emit_token('B');}
 static void h3(eventid_t id) {(void)id;test_emit_token('C');}
 static ROMCONST evhandler_t evhndl[] = {h1, h2, h3};
 
+static CH_MEM_GLOBAL_COHERENT_BSS systime_t evt_thread3_start;
+static CH_MEM_GLOBAL_COHERENT_BSS bool evt_thread3_started;
+
 static THD_FUNCTION(evt_thread3, p) {
 
-  chThdSleepMilliseconds(50);
+  /* The start time and the sleep are taken in the same critical zone.*/
+  chSysLock();
+  evt_thread3_start = chVTGetSystemTimeX();
+  evt_thread3_started = true;
+  chThdSleepS(TIME_MS2I(50));
+  chSysUnlock();
   chEvtSignal((thread_t *)p, 1);
 }
+
+static CH_MEM_GLOBAL_COHERENT_BSS event_listener_t evt_listener1;
+static CH_MEM_GLOBAL_COHERENT_BSS event_listener_t evt_listener2;
+static CH_MEM_GLOBAL_COHERENT_BSS systime_t evt_thread7_start;
+static CH_MEM_GLOBAL_COHERENT_BSS bool evt_thread7_started;
 
 static THD_FUNCTION(evt_thread7, p) {
 
   (void)p;
   chEvtBroadcast(&es1);
-  chThdSleepMilliseconds(50);
+  /* The start time and the sleep are taken in the same critical zone.*/
+  chSysLock();
+  evt_thread7_start = chVTGetSystemTimeX();
+  evt_thread7_started = true;
+  chThdSleepS(TIME_MS2I(50));
+  chSysUnlock();
   chEvtBroadcast(&es2);
 }]]></value>
       </shared_code>
@@ -5733,13 +5774,14 @@ test_assert_sequence("ABC", "invalid sequence");]]></value>
 chEvtObjectInit(&es1);]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[chEvtGetAndClearEvents(ALL_EVENTS);
+              <value><![CDATA[/* A failed assertion can leave the listener registered.*/
+chEvtUnregister(&es1, &evt_listener1);
+chEvtGetAndClearEvents(ALL_EVENTS);
 chEvtObjectDispose(&es1);]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[eventflags_t f;
-eventmask_t m;
-event_listener_t el;]]></value>
+eventmask_t m;]]></value>
             </local_variables>
           </various_code>
           <steps>
@@ -5752,7 +5794,7 @@ event_listener_t el;]]></value>
                 <value />
               </tags>
               <code>
-                <value><![CDATA[chEvtRegisterMaskWithFlags(&es1, &el, 1, (eventflags_t)5);
+                <value><![CDATA[chEvtRegisterMaskWithFlags(&es1, &evt_listener1, 1, (eventflags_t)5);
 test_assert_lock(chEvtIsListeningI(&es1), "no listener");]]></value>
               </code>
             </step>
@@ -5766,13 +5808,13 @@ test_assert_lock(chEvtIsListeningI(&es1), "no listener");]]></value>
               </tags>
               <code>
                 <value><![CDATA[chEvtBroadcastFlags(&es1, (eventflags_t)2);
-f = chEvtGetAndClearFlags(&el);
+f = chEvtGetAndClearFlags(&evt_listener1);
 test_assert(f == (eventflags_t)0, "unexpected flags");
 m = chEvtGetAndClearEvents(ALL_EVENTS);
 test_assert(m == 0, "spurious event");
 
 chEvtBroadcastFlags(&es1, (eventflags_t)1);
-f = chEvtGetAndClearFlags(&el);
+f = chEvtGetAndClearFlags(&evt_listener1);
 test_assert(f == (eventflags_t)1, "wrong flags");
 m = chEvtWaitOne(ALL_EVENTS);
 test_assert(m == 1, "event flag error");
@@ -5791,7 +5833,7 @@ test_assert(m == 0, "stuck event");]]></value>
               <code>
                 <value><![CDATA[chSysLock();
 chEvtBroadcastFlagsI(&es1, (eventflags_t)4);
-f = chEvtGetAndClearFlagsI(&el);
+f = chEvtGetAndClearFlagsI(&evt_listener1);
 chSchRescheduleS();
 chSysUnlock();
 
@@ -5833,7 +5875,7 @@ test_assert(m == 0, "stuck event");]]></value>
                 <value />
               </tags>
               <code>
-                <value><![CDATA[chEvtUnregister(&es1, &el);
+                <value><![CDATA[chEvtUnregister(&es1, &evt_listener1);
 test_assert_lock(!chEvtIsListeningI(&es1), "stuck listener");]]></value>
               </code>
             </step>
@@ -5855,11 +5897,14 @@ test_assert_lock(!chEvtIsListeningI(&es1), "stuck listener");]]></value>
               <value><![CDATA[chEvtGetAndClearEvents(ALL_EVENTS);]]></value>
             </setup_code>
             <teardown_code>
-              <value />
+              <value><![CDATA[/* A failed assertion can leave the signaler running.*/
+test_wait_threads();
+chEvtGetAndClearEvents(ALL_EVENTS);]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[eventmask_t m;
-systime_t target_time;]]></value>
+systime_t target_time;
+systime_t now;]]></value>
             </local_variables>
           </various_code>
           <steps>
@@ -5896,15 +5941,15 @@ test_assert(m == 0, "stuck event");]]></value>
             </step>
             <step>
               <description>
-                <value>Getting current time and starting a signaler
-                  thread, the thread will set an event flag after 50mS.
+                <value>Starting a signaler thread, the thread will set
+                  an event flag 50mS after recording its start time.
                 </value>
               </description>
               <tags>
                 <value />
               </tags>
               <code>
-                <value><![CDATA[target_time = chTimeAddX(test_wait_tick(), TIME_MS2I(50));
+                <value><![CDATA[evt_thread3_started = false;
 threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
                                evt_thread3, chThdGetSelfX());]]></value>
               </code>
@@ -5920,9 +5965,12 @@ threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
               </tags>
               <code>
                 <value><![CDATA[m = chEvtWaitOne(ALL_EVENTS);
-test_assert_time_window(target_time,
-                        chTimeAddX(target_time, ALLOWED_DELAY),
-                        "out of time window");
+now = chVTGetSystemTime();
+test_assert(evt_thread3_started, "signaler not started");
+target_time = chTimeAddX(evt_thread3_start, TIME_MS2I(50));
+test_assert(chTimeIsInRangeX(now, target_time,
+                             chTimeAddX(target_time, ALLOWED_DELAY)),
+            "out of time window");
 test_assert(m == 1, "event flag error");
 m = chEvtGetAndClearEvents(ALL_EVENTS);
 test_assert(m == 0, "stuck event");
@@ -5947,11 +5995,14 @@ test_wait_threads();]]></value>
               <value><![CDATA[chEvtGetAndClearEvents(ALL_EVENTS);]]></value>
             </setup_code>
             <teardown_code>
-              <value />
+              <value><![CDATA[/* A failed assertion can leave the signaler running.*/
+test_wait_threads();
+chEvtGetAndClearEvents(ALL_EVENTS);]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[eventmask_t m;
-systime_t target_time;]]></value>
+systime_t target_time;
+systime_t now;]]></value>
             </local_variables>
           </various_code>
           <steps>
@@ -5983,15 +6034,15 @@ test_assert(m == 0, "stuck event");]]></value>
             </step>
             <step>
               <description>
-                <value>Getting current time and starting a signaler
-                  thread, the thread will set an event flag after 50mS.
+                <value>Starting a signaler thread, the thread will set
+                  an event flag 50mS after recording its start time.
                 </value>
               </description>
               <tags>
                 <value />
               </tags>
               <code>
-                <value><![CDATA[target_time = chTimeAddX(test_wait_tick(), TIME_MS2I(50));
+                <value><![CDATA[evt_thread3_started = false;
 threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
                                evt_thread3, chThdGetSelfX());]]></value>
               </code>
@@ -6007,9 +6058,12 @@ threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
               </tags>
               <code>
                 <value><![CDATA[m = chEvtWaitAny(ALL_EVENTS);
-test_assert_time_window(target_time,
-                        chTimeAddX(target_time, ALLOWED_DELAY),
-                        "out of time window");
+now = chVTGetSystemTime();
+test_assert(evt_thread3_started, "signaler not started");
+target_time = chTimeAddX(evt_thread3_start, TIME_MS2I(50));
+test_assert(chTimeIsInRangeX(now, target_time,
+                             chTimeAddX(target_time, ALLOWED_DELAY)),
+            "out of time window");
 test_assert(m == 1, "event flag error");
 m = chEvtGetAndClearEvents(ALL_EVENTS);
 test_assert(m == 0, "stuck event");
@@ -6034,11 +6088,14 @@ test_wait_threads();]]></value>
               <value><![CDATA[chEvtGetAndClearEvents(ALL_EVENTS);]]></value>
             </setup_code>
             <teardown_code>
-              <value />
+              <value><![CDATA[/* A failed assertion can leave the signaler running.*/
+test_wait_threads();
+chEvtGetAndClearEvents(ALL_EVENTS);]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[eventmask_t m;
-systime_t target_time;]]></value>
+systime_t target_time;
+systime_t now;]]></value>
             </local_variables>
           </various_code>
           <steps>
@@ -6081,15 +6138,15 @@ test_assert(m == 0, "stuck event");]]></value>
             </step>
             <step>
               <description>
-                <value>Getting current time and starting a signaler
-                  thread, the thread will set another event flag after
-                  50mS.</value>
+                <value>Starting a signaler thread, the thread will set
+                  another event flag 50mS after recording its start
+                  time.</value>
               </description>
               <tags>
                 <value />
               </tags>
               <code>
-                <value><![CDATA[target_time = chTimeAddX(test_wait_tick(), TIME_MS2I(50));
+                <value><![CDATA[evt_thread3_started = false;
 threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
                                evt_thread3, chThdGetSelfX());]]></value>
               </code>
@@ -6105,9 +6162,12 @@ threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
               </tags>
               <code>
                 <value><![CDATA[m = chEvtWaitAll(5);
-test_assert_time_window(target_time,
-                        chTimeAddX(target_time, ALLOWED_DELAY),
-                        "out of time window");
+now = chVTGetSystemTime();
+test_assert(evt_thread3_started, "signaler not started");
+target_time = chTimeAddX(evt_thread3_start, TIME_MS2I(50));
+test_assert(chTimeIsInRangeX(now, target_time,
+                             chTimeAddX(target_time, ALLOWED_DELAY)),
+            "out of time window");
 test_assert(m == 5, "event flags error");
 m = chEvtGetAndClearEvents(ALL_EVENTS);
 test_assert(m == 0, "stuck event");
@@ -6194,13 +6254,19 @@ chEvtObjectInit(&es1);
 chEvtObjectInit(&es2);]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[chEvtObjectDispose(&es1);
+              <value><![CDATA[/* A failed assertion can leave the listeners registered and the
+   broadcaster running.*/
+chEvtUnregister(&es1, &evt_listener1);
+chEvtUnregister(&es2, &evt_listener2);
+test_wait_threads();
+chEvtGetAndClearEvents(ALL_EVENTS);
+chEvtObjectDispose(&es1);
 chEvtObjectDispose(&es2);]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[eventmask_t m;
-event_listener_t el1, el2;
-systime_t target_time;]]></value>
+systime_t target_time;
+systime_t now;]]></value>
             </local_variables>
           </various_code>
           <steps>
@@ -6213,21 +6279,21 @@ systime_t target_time;]]></value>
                 <value />
               </tags>
               <code>
-                <value><![CDATA[chEvtRegisterMask(&es1, &el1, 1);
-chEvtRegisterMask(&es2, &el2, 4);]]></value>
+                <value><![CDATA[chEvtRegisterMask(&es1, &evt_listener1, 1);
+chEvtRegisterMask(&es2, &evt_listener2, 4);]]></value>
               </code>
             </step>
             <step>
               <description>
-                <value>Getting current time and starting a broadcaster
-                  thread, the thread broadcast the first Event Source
-                  immediately and the other after 50mS.</value>
+                <value>Starting a broadcaster thread, the thread
+                  broadcasts the first Event Source immediately and the
+                  other 50mS after recording its start time.</value>
               </description>
               <tags>
                 <value />
               </tags>
               <code>
-                <value><![CDATA[target_time = chTimeAddX(test_wait_tick(), TIME_MS2I(50));
+                <value><![CDATA[evt_thread7_started = false;
 threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
                                evt_thread7, "A");]]></value>
               </code>
@@ -6243,9 +6309,13 @@ threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
               </tags>
               <code>
                 <value><![CDATA[m = chEvtWaitAll(5);
-test_assert_time_window(target_time,
-                        chTimeAddX(target_time, ALLOWED_DELAY),
-                        "out of time window");
+now = chVTGetSystemTime();
+test_assert(m == 5, "event flags error");
+test_assert(evt_thread7_started, "broadcaster not started");
+target_time = chTimeAddX(evt_thread7_start, TIME_MS2I(50));
+test_assert(chTimeIsInRangeX(now, target_time,
+                             chTimeAddX(target_time, ALLOWED_DELAY)),
+            "out of time window");
 m = chEvtGetAndClearEvents(ALL_EVENTS);
 test_assert(m == 0, "stuck event");
 test_wait_threads();]]></value>
@@ -6259,8 +6329,8 @@ test_wait_threads();]]></value>
                 <value />
               </tags>
               <code>
-                <value><![CDATA[chEvtUnregister(&es1, &el1);
-chEvtUnregister(&es2, &el2);
+                <value><![CDATA[chEvtUnregister(&es1, &evt_listener1);
+chEvtUnregister(&es2, &evt_listener2);
 test_assert_lock(!chEvtIsListeningI(&es1), "stuck listener");
 test_assert_lock(!chEvtIsListeningI(&es2), "stuck listener");]]></value>
               </code>

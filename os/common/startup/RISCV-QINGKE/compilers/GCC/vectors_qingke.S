@@ -20,7 +20,10 @@
  * @details The table is used in vectored mode with absolute addresses
  *          (mtvec mode=3). The exception and interrupt entry points are
  *          provided by the RISC-V QingKe port, the interrupt handlers are
- *          dispatched in software from there.
+ *          dispatched in software from there. For IRQ n the common
+ *          entry looks up _irq_vectors[n]. The Vector suffix is the
+ *          byte offset in hex, for example IRQ 12 uses Vector30.
+ *          Device IRQ numbers already include the core slots.
  *
  * @addtogroup RISCV_QINGKE_GCC_VECTORS
  * @{

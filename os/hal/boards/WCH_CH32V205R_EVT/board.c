@@ -39,8 +39,9 @@
 
 /**
  * @brief   Initial setup of one GPIO port.
- * @note    The output latch is written first: it also selects the direction
- *          of the pull resistors.
+ * @details Write the latch first because it also selects the direction
+ *          of the pull resistors. Select the AFIO route for each pad
+ *          before CFGLR and CFGHR let the peripheral drive the pin.
  */
 static void gpio_init(GPIO_TypeDef *gpiop, unsigned portidx,
                       uint32_t cfglr, uint32_t cfghr, uint32_t outdr,

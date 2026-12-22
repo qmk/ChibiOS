@@ -57,6 +57,9 @@ __attribute__((section(".ramtext"))) void __late_init(void) {
   const uint8_t sources = CH5_CLK_HSE_PWR | CH5_CLK_PLL_PWR;
 #endif
 
+  /* This test expects the 32MHz crystal divided by five at entry.
+     After a bootloader changes that divider the switch is skipped and
+     HCLK_FREQUENCY may no longer describe the running counter.*/
   if (!TEST_CHIP_MATCH() || (CH5_CLK_SYS_CFG != 5U)) {
     return;
   }

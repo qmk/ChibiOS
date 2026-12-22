@@ -1,0 +1,270 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Eric Molitor
+ */
+
+/**
+ * @page xhal_wch Bringing up a WCH QingKe board
+ *
+ * Start with the demo for the same part. The QingKe port supplies the CPU
+ * context, interrupt entry and counter. The device selects the clock tree
+ * and peripheral drivers. The board supplies the crystal, routing and pad
+ * states. Check the device and board separately even when the core matches.
+ *
+ * @section wch_examples Choose a starting point
+ *
+ * The memory figures below are the regions available to the linker scripts
+ * in `os/common/startup/RISCV-QINGKE/compilers/GCC/ld`. Check them against
+ * the exact part, bootloader and any storage reserved by the application.
+ *
+ * | Target | Core | SysTick | Flash / SRAM (KiB) | Demo under `demos/WCH` | Console TX / RX |
+ * |--------|------|---------|--------------------|--------------------------|-----------------|
+ * | CH32V205R EVT | V3B | 32 bits | 256 / 32 | `RT-XHAL-CH32V205R-EVT` | SIOD1 PA9 / PA10 |
+ * | CH32X035F8U6 | V4C | 64 bits | 62 / 20 | `RT-XHAL-CH32X035F8U6` | SIOD2 PA2 / PA3 |
+ * | WeAct CH592F | V4C | 64 bits | 448 / 26 | `RT-XHAL-WEACT-CH592F` | SIOD0 PB7 / PB4 |
+ * | CH570, CH572 | V3C | 32 bits | 240 / 12 | `RT-QINGKE-KERNEL-TEST` or `NIL-QINGKE-KERNEL-TEST` | RAM log |
+ *
+ * From the repository root use `riscv-none-elf-gcc` (tested with GCC
+ * 15.2). For WCH's prefix select `TOOLCHAIN=riscv32-wch-elf` with a
+ * compiler that accepts the same architecture flags. Clean or change
+ * both `BUILDDIR` and `DEPDIR` when switching devices or test options.
+ * Otherwise Make can reuse objects built for a different core.
+ *
+ * @code{.sh}
+ * make -C demos/WCH/RT-XHAL-CH32V205R-EVT
+ * make -C demos/WCH/RT-QINGKE-KERNEL-TEST -f make/ch572.make
+ * @endcode
+ *
+ * - For a kernel test select `make/ch32v205.make`, `make/ch32x035.make`,
+ *   `make/ch570.make`, `make/ch572.make` or `make/ch592.make`. These tests
+ *   supply their own tick handler and need no XHAL. Read `test_log` with
+ *   the debugger. Clear `test_log.magic` before reset because `.noinit`
+ *   can preserve a previous result if the new image fails before `main`.
+ * - For a console, cross TX to RX, share ground and use 115200 8N1.
+ *   At the CH32 receiver idle prompt send one byte within ten seconds.
+ *   Check for failures or a skipped idle check. `+++ done` only marks
+ *   completion. On X035 build the RT and OSLIB suites separately to
+ *   fit flash.
+ * - Leave PA8 open on the WeAct board. The self-test uses internal pulls
+ *   to generate edges and UART loopback to exercise the FIFO. Wait for
+ *   `CH592F PASS` before sending echo data.
+ *
+ * To switch the X035 from RT to OSLIB tests, retain the demo's legacy
+ * OOP setting when overriding `UDEFS`.
+ *
+ * @code{.sh}
+ * make -C demos/WCH/RT-XHAL-CH32X035F8U6 clean
+ * make -C demos/WCH/RT-XHAL-CH32X035F8U6 \
+ *   UDEFS="-DOOP_USE_LEGACY -DTEST_RUN_RT=FALSE -DTEST_RUN_OSLIB=TRUE"
+ * @endcode
+ *
+ * @section wch_board Moving to a new board
+ *
+ * 1. Match the startup makefile, linker script and `devices/.../rvparams.h`
+ *    to the part. The last file selects the vector count, priority width
+ *    and counter layout. Keep the demo compiler flags. V3B and V3C
+ *    lack atomic instructions. The V4C demos use `rv32imc_zaamo` to
+ *    allow atomic memory operations while excluding LR/SC. Selecting
+ *    the full A extension would allow unsafe LR/SC sequences.
+ * 2. Copy the matching directory in `os/hal/boards`. Review `board.h`
+ *    against the schematic, including oscillator frequency, package pins,
+ *    debug pins and initial output levels. Implement the reset hook in
+ *    `board.c`. A line name alone does not program a mux.
+ * 3. Follow `platform.mk` under `os/xhal/ports/WCH/<device>` to the
+ *    low level drivers in `WCH/LLD`. Enable the subsystem in
+ *    `cfg/xhalconf.h` and the instance in `cfg/xmcuconf.h`. For example,
+ *    the V205 console needs both `HAL_USE_SIO` and `CH32_SIO_USE_USART1`.
+ *    Set kernel options in `cfg/chconf.h`.
+ * 4. Check register definitions in `os/common/ext/WCH` and instance
+ *    availability in the platform registry. Correct generated headers
+ *    through the matching script under `tools/wch`. Confirm the clock
+ *    and a single pin before enabling interrupt-driven I/O.
+ *
+ * @section wch_boot From reset to the first tick
+ *
+ * @dot
+ * digraph wch_boot {
+ *   graph [rankdir=TB, nodesep=0.25, ranksep=0.32];
+ *   node [shape=box, style=rounded, fontname="Helvetica", fontsize=10];
+ *   edge [fontname="Helvetica", fontsize=9];
+ *   reset [label="crt0_qingke.S\nSet stacks, mtvec and PFIC defaults"];
+ *   early [label="__early_init() on CH32\nSet GPIO, start SysTick, configure clocks"];
+ *   copy [label="Copy data and .ramtext\nClear BSS, preserve .noinit"];
+ *   late [label="__late_init() on CH592\nSwitch clock from SRAM, start SysTick"];
+ *   hal [label="main() calls halInit()\nArm the SysTick compare"];
+ *   kernel [label="chSysInit()\nAdopt the running counter"];
+ *   reset -> early [label="CH32"];
+ *   reset -> copy [label="CH592"];
+ *   early -> copy;
+ *   copy -> late [label="CH592"];
+ *   copy -> hal [label="CH32"];
+ *   late -> hal;
+ *   hal -> kernel;
+ * }
+ * @enddot
+ *
+ * The startup hooks are weak and empty by default. On CH32 the board
+ * configures GPIO and starts SysTick in `__early_init()`. At this point
+ * initialized variables, zeroed globals and RAM functions are unavailable.
+ * With `CH32_NO_INIT` set, still call `ch32_clock_init()`. It starts the
+ * counter but leaves the clock tree and flash timing to the bootloader.
+ * The build must describe those actual frequencies.
+ *
+ * - **CH32V205** starts SysTick before the oscillator waits. It moves to
+ *   HSI to change the PLL and uses conservative flash latency during the
+ *   switch. The EVT configuration multiplies 8 MHz by 18 for 144 MHz HCLK.
+ *   Both peripheral buses run at 72 MHz. Check the USART bus clock when
+ *   changing a prescaler.
+ * - **CH32X035** uses the 48 MHz internal oscillator. `ch32_clock_init()`
+ *   raises flash wait states, changes `HPRE` and applies the final wait
+ *   states while preserving oscillator calibration.
+ * - **CH592** calls `ch5_clock_init()` in `__late_init()`. The linker
+ *   places `switch_clock()` in `.ramtext` so that instruction fetches
+ *   continue while flash timing changes. With IRQs masked, the code
+ *   checks that HSE and PLL are powered. For each protected write it
+ *   writes `0x57` then `0xA8` to `CH5_SAFE_ACCESS` and closes the window
+ *   with zero afterwards. It verifies clock selection and flash timing
+ *   before starting SysTick. The demo uses
+ *   480 MHz divided by eight. `CH5_SYSCLK` also permits 6.4, 16 and 48 MHz.
+ *
+ * Kernel tests assume reset clocks of 8 MHz on both CH32 devices and
+ * 6.4 MHz on CH592. The CH570 and CH572 tests instead use a late hook
+ * in `demos/WCH/common/ch57x/ch57x_clock.c`. It skips the switch on a
+ * chip ID mismatch or if `CLK_SYS_CFG` differs from 5 (32 MHz divided
+ * by five). A missing PLL source when required or a failed readback
+ * parks the core in an endless loop before @p main() with nothing on the
+ * console. Halt it with the debugger to see which check failed. After a bootloader handoff verify `HCLK_FREQUENCY`
+ * in the test's `portab.h` against the actual clock.
+ *
+ * The XHAL ST driver and kernel realtime counter share one free-running
+ * SysTick clocked at HCLK. Keep the demo order of `halInit()` then
+ * `chSysInit()`. The former arms the compare. The latter adopts a running
+ * up-counter with reload disabled. If `port_init()` has to replace an
+ * incompatible configuration, it resets the compare and clears `STIE`.
+ * Kernel time then stops. Keep SysTick free of application reloads.
+ *
+ * Use periodic ticks (`CH_CFG_ST_TIMEDELTA` zero). HCLK divided by
+ * `CH_CFG_ST_FREQUENCY` must give an integral period of at least 4000
+ * cycles with the default limits. `hal_st_lld.c` acknowledges the old
+ * match before arming the next one. It advances the previous deadline
+ * to avoid drift and samples the counter again because a compare value
+ * already passed can miss the match. On a 64-bit core timer
+ * `qingke_stk_set_compare()` accounts for the high word at rollover.
+ *
+ * @section wch_irq Following an interrupt
+ *
+ * For CH592 UART0, `ch5_isr.h` pairs IRQ 26 with `Vector68`. Multiply
+ * the PFIC number by four and write the byte offset in hexadecimal.
+ * The number already includes the core slots. SysTick is IRQ 12
+ * (`Vector30`) and the software interrupt is IRQ 14 (`Vector38`).
+ *
+ * 1. In `mtvec` mode 3 the hardware table `_vectors` holds addresses.
+ *    An ordinary IRQ enters `__port_irq_entry` in `chcoreasm.S`.
+ * 2. The common entry switches to the interrupt stack using `mscratch`
+ *    and indexes `_irq_vectors` with the IRQ from `mcause`. A strong
+ *    driver handler replaces the weak default in `vectors_riscv.c`.
+ *    If the default runs, check the linked symbol and instance switches.
+ * 3. Clear the peripheral source before enabling its vector. Clearing
+ *    only the PFIC pending bit allows an asserted source to pend again.
+ *    When jumping from a bootloader, leave peripherals quiet and enter
+ *    from thread mode. Startup cannot retire an active interrupt.
+ *
+ * Pass logical priorities to `pficEnableVector()`. Zero is most urgent.
+ * V205 implements levels 0 to 3, the other targets in the table 0 to 7.
+ * In compact mode interrupts do not nest. The kernel lock clears
+ * `mstatus.MIE` and all levels can use the kernel IRQ conventions.
+ * Use the IRQ prologue and epilogue and take the ISR lock around I-class
+ * calls. A driver callback runs outside that lock.
+ *
+ * Compact mode is the default. Only V205 supports advanced mode here.
+ * Set `RISCV_QINGKE_SIMPLIFIED_PRIORITY` to `FALSE` in `chconf.h` or
+ * in both `UDEFS` and `UADEFS`. Leave the startup interrupt CSRs at
+ * their port defaults. `port_init()` enables nesting. Levels 2 and 3
+ * serve the kernel. Levels 0 and 1 can preempt the kernel lock. Declare
+ * those handlers with `PORT_FAST_IRQ_HANDLER()` and install them with
+ * `pficEnableFastVector()`. A vector-table-free (VTF) channel jumps
+ * directly to the handler on the interrupted stack. Make no kernel
+ * calls. Include its stack use in both `PORT_INT_REQUIRED_STACK` and
+ * the interrupt stack size.
+ *
+ * @section wch_sio Routing pins and servicing the console
+ *
+ * Start the driver with `drvStart()` after configuring the pins. A good
+ * return value confirms the peripheral configuration. Check the actual
+ * route separately if the transmitter stays quiet.
+ *
+ * | Driver | What board code must do |
+ * |--------|-------------------------|
+ * | GPIOv1, V205 | Program AFIO `AFLR` and `AFHR` per pad. USART1 uses AF2 on PA9 and PA10. Set the latch before enabling the driver on a pad. |
+ * | GPIOv2, X035 | Program `AFIO->PCFR1` before the pads. `CFGXR` controls pads 16 to 23. Use `_pal_lld_writecfghr()` with PAL so revision 0 has a valid shadow for pads 8 to 15. Pull-downs exist only on PA0 to PA15 and PC16 to PC17. |
+ * | GPIOv3, CH592 | Clear `CH5_PIN_UART0` in `CH5_PIN_ALTERNATE`. Pull PB4 up and set PB7 high before making it an output. PB22 and PB23 map to interrupt bits 8 and 9. |
+ *
+ * GPIOv1 and GPIOv2 lack PAL event support. On CH592 mask event inputs
+ * out of port writes because their output latches select polarity.
+ * Re-enable a masked level event once its source clears. If the
+ * both-edge bit reads back clear, the ISR arms the edge opposite the
+ * sampled input. Fast transitions may coalesce.
+ *
+ * - **USARTv1 on CH32** uses 16 samples per bit. The driver owns enable,
+ *   interrupt and DMA controls. Reading `STATR` then `DATAR` clears idle
+ *   and receive errors and can consume a byte. Avoid independent register
+ *   reads, including automatic debugger refresh. `TXE` allows a refill.
+ *   Wait for `TC` before changing a half-duplex direction.
+ * - **UARTv1 on CH592** has an eight-byte FIFO with a four-byte receive
+ *   trigger. `MCR` gates interrupt output. Reading `LSR` consumes error
+ *   flags, so the driver saves them even when checking TX. `THRE` signals
+ *   FIFO empty and `TEMT` includes the shifter. RX idle requires an
+ *   enabled `SIO_EV_RX_IDLE` and observed activity. Its virtual timer
+ *   waits 48 bit times rounded up to ticks plus one tick. For a live
+ *   signal level, read the pad.
+ *
+ * @section wch_usb USB device bring-up
+ *
+ * The HID demos measure interrupt IN report timing. Keep assertions
+ * enabled when changing endpoints. Both drivers share the endpoint zero
+ * buffer between control stages. A new SETUP can replace the current
+ * request, so the driver checks the serial interface engine before writing
+ * IN data and retries if busy. Preserve that check when changing the copy
+ * path. Neither driver supports isochronous endpoints.
+ *
+ * - **V205 HID8K** uses USBHS on PB6 (D+) and PB7 (D-). PA11 and PA12
+ *   belong to USBFS. The separate 480 MHz PLL is reference counted.
+ *   Check the HSE reference and keep HCLK at least 72 MHz for high speed.
+ *   Choose descriptors at request time once the negotiated speed is known.
+ *   Outside EP0, budget each IN maximum packet size and the larger of the
+ *   two packet sizes for OUT, rounding each allocation up to four bytes.
+ *   The demo sets `CH32_USB_USBHS_BUFFERS_SIZE` to 16 bytes.
+ * - **X035 HID1K** uses USBFS on PC17 (D+) and PC16 (D-). Match
+ *   `CH32_USB_USBFS_VDD_5V` to MCU VDD. Use `TRUE` above 4 V as in the
+ *   demo. `FALSE` is for 3.3 V and bypasses the regulator, which would
+ *   drive the data lines at VDD on a 5 V board. Only the 5 V setting
+ *   has been tested here. Keep HCLK at least 24 MHz. Stopping USB
+ *   leaves both pads floating.
+ *   EP0 and EP4 have dedicated space. Each other enabled direction costs
+ *   64 bytes, the entire `CH32_USB_USBFS_BUFFERS_SIZE` in this demo.
+ *   Its millisecond SOF notification comes from a virtual timer. Use IN
+ *   completions to measure report spacing.
+ *
+ * For a USB serial console, build either CDC test below and look for
+ * `XHAL USB CDC test` on the host serial port. Both run at full speed.
+ * In `source/usbcfg.c`, EP1 carries 64-byte packets in each direction
+ * and EP2 IN carries 8-byte notifications. The V205 allocates 64 + 64 + 8
+ * = 136 bytes. X035 allocates three fixed 64-byte buffers, or 192 bytes.
+ * The board-specific `portab.c` files check these budgets at build time.
+ *
+ * @code{.sh}
+ * make -C testxhal/USB_CDC -f make/ch32v205r_evt.make
+ * make -C testxhal/USB_CDC -f make/ch32x035f8u6.make
+ * @endcode
+ *
+ * @section wch_refs Hardware references
+ *
+ * Start with chapter 3 of the QingKe V3 or V4 processor manual for
+ * PFIC and interrupt CSRs. The following chapter numbers refer to
+ * device manuals. Use the linked examples to check register sequences.
+ *
+ * | Device document | Where to look |
+ * |-----------------|---------------|
+ * | [CH32V205 reference manual](https://github.com/ch32-riscv-ug/CH32V205) | Clocks 3, PFIC 9, GPIO 10, USART 17, USBHS 22 |
+ * | [CH32X035 reference manual](https://github.com/openwch/ch32x035) | Clocks 3, PFIC 7, GPIO 8, USART 14, USBFS 18 |
+ * | [CH592](https://github.com/openwch/ch592) and [CH572/CH570](https://github.com/openwch/ch570) datasheets | Interrupts 3, safe access 4.2, GPIO 7, UART 9 |
+ */
