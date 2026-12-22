@@ -862,9 +862,12 @@ typedef struct {
  */
 #define palDisablePadEvent(port, pad)                                       \
   do {                                                                      \
-    chSysLock();                                                          \
+    chSysLock();                                                            \
     palDisablePadEventI(port, pad);                                         \
-    chSysUnlock();                                                        \
+    if (PAL_USE_WAIT == TRUE) {                                             \
+      chSchRescheduleS();                                                   \
+    }                                                                       \
+    chSysUnlock();                                                          \
   } while (false)
 
 /**
@@ -925,9 +928,12 @@ typedef struct {
  */
 #define palDisableLineEvent(line)                                           \
   do {                                                                      \
-    chSysLock();                                                          \
+    chSysLock();                                                            \
     palDisableLineEventI(line);                                             \
-    chSysUnlock();                                                        \
+    if (PAL_USE_WAIT == TRUE) {                                             \
+      chSchRescheduleS();                                                   \
+    }                                                                       \
+    chSysUnlock();                                                          \
   } while (false)
 
 /**

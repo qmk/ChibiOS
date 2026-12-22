@@ -556,6 +556,17 @@ struct sio_configurations {
  * @implements  asynchronous_channel_i
  *
  * @brief       Class of a SIO (Serial I/O) driver.
+ * @note        With @p SIO_USE_SYNCHRONIZATION enabled, the driver enables all
+ *              events at start. If the application changes the mask, it must
+ *              keep the events needed by blocking calls enabled for the
+ *              duration of each wait. The same applies to the streams
+ *              interface.
+ * @note        Reconfigure an idle driver only. Serialize live configuration
+ *              changes with I/O and synchronization calls. A configuration
+ *              change can reset the FIFOs and discard pending events without
+ *              waking waiters. In particular, finish waiting for TX completion
+ *              before calling @p drvSetCfgX(), @p drvSelectCfgX() or @p
+ *              drvStart() with a different configuration.
  *
  * @name        Class @p hal_sio_driver_c structures
  * @{
@@ -656,6 +667,10 @@ struct hal_sio_driver {
    * @brief       Synchronization point for TX-end.
    */
   thread_reference_t        sync_txend;
+  /**
+   * @brief       Identifies the session in which a wait began.
+   */
+  uint32_t                  session;
 #endif /* SIO_USE_SYNCHRONIZATION == TRUE */
 #if defined(SIO_DRIVER_EXT_FIELDS)
   SIO_DRIVER_EXT_FIELDS
@@ -674,6 +689,9 @@ struct hal_sio_driver {
  *
  * @brief       This class implements a buffered channel interface on top of
  *              SIO.
+ * @note        Serialize live configuration changes with output and @p
+ *              CHN_CTL_TX_WAIT. The wrapper rejects a configuration change
+ *              while a drain is waiting for transmission to finish.
  *
  * @name        Class @p hal_buffered_sio_c structures
  * @{

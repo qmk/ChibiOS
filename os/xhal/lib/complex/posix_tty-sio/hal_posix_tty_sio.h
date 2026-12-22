@@ -259,6 +259,9 @@ typedef struct {
  *              starts; this wrapper does not clear TX-end events. All queue
  *              storage is embedded in each instance and sized by module
  *              configuration options.
+ * @note        Serialize live configuration changes with output and @p
+ *              ttyDrain(). The wrapper rejects a configuration change while a
+ *              drain is waiting for transmission to finish.
  *
  * @name        Class @p hal_posix_tty_sio_c structures
  * @{
@@ -364,6 +367,10 @@ struct hal_posix_tty_sio {
    * @brief       Threads waiting for output drain completion.
    */
   threads_queue_t           drainsync;
+  /**
+   * @brief       Identifies the lifetime of an application read or write.
+   */
+  uint32_t                  output_session;
   /**
    * @brief       Pending terminal signal flags.
    */

@@ -51,6 +51,41 @@
 /* Module local functions.                                                   */
 /*===========================================================================*/
 
+#if (SIO_USE_SYNCHRONIZATION == TRUE) || defined (__DOXYGEN__)
+static msg_t sio_suspend_s(hal_sio_driver_c *siop, thread_reference_t *trp,
+                           sysinterval_t *timeoutp) {
+  uint32_t session = siop->session;
+  sysinterval_t timeout = *timeoutp;
+  systime_t started;
+  msg_t msg;
+
+  if (timeout == TIME_IMMEDIATE) {
+    return MSG_TIMEOUT;
+  }
+  started = timeout != TIME_INFINITE ? chVTGetSystemTimeX() : (systime_t)0;
+  msg = chThdSuspendTimeoutS(trp, timeout);
+  /* A wakeup clears the reference before the thread runs. A stop in
+     between can no longer wake it with MSG_RESET, and a subsequent
+     start can even make the driver look ready again.*/
+  if ((msg != MSG_TIMEOUT) && ((siop->state != HAL_DRV_STATE_READY) ||
+                              (siop->session != session))) {
+    return MSG_RESET;
+  }
+
+  /* A successful wakeup can race a FIFO read or write. Recheck the
+     condition even at the deadline, but never start a fresh timeout.
+     The elapsed time is modulo the system time range. If intervals are
+     wider and the wakeup came after more than that range, the remaining
+     timeout is too long by the lost multiple of it.*/
+  if ((msg == MSG_OK) && (timeout != TIME_INFINITE)) {
+    sysinterval_t elapsed = chVTTimeElapsedSinceX(started);
+
+    *timeoutp = elapsed >= timeout ? TIME_IMMEDIATE : timeout - elapsed;
+  }
+  return msg;
+}
+#endif /* SIO_USE_SYNCHRONIZATION == TRUE */
+
 #if (SIO_USE_STREAMS_INTERFACE == TRUE) || defined (__DOXYGEN__)
 static size_t sio_sync_write(hal_sio_driver_c *siop, const uint8_t *bp,
                              size_t n, sysinterval_t timeout) {
@@ -488,6 +523,7 @@ void *__sio_objinit_impl(void *ip, const void *vmt) {
   self->sync_rxidle = NULL;
   self->sync_tx     = NULL;
   self->sync_txend  = NULL;
+  self->session     = 0U;
 #endif
 
   /* Optional, user-defined initializer.*/
@@ -565,8 +601,9 @@ void __sio_stop_impl(void *ip, driver_state_t prevstate) {
   self->enabled = (sioevents_t)0;
 
 #if SIO_USE_SYNCHRONIZATION == TRUE
-  /* Informing waiting threads, if any.*/
+  /* Invalidate waits already resumed as well as those still suspended.*/
   chSysLock();
+  self->session++;
   chThdResumeI(&self->sync_rx, MSG_RESET);
   chThdResumeI(&self->sync_rxidle, MSG_RESET);
   chThdResumeI(&self->sync_tx, MSG_RESET);
@@ -747,8 +784,11 @@ sioevents_t sioGetEvents(void *ip) {
 #if (SIO_USE_SYNCHRONIZATION == TRUE) || defined (__DOXYGEN__)
 /**
  * @brief       Synchronizes with RX FIFO data availability.
- * @note        The exact behavior depends on low level FIFO settings such as
- *              thresholds, etc.
+ * @note        For portable operation, keep @p SIO_EV_RX_NOTEMPTY, @p
+ *              SIO_EV_RX_IDLE, @p SIO_EV_ALL_ERRORS and @p SIO_EV_RX_BREAK
+ *              enabled while waiting. Some ports use idle detection to report
+ *              data below the FIFO threshold. Break detection can have its own
+ *              interrupt source.
  * @note        This function can only be called by a single thread at time.
  *
  * @param[in,out] ip            Pointer to a @p hal_sio_driver_c instance.
@@ -757,7 +797,8 @@ sioevents_t sioGetEvents(void *ip) {
  * @retval MSG_OK               If there is data in the RX FIFO.
  * @retval MSG_TIMEOUT          If synchronization timed out.
  * @retval MSG_RESET            If the driver has been stopped while waiting.
- * @retval SIO_MSG_ERRORS       It RX errors occurred before or during wait.
+ * @retval SIO_MSG_ERRORS       If RX errors were detected before or during the
+ *                              wait.
  *
  * @api
  */
@@ -771,23 +812,17 @@ msg_t sioSynchronizeRX(void *ip, sysinterval_t timeout) {
 
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "invalid state");
 
-  /* Checking for errors before going to sleep.*/
-  if (sioHasRXErrorsX(self)) {
-    chSysUnlock();
-    return SIO_MSG_ERRORS;
-  }
-
-  msg = MSG_OK;
-  /*lint -save -e506 -e681 [2.1] Silencing this error because it is
-    tested with a template implementation of sio_lld_is_rx_empty() which
-    is constant.*/
-  while (sioIsRXEmptyX(self)) {
-  /*lint -restore*/
-    msg = chThdSuspendTimeoutS(&self->sync_rx, timeout);
-    if (msg != MSG_OK) {
+  do {
+    if (sioHasRXErrorsX(self)) {
+      msg = SIO_MSG_ERRORS;
       break;
     }
-  }
+    if (!sioIsRXEmptyX(self)) {
+      msg = MSG_OK;
+      break;
+    }
+    msg = sio_suspend_s(self, &self->sync_rx, &timeout);
+  } while (msg == MSG_OK);
 
   chSysUnlock();
 
@@ -796,15 +831,22 @@ msg_t sioSynchronizeRX(void *ip, sysinterval_t timeout) {
 
 /**
  * @brief       Synchronizes with RX going idle.
+ * @details     Returns immediately if the receiver is already idle. Ports
+ *              differ on whether clearing @p SIO_EV_RX_IDLE ends the idle
+ *              state. A loop must wait for data using @p sioSynchronizeRX()
+ *              before waiting for idle again or it can spin on a quiet line.
+ * @note        For portable operation, keep @p SIO_EV_RX_IDLE, @p
+ *              SIO_EV_ALL_ERRORS and @p SIO_EV_RX_BREAK enabled while waiting.
  * @note        This function can only be called by a single thread at time.
  *
  * @param[in,out] ip            Pointer to a @p hal_sio_driver_c instance.
  * @param[in]     timeout       Synchronization timeout
  * @return                      The synchronization result.
- * @retval MSG_OK               If there is data in the RX FIFO.
+ * @retval MSG_OK               If the receiver is idle.
  * @retval MSG_TIMEOUT          If synchronization timed out.
  * @retval MSG_RESET            If the driver has been stopped while waiting.
- * @retval SIO_MSG_ERRORS       It RX errors occurred before or during wait.
+ * @retval SIO_MSG_ERRORS       If RX errors were detected before or during the
+ *                              wait.
  *
  * @api
  */
@@ -818,23 +860,17 @@ msg_t sioSynchronizeRXIdle(void *ip, sysinterval_t timeout) {
 
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "invalid state");
 
-  /* Checking for errors before going to sleep.*/
-  if (sioHasRXErrorsX(self)) {
-    chSysUnlock();
-    return SIO_MSG_ERRORS;
-  }
-
-  msg = MSG_OK;
-  /*lint -save -e506 -e681 [2.1] Silencing this error because it is
-    tested with a template implementation of sio_lld_is_rx_empty() which
-    is constant.*/
-  while (!sioIsRXIdleX(self)) {
-  /*lint -restore*/
-    msg = chThdSuspendTimeoutS(&self->sync_rxidle, timeout);
-    if (msg != MSG_OK) {
+  do {
+    if (sioHasRXErrorsX(self)) {
+      msg = SIO_MSG_ERRORS;
       break;
     }
-  }
+    if (sioIsRXIdleX(self)) {
+      msg = MSG_OK;
+      break;
+    }
+    msg = sio_suspend_s(self, &self->sync_rxidle, &timeout);
+  } while (msg == MSG_OK);
 
   chSysUnlock();
 
@@ -843,6 +879,8 @@ msg_t sioSynchronizeRXIdle(void *ip, sysinterval_t timeout) {
 
 /**
  * @brief       Synchronizes with TX FIFO space availability.
+ * @note        For portable operation, keep @p SIO_EV_TX_NOTFULL enabled while
+ *              waiting.
  * @note        The exact behavior depends on low level FIFO settings such as
  *              thresholds, etc.
  * @note        This function can only be called by a single thread at time.
@@ -872,7 +910,7 @@ msg_t sioSynchronizeTX(void *ip, sysinterval_t timeout) {
     is constant.*/
   while (sioIsTXFullX(self)) {
   /*lint -restore*/
-    msg = chThdSuspendTimeoutS(&self->sync_tx, timeout);
+    msg = sio_suspend_s(self, &self->sync_tx, &timeout);
     if (msg != MSG_OK) {
       break;
     }
@@ -885,12 +923,17 @@ msg_t sioSynchronizeTX(void *ip, sysinterval_t timeout) {
 
 /**
  * @brief       Synchronizes with TX completion.
+ * @details     A completion wakeup is final, even if a callback clears the
+ *              event or another transmission starts before the waiter resumes.
+ *              A stop or restart in that window returns @p MSG_RESET.
+ * @note        For portable operation, keep @p SIO_EV_TX_END enabled while
+ *              waiting.
  * @note        This function can only be called by a single thread at time.
  *
  * @param[in,out] ip            Pointer to a @p hal_sio_driver_c instance.
  * @param[in]     timeout       Synchronization timeout
  * @return                      The synchronization result.
- * @retval MSG_OK               If there is space in the TX FIFO.
+ * @retval MSG_OK               If transmission has completed.
  * @retval MSG_TIMEOUT          If synchronization timed out.
  * @retval MSG_RESET            If the driver has been stopped while waiting.
  *
@@ -906,15 +949,16 @@ msg_t sioSynchronizeTXEnd(void *ip, sysinterval_t timeout) {
 
   chDbgAssert(self->state == HAL_DRV_STATE_READY, "invalid state");
 
+  msg = MSG_OK;
   /*lint -save -e506 -e774 [2.1, 14.3] Silencing this error because
     it is tested with a template implementation of sio_lld_is_tx_ongoing()
     which is constant.*/
   if (sioIsTXOngoingX(self)) {
   /*lint -restore*/
-    msg = chThdSuspendTimeoutS(&self->sync_txend, timeout);
-  }
-  else {
-    msg = MSG_OK;
+    /* Do not sample the hardware again after the wakeup. On some ports
+       clearing SIO_EV_TX_END also clears the completion status, the
+       transmitter would look busy with nothing left to wake the thread.*/
+    msg = sio_suspend_s(self, &self->sync_txend, &timeout);
   }
 
   chSysUnlock();
@@ -1297,6 +1341,7 @@ void __bsio_stop_impl(void *ip, driver_state_t prevstate) {
   /* A thread waiting for the transmission end would never be woken.*/
   chSysLock();
   chThdResumeI(&self->sync_txend, MSG_RESET);
+  chSchRescheduleS();
   chSysUnlock();
 }
 
@@ -1309,6 +1354,11 @@ void __bsio_stop_impl(void *ip, driver_state_t prevstate) {
  */
 const void *__bsio_setcfg_impl(void *ip, const void *config) {
   hal_buffered_sio_c *self = (hal_buffered_sio_c *)ip;
+
+  /* A UART reset can discard the TX completion needed by the drain.*/
+  if (self->sync_txend != NULL) {
+    return NULL;
+  }
 
   /* Configuring the underlying SIO driver through its interface, its
      current configuration is updated as well.*/
@@ -1328,6 +1378,11 @@ const void *__bsio_setcfg_impl(void *ip, const void *config) {
  */
 const void *__bsio_selcfg_impl(void *ip, unsigned cfgnum) {
   hal_buffered_sio_c *self = (hal_buffered_sio_c *)ip;
+
+  /* A UART reset can discard the TX completion needed by the drain.*/
+  if (self->sync_txend != NULL) {
+    return NULL;
+  }
 
   /* Selecting the configuration of the underlying SIO driver through its
      interface, its current configuration is updated as well.*/
