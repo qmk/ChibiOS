@@ -65,10 +65,16 @@ static THD_FUNCTION(msg_thread2, p) {
   test_emit_token(msg);
 }
 
+static CH_MEM_GLOBAL_COHERENT_BSS systime_t msg_thread3_start;
+
 static THD_FUNCTION(msg_thread3, p) {
   msg_t msg;
 
-  chThdSleepMilliseconds(50);
+  /* The start time and the sleep are taken in the same critical zone.*/
+  chSysLock();
+  msg_thread3_start = chVTGetSystemTimeX();
+  chThdSleepS(TIME_MS2I(50));
+  chSysUnlock();
   msg = chMsgSend(p, 'F');
   test_emit_token(msg);
 }
@@ -106,6 +112,16 @@ static THD_FUNCTION(msg_release_all_thread, p) {
   chSysLock();
   chMsgReleaseAllI();
   chThdExitS(MSG_OK);
+}
+
+static void msg_release_pending(void) {
+
+  /* Rejects any sender still queued on the tester thread, a failed
+     assertion can leave one waiting for a release.*/
+  chSysLock();
+  chMsgReleaseAllI();
+  chSchRescheduleS();
+  chSysUnlock();
 }
 
 static THD_FUNCTION(msg_release_all_after_wait, p) {
@@ -191,6 +207,7 @@ static const testcase_t rt_test_009_001 = {
  */
 
 static void rt_test_009_002_teardown(void) {
+  msg_release_pending();
   test_wait_threads();
 }
 
@@ -257,6 +274,7 @@ static void rt_test_009_003_teardown(void) {
 static void rt_test_009_003_execute(void) {
   thread_t *tp;
   systime_t target_time;
+  systime_t now;
 
   /* [9.3.1] Waiting for a message with timeout, NULL is expected after
      the timeout expires.*/
@@ -264,10 +282,11 @@ static void rt_test_009_003_execute(void) {
   {
     target_time = chTimeAddX(test_wait_tick(), TIME_MS2I(50));
     tp = chMsgWaitTimeout(TIME_MS2I(50));
+    now = chVTGetSystemTime();
     test_assert(tp == NULL, "unexpected message");
-    test_assert_time_window(target_time,
-                            chTimeAddX(target_time, ALLOWED_DELAY),
-                            "out of time window");
+    test_assert(chTimeIsInRangeX(now, target_time,
+                                 chTimeAddX(target_time, ALLOWED_DELAY)),
+                "out of time window");
   }
   test_end_step(1);
 }
@@ -295,6 +314,7 @@ static const testcase_t rt_test_009_003 = {
  */
 
 static void rt_test_009_004_teardown(void) {
+  msg_release_pending();
   test_wait_threads();
 }
 
@@ -302,19 +322,21 @@ static void rt_test_009_004_execute(void) {
   thread_t *tp;
   msg_t msg;
   systime_t target_time;
+  systime_t now;
 
   /* [9.4.1] Starting a delayed sender thread then waiting for its
      message using a longer timeout.*/
   test_set_step(1);
   {
-    target_time = chTimeAddX(test_wait_tick(), TIME_MS2I(50));
     threads[0] = chThdCreateStatic(wa[0], WA_SIZE, chThdGetPriorityX() - 1,
                                    msg_thread3, chThdGetSelfX());
     tp = chMsgWaitTimeout(TIME_MS2I(500));
+    now = chVTGetSystemTime();
     test_assert(tp == threads[0], "wrong sender");
-    test_assert_time_window(target_time,
-                            chTimeAddX(target_time, ALLOWED_DELAY),
-                            "out of time window");
+    target_time = chTimeAddX(msg_thread3_start, TIME_MS2I(50));
+    test_assert(chTimeIsInRangeX(now, target_time,
+                                 chTimeAddX(target_time, ALLOWED_DELAY)),
+                "out of time window");
     msg = chMsgGet(tp);
     test_assert(msg == 'F', "wrong message");
     chMsgRelease(tp, 'f');
@@ -368,6 +390,7 @@ static const testcase_t rt_test_009_004 = {
  */
 
 static void rt_test_009_005_teardown(void) {
+  msg_release_pending();
   test_wait_threads();
 }
 
