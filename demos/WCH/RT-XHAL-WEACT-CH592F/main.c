@@ -74,6 +74,7 @@ static bool test_tx_end(void) {
   }
   sioWriteEnableFlags(&SIOD0, SIO_EV_NONE);
   ok = (sioAsyncWriteX(&SIOD0, tail, n) == n) &&
+       sioIsTXOngoingX(&SIOD0) &&
        (sioSynchronizeTXEnd(&SIOD0, WAIT_TIME) == MSG_OK) &&
        !sioIsTXOngoingX(&SIOD0);
   sioWriteEnableFlags(&SIOD0, enabled);

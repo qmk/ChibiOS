@@ -685,7 +685,9 @@ bool sio_lld_has_rx_errors(SIODriver *siop) {
 /**
  * @brief   Determines the activity state of the receiver.
  * @details A growing FIFO or an observed overrun ends the idle state.
- *          Clearing @p SIO_EV_RX_IDLE does not change this state.
+ *          Clearing @p SIO_EV_RX_IDLE does not change this state. A loop
+ *          on @p sioSynchronizeRXIdle() must first wait for new data
+ *          using @p sioSynchronizeRX(), else it spins on a quiet line.
  *          The lock-free query checks the sample and state on both
  *          sides of the FIFO level read. An intervening update ends the
  *          idle state for at least the idle delay.
