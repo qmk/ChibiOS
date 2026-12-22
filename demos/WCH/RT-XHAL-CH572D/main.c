@@ -80,6 +80,27 @@ static bool print_line(const char *line) {
          (sioSynchronizeTXEnd(&SIOD1, WAIT_TIME) == MSG_OK);
 }
 
+/* Use the last eight bytes of the clock marker to fill the TX FIFO on
+   PA3. With all notifications masked, only the TX end waiter needs the
+   completion interrupt.*/
+static bool test_tx_end(void) {
+  static const uint8_t tail[] = " CLOCK\r\n";
+  const size_t n = sizeof tail - 1U;
+  sioevents_t enabled = sioGetEnableFlagsX(&SIOD1);
+  bool ok;
+
+  if (!print_line(PLATFORM_NAME)) {
+    return false;
+  }
+  sioWriteEnableFlags(&SIOD1, SIO_EV_NONE);
+  ok = (sioAsyncWriteX(&SIOD1, tail, n) == n) &&
+       sioIsTXOngoingX(&SIOD1) &&
+       (sioSynchronizeTXEnd(&SIOD1, WAIT_TIME) == MSG_OK) &&
+       !sioIsTXOngoingX(&SIOD1);
+  sioWriteEnableFlags(&SIOD1, enabled);
+  return ok;
+}
+
 /* Exercise live configuration without relying on UART modem loopback.*/
 static bool test_config(void) {
   static const SIOConfig slow = { .baud = 9600U, .lcr = CH5_UART_LCR_8N1 };
@@ -179,13 +200,15 @@ int main(void) {
   palDisableLineEvent(LINE_TEST);
   ok = ok && (edges == 2U) && (palReadLine(LINE_TEST) == PAL_LOW);
   palSetLineMode(LINE_TEST, PAL_MODE_RESET);
-  ok = print_line(PLATFORM_NAME " CLOCK\r\n") && ok;
+  ok = test_tx_end() && ok;
   chThdSleepMilliseconds(1000);
   (void)print_line(ok ? PLATFORM_NAME " PASS\r\n" :
                         PLATFORM_NAME " FAIL\r\n");
 
-  /* A byte can arrive between drvStart() and the callback handoff.
-     Clear any previous RX notification so enabling RX serves it again.*/
+  /* The drvStart() call enabled all the events. Clear them while the
+     callback is installed, enabling RX_NOTEMPTY again then serves the data
+     still pending in the FIFO, whatever the SIO driver did with it. Data
+     beyond the FIFO depth is lost to overrun.*/
   sioWriteEnableFlags(&SIOD1, 0U);
   drvSetCallbackX(&SIOD1, echo_cb);
   sioWriteEnableFlags(&SIOD1, SIO_EV_RX_NOTEMPTY | SIO_EV_ALL_ERRORS |

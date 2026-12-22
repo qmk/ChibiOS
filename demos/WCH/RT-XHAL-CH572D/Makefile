@@ -87,10 +87,9 @@ PROJECT = ch
 # Target settings.
 # Both D packages use the V3C compact core without atomic instructions.
 MCU  = rv32imc
+# CHIP selects the board, whose board.h selects the device.
 CHIP ?= CH572D
-ifeq ($(CHIP),CH570D)
-  override USE_COPT += -DCH5_TARGET_CH570D
-else ifneq ($(CHIP),CH572D)
+ifeq ($(filter $(CHIP),CH572D CH570D),)
   $(error Select CHIP=CH572D or CHIP=CH570D)
 endif
 
@@ -107,7 +106,7 @@ include $(CHIBIOS)/os/common/startup/RISCV-QINGKE/compilers/GCC/mk/startup_ch57x
 # HAL-OSAL files (optional).
 include $(CHIBIOS)/os/xhal/xhal.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/CH572/platform.mk
-include $(CHIBIOS)/os/hal/boards/GENERIC_CH572D/board.mk
+include $(CHIBIOS)/os/hal/boards/GENERIC_$(CHIP)/board.mk
 # RTOS files (optional).
 include $(CHIBIOS)/os/rt/rt.mk
 include $(CHIBIOS)/os/common/ports/RISCV-QINGKE/compilers/GCC/mk/port.mk
@@ -116,11 +115,11 @@ include $(CHIBIOS)/tools/mk/autobuild.mk
 # Other files (optional).
 
 # Define linker script file here
-LDSCRIPT ?= $(STARTUPLD)/CH57x.ld
+LDSCRIPT= $(STARTUPLD)/CH57x.ld
 
 # C sources.
-MAIN_SRC ?= main.c
-CSRC = $(ALLCSRC) $(MAIN_SRC)
+CSRC = $(ALLCSRC) \
+       main.c
 
 # C++ sources.
 CPPSRC = $(ALLCPPSRC)

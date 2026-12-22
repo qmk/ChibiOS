@@ -72,6 +72,15 @@
 #if !defined(CH5_SYSCLK) || defined(__DOXYGEN__)
 #define CH5_SYSCLK              6400000U
 #endif
+
+/**
+ * @brief   Platform default of the UARTv1 @p CH5_SIO_COMPACT_FROM setting.
+ * @note    The default is 60000000U, SRAM is scarce and at the PLL clocks
+ *          only the FIFO read and the interrupt service need it.
+ */
+#if !defined(CH5_SIO_COMPACT_FROM) || defined(__DOXYGEN__)
+#define CH5_SIO_COMPACT_FROM    60000000U
+#endif
 /** @} */
 
 /*===========================================================================*/

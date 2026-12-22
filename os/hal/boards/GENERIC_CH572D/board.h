@@ -16,7 +16,7 @@
 
 /**
  * @file    GENERIC_CH572D/board.h
- * @brief   Generic CH572D or CH570D board with the same pin routing.
+ * @brief   Generic CH572D board.
  */
 
 #ifndef BOARD_H
@@ -29,15 +29,13 @@
 /*
  * Board identifier.
  */
-#if defined(CH5_TARGET_CH570D)
-#define BOARD_GENERIC_CH570D
-#define BOARD_NAME                  "Generic CH570D"
-#define CH570D
-#else
 #define BOARD_GENERIC_CH572D
 #define BOARD_NAME                  "Generic CH572D"
+
+/*
+ * Device package.
+ */
 #define CH572D
-#endif
 
 /*
  * Board oscillators-related settings.

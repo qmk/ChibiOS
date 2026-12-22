@@ -32,10 +32,10 @@
 
 /* A full-duplex character at 115200 baud leaves about 560 cycles at
    the reset clock. Keep the whole fast path in SRAM at both HSE rates.
-   At the CH572 PLL rates keep the RX and interrupt entry points in
+   From CH5_SIO_COMPACT_FROM keep the RX and interrupt entry points in
    SRAM and let the remaining helpers run from flash to save RAM.*/
 #define UART_RX_RAM             __attribute__((section(".ramtext")))
-#if defined(CH5_UART_COMPACT_FROM) && (CH5_HCLK >= CH5_UART_COMPACT_FROM)
+#if (CH5_SIO_COMPACT_FROM != 0U) && (CH5_HCLK >= CH5_SIO_COMPACT_FROM)
 #define UART_RAM
 #else
 #define UART_RAM                UART_RX_RAM
