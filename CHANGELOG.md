@@ -68,6 +68,12 @@ reference the bugs of the former SourceForge tracker.
 
 ### Fixed
 
+- [STM32] STM32H5: the TIM12, TIM13 and TIM14 handlers and the I2C4 event
+  and error handlers were bound to vectors six entries below their
+  interrupts. The first interrupt of these peripherals ended in the
+  unhandled exception handler, or, for TIM12 with I2C4 also enabled, in the
+  I2C4 error handler. This affects the H562, H563 and H573
+  ([#905](https://github.com/chibios-upstream/chibios/pull/905)).
 - [STM32] USARTv1, USARTv2 and USARTv3 UART drivers: the 16-bit DMA transfer
   size used for 9 data bits without parity was set only when the driver
   started from `UART_STOP` and never cleared. After a start with 9 data
