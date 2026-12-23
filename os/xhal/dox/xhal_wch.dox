@@ -140,10 +140,12 @@
  *   `ch5_clock_init()` accepts only two running clocks, the reset source
  *   or the target already selected, as after a debugger restart. For a
  *   PLL target already selected it checks the source power and the flash
- *   timing and leaves both unchanged. Any other clock, a chip ID that
- *   does not match the board, an unpowered source or a failed readback
- *   calls `chSysHalt()`. Read `ch0.dbg.panic_msg` with the debugger, it
- *   points to `CH572 clock` or `CH570 clock`.
+ *   timing and leaves both unchanged. In every case it then sets the bits
+ *   of `MISC_CTRL` that the WCH clock setup sets, some of them are clear
+ *   after a power-on reset. Any other clock, a chip ID that does not match
+ *   the board, an unpowered source or a failed readback calls
+ *   `chSysHalt()`. Read `ch0.dbg.panic_msg` with the debugger, it points
+ *   to `CH572 clock` or `CH570 clock`.
  *
  * Kernel tests assume reset clocks of 8 MHz on both CH32 devices and
  * 6.4 MHz on CH592. The CH570 and CH572 tests instead use a late hook
@@ -239,11 +241,13 @@
  *   waits 48 bit times rounded up to ticks plus one tick. For a live
  *   signal level, read the pad.
  * - **UARTv1 on CH572 and CH570** drives the only UART, as SIOD1. `IER` has
- *   no reset bit and the datasheet reserves the FIFO clear bits. On start,
- *   stop and reconfiguration the driver therefore reads out the receive
- *   FIFO and the stale status. Wait for the end of a transmission before
- *   stopping or reconfiguring. `MCR` has no loopback, so a receive test
- *   needs a wire or a host.
+ *   no reset bit. The datasheet reserves the FIFO clear bits, but they
+ *   clear both FIFOs on the CH572 used for testing. A CH570 was not
+ *   tested. On start, stop and reconfiguration the driver writes them and
+ *   also reads out the receive FIFO and the stale status, so that
+ *   reception does not rely on them. Wait for the end of a transmission
+ *   before stopping or reconfiguring. `MCR` has no loopback, so a receive
+ *   test needs a wire or a host.
  * - **SRAM use on CH5xx** follows `CH5_SIO_COMPACT_FROM` in
  *   `cfg/xmcuconf.h`. At this HCLK and above only the FIFO read and the
  *   interrupt service run from SRAM and the rest of the fast path runs

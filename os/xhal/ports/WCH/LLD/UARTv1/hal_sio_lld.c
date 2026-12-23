@@ -382,10 +382,12 @@ static void reset_uart(SIODriver *siop) {
 #if defined(CH5_UART_IER_RESET)
   siop->uart->IER = CH5_UART_IER_RESET;
 #else
-  /* CH572 has no peripheral reset bit in IER and its datasheet marks the
-     FIFO clear bits as reserved. Drain the receiver explicitly, at most
-     one full FIFO, then retire the read-to-clear status so that neither
-     data nor errors of the previous session reach the new one.*/
+  /* CH572 has no peripheral reset bit in IER. Its datasheet marks the
+     FIFO clear bits as reserved, but writing them was measured to clear
+     both FIFOs on a CH572. Drain the receiver as well, at most one full
+     FIFO, so that reception does not rely on them. Then retire the
+     read-to-clear status, so that neither data nor errors of the
+     previous session reach the new one.*/
   siop->uart->IER = 0U;
   siop->uart->FCR = CH5_UART_FCR_ENABLE |
                     CH5_UART_FCR_RX_CLR | CH5_UART_FCR_TX_CLR;

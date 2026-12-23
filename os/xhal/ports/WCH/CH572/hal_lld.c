@@ -54,6 +54,24 @@ static inline __attribute__((always_inline)) void unlock_clock(void) {
 }
 
 /**
+ * @brief   Applies the WCH run settings that reset leaves out.
+ * @details The WCH clock setup sets these bits after each switch to the
+ *          crystal or the PLL. After a power-on reset bits 3, 6 and 26 are
+ *          clear. Bits 25 and 26 belong to the PLL configuration byte, the
+ *          others are not documented.
+ *
+ * @return              The result of the readback.
+ */
+static inline __attribute__((always_inline)) bool set_misc_ctrl(void) {
+  uint32_t misc = CH5_MISC_CTRL | CH5_MISC_CTRL_RUN;
+
+  unlock_clock();
+  CH5_MISC_CTRL = misc;
+  CH5_SAFE_ACCESS = 0U;
+  return (CH5_MISC_CTRL & CH5_MISC_CTRL_RUN) == CH5_MISC_CTRL_RUN;
+}
+
+/**
  * @brief   Switches the system clock and the flash timing.
  * @details Runs entirely from SRAM. Both oscillators must already be
  *          powered, as they are after reset. Never try to start an absent
@@ -83,7 +101,8 @@ static __attribute__((noinline, section(".ramtext"))) bool switch_clock(void) {
   }
   if (source == CH5_CLK_SELECT) {
     return ((CH5_FLASH_SCK & CH5_FLASH_SCK_50M) != 0U) &&
-           ((CH5_FLASH_CFG & 7U) == CH5_FLASH_TIMING);
+           ((CH5_FLASH_CFG & 7U) == CH5_FLASH_TIMING) &&
+           set_misc_ctrl();
   }
   unlock_clock();
   CH5_FLASH_SCK |= CH5_FLASH_SCK_50M;
@@ -101,7 +120,7 @@ static __attribute__((noinline, section(".ramtext"))) bool switch_clock(void) {
   }
 #if CH5_CLK_SELECT != 5U
   if (source == CH5_CLK_SELECT) {
-    return true;
+    return set_misc_ctrl();
   }
   unlock_clock();
   CH5_CLK_SYS_CFG = CH5_CLK_SELECT;
@@ -109,7 +128,8 @@ static __attribute__((noinline, section(".ramtext"))) bool switch_clock(void) {
   CH5_SAFE_ACCESS = 0U;
   asm volatile ("fence.i" : : : "memory");
 #endif
-  return (CH5_CLK_SYS_CFG & CH5_CLK_SYS_MASK) == CH5_CLK_SELECT;
+  return ((CH5_CLK_SYS_CFG & CH5_CLK_SYS_MASK) == CH5_CLK_SELECT) &&
+         set_misc_ctrl();
 }
 
 /*===========================================================================*/

@@ -108,6 +108,7 @@ CH572_FIELD(CH5_UART_TypeDef, DIV, 0x0EU, 1U);
 #define CH5_PIN_ALTERNATE_H (*(volatile uint16_t *)0x4000101AU)
 #define CH5_CHIP_ID         (*(volatile const uint8_t *)0x40001041U)
 #define CH5_SAFE_ACCESS     (*(volatile uint8_t *)0x40001040U)
+#define CH5_MISC_CTRL       (*(volatile uint32_t *)0x40001048U)
 #define CH5_FLASH_SCK       (*(volatile uint8_t *)0x40001805U)
 #define CH5_FLASH_CFG       (*(volatile uint8_t *)0x40001807U)
 #define CH5_CLK_HSE_PWR     (1U << 2)
@@ -115,6 +116,7 @@ CH572_FIELD(CH5_UART_TypeDef, DIV, 0x0EU, 1U);
 #define CH5_CLK_PLL_SEL     (1U << 6)
 #define CH5_CLK_SYS_MASK    0xDFU
 #define CH5_FLASH_SCK_50M   (1U << 4)
+#define CH5_MISC_CTRL_RUN   ((5U << 3) | (5U << 6) | (3U << 25))
 #define CH5_PIN_UART1       0x003FU
 #define CH5_UART_MCR_INT_OE (1U << 3)
 #define CH5_UART_IER_RX     (1U << 0)
