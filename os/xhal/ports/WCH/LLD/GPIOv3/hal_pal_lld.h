@@ -412,7 +412,14 @@ static inline uint32_t __pal_lld_event(ioportid_t port, iopadid_t pad) {
   chDbgCheck((pad < PAL_IOPORTS_WIDTH) &&
              (((port == GPIOA) && ((CH5_GPIOA_MASK & (1U << pad)) != 0U)) ||
               ((port == GPIOB) && ((CH5_GPIOB_MASK & (1U << pad)) != 0U))));
+#if defined(CH5_GPIOB_IRQ_MASK)
+  /* PB8 and PB9 own event lines 8 and 9 with the default routing.
+     The CH585 upper pads are available for IO only in this profile.*/
+  chDbgCheck((port != GPIOB) || ((CH5_GPIOB_IRQ_MASK & (1U << pad)) != 0U));
+  return (port == GPIOA ? 0U : 16U) + (pad & 15U);
+#else
   return (port == GPIOA ? 0U : 16U) + ((pad >= 22U ? pad - 14U : pad) & 15U);
+#endif
 }
 #else
 static inline uint32_t __pal_lld_event(ioportid_t port, iopadid_t pad) {

@@ -937,6 +937,22 @@ applied to a maintenance branch are marked *(backported to 21.11.6)*.
 
 ### Fixed
 
+- [STM32] TIMv1 on the C5, H5, U3 and U5: the timer register structure used
+  the older layout, while these timers have `CCR5`, `CCR6` and `CCMR3` at
+  0x48 to 0x50 and `DCR` and `DMAR` at 0x3DC and 0x3E0, as on the G4. PWM
+  channels 5 and 6 did not work, their setup wrote `ECR`, `TISEL` and
+  `DTR2` instead, and an application write to `DCR` or `DMAR`, as for burst
+  DMA, went to `CCR5` or `CCR6`. These families now use the G4 layout
+  ([#904](https://github.com/chibios-upstream/chibios/pull/904))
+  *(backported to 21.11.6)*.
+- [STM32] STM32H5: the TIM12, TIM13 and TIM14 handlers and the I2C4 event
+  and error handlers were bound to vectors six entries below their
+  interrupts. The first interrupt of these peripherals ended in the
+  unhandled exception handler, or, for TIM12 with I2C4 also enabled, in the
+  I2C4 error handler. This affects the H562, H563, H573 and H5F5, and the
+  H533 for TIM12
+  ([#905](https://github.com/chibios-upstream/chibios/pull/905))
+  *(backported to 21.11.6)*.
 - [RT] Test suite: the time checks of cases 9.3, 9.4, 10.4, 10.5, 10.6 and
   10.8 took their start time before the sleeping thread armed its sleep, or
   read the end time only after other operations, and could fail on slow
