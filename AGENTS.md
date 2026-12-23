@@ -76,6 +76,7 @@ Configuration migration example for one SPI test, starting from the repository r
 
 - Choose host regressions and target demo/test builds relevant to the changed code. Report which checks ran and any hardware validation that remains unperformed.
 - Keep driver host-only regression harnesses on development branches, not in PRs targeting `master` or `stable-*`. The STM32 harnesses are preserved on `dev/stm32-driver-host-tests`; run them from that branch or a dedicated development worktree. Board test targets and demos remain in the main branches.
+- The rule above covers harnesses that run drivers against simulated hardware. Host-built unit tests of hardware-independent libraries, such as a protocol stack, are regular test suites: they go under `test/` and may target `master`.
 - Clean task-generated build outputs after testing unless otherwise specified; preserve pre-existing user-owned artifacts.
 - Eclipse metadata policy: keep `.project` and `.cproject` when useful for multi-target projects, but do not add generated `debug/*.launch` files unless there is a specific request to version them.
 
