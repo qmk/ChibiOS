@@ -1,0 +1,59 @@
+/*
+    ChibiOS - Copyright (C) 2006-2026 Giovanni Di Sirio.
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+*/
+
+/**
+ * @file    CH572/ch5_registry.h
+ * @brief   CH572D and CH570D package capabilities.
+ *
+ * @addtogroup HAL
+ * @{
+ */
+
+#ifndef CH5_REGISTRY_H
+#define CH5_REGISTRY_H
+
+#if defined(CH572D) == defined(CH570D)
+#error "Select exactly one of CH572D and CH570D in board.h"
+#elif defined(CH570D)
+#define CH5_EXPECTED_ID             0x70U
+#else
+#define CH5_EXPECTED_ID             0x72U
+#endif
+
+/*===========================================================================*/
+/* Platform capabilities.                                                    */
+/*===========================================================================*/
+
+/**
+ * @name    CH572D and CH570D capabilities
+ * @{
+ */
+/* GPIO attributes. Masks of the pads bonded out in the package.*/
+#define CH5_GPIOA_MASK              0x000FFFU
+/* EDGE_TYPE selects both edges in hardware. The driver re-arms the lines
+   whose bit does not read back.*/
+#define CH5_GPIO_SOFT_EDGES         FALSE
+
+/* UART attributes.*/
+#define CH5_HAS_UART0               FALSE
+#define CH5_HAS_UART1               TRUE
+#define CH5_HAS_UART2               FALSE
+#define CH5_HAS_UART3               FALSE
+/** @} */
+
+#endif /* CH5_REGISTRY_H */
+
+/** @} */

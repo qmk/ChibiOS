@@ -21,8 +21,8 @@
  * | CH32V205R EVT | V3B | 32 bits | 256 / 32 | `RT-XHAL-CH32V205R-EVT` | SIOD1 PA9 / PA10 |
  * | CH32X035F8U6 | V4C | 64 bits | 62 / 20 | `RT-XHAL-CH32X035F8U6` | SIOD2 PA2 / PA3 |
  * | WeAct CH592F | V4C | 64 bits | 448 / 26 | `RT-XHAL-WEACT-CH592F` | SIOD0 PB7 / PB4 |
+ * | CH572D, CH570D | V3C | 32 bits | 240 / 12 | `RT-XHAL-CH572D` | SIOD1 PA3 / PA2 |
  * | Generic CH585M | V3C | 32 bits | 448 / 128 | `RT-XHAL-CH585M` | SIOD0 PB7 / PB4 |
- * | CH570, CH572 | V3C | 32 bits | 240 / 12 | `RT-QINGKE-KERNEL-TEST` or `NIL-QINGKE-KERNEL-TEST` | RAM log |
  *
  * From the repository root use `riscv-none-elf-gcc` (tested with GCC
  * 15.2). For WCH's prefix select `TOOLCHAIN=riscv32-wch-elf` with a
@@ -32,6 +32,7 @@
  *
  * @code{.sh}
  * make -C demos/WCH/RT-XHAL-CH32V205R-EVT
+ * make -C demos/WCH/RT-XHAL-CH572D CHIP=CH570D
  * make -C demos/WCH/RT-QINGKE-KERNEL-TEST -f make/ch572.make
  * @endcode
  *
@@ -50,6 +51,13 @@
  *   internal pulls to generate edges and UART loopback to exercise the
  *   FIFO. Wait for `CH592F PASS` or `CH585M PASS` before sending echo
  *   data. On the CH585M connect PB7 to the adapter RX and PB4 to its TX.
+ * - `RT-XHAL-CH572D` builds for the `GENERIC_CH572D` board, or for
+ *   `GENERIC_CH570D` with `CHIP=CH570D`. Each has its own build directory.
+ *   Leave PA8 open on the CH572D and PA9 on the CH570D. The self-test
+ *   pulls that pin both ways to generate edges and checks the end of a
+ *   transmission with all notifications masked. Wait for `CH572D PASS` or
+ *   `CH570D PASS` before sending echo data. An image built for the other
+ *   chip halts in the clock setup and prints nothing.
  *
  * To switch the X035 from RT to OSLIB tests, retain the demo's legacy
  * OOP setting when overriding `UDEFS`.
@@ -92,13 +100,13 @@
  *   reset [label="crt0_qingke.S\nSet stacks, mtvec and PFIC defaults"];
  *   early [label="__early_init() on CH32\nSet GPIO, start SysTick, configure clocks"];
  *   copy [label="Copy data and .ramtext\nClear BSS, preserve .noinit"];
- *   late [label="__late_init() on CH592 and CH585\nSwitch clock from SRAM, start SysTick"];
+ *   late [label="__late_init() on CH5xx\nSwitch clock from SRAM, start SysTick"];
  *   hal [label="main() calls halInit()\nArm the SysTick compare"];
  *   kernel [label="chSysInit()\nAdopt the running counter"];
  *   reset -> early [label="CH32"];
- *   reset -> copy [label="CH592, CH585"];
+ *   reset -> copy [label="CH5xx"];
  *   early -> copy;
- *   copy -> late [label="CH592, CH585"];
+ *   copy -> late [label="CH5xx"];
  *   copy -> hal [label="CH32"];
  *   late -> hal;
  *   hal -> kernel;
@@ -144,6 +152,19 @@
  *   52 MHz. A wrong chip ID, an unpowered source or a failed readback stops
  *   the core in `chSysHalt()` before @p main() with nothing on the console.
  *   `ch0.dbg.panic_msg` then points to `CH585 clock`.
+ * - **CH572 and CH570** use the same hook and the same protected writes.
+ *   `CH5_SYSCLK` selects one of four profiles. 6.4 MHz (the reset clock)
+ *   and 16 MHz divide the 32 MHz crystal by five and two. 60 MHz, which
+ *   the demo uses, and 100 MHz divide the 600 MHz PLL by ten and six.
+ *   `ch5_clock_init()` accepts only two running clocks, the reset source
+ *   or the target already selected, as after a debugger restart. For a
+ *   PLL target already selected it checks the source power and the flash
+ *   timing and leaves both unchanged. In every case it then sets the bits
+ *   of `MISC_CTRL` that the WCH clock setup sets, some of them are clear
+ *   after a power-on reset. Any other clock, a chip ID that does not match
+ *   the board, an unpowered source or a failed readback calls
+ *   `chSysHalt()`. Read `ch0.dbg.panic_msg` with the debugger, it points
+ *   to `CH572 clock` or `CH570 clock`.
  *
  * Kernel tests assume reset clocks of 8 MHz on both CH32 devices, 6.4 MHz on
  * CH592 and 5.33 MHz on CH585. The CH585 tests use a 200 Hz tick because
@@ -155,6 +176,9 @@
  * endless loop before @p main() with nothing on the console. Halt it with
  * the debugger to see which check failed. After a bootloader handoff verify
  * `HCLK_FREQUENCY` in the test's `portab.h` against the actual clock.
+ * The XHAL port differs from that hook in two ways. It calls `chSysHalt()`
+ * where the hook returns or loops, and it accepts its own target clock at
+ * entry as well as the reset source.
  *
  * The XHAL ST driver and kernel realtime counter share one free-running
  * SysTick clocked at HCLK. Keep the demo order of `halInit()` then
@@ -218,27 +242,42 @@
  * | GPIOv1, V205 | Program AFIO `AFLR` and `AFHR` per pad. USART1 uses AF2 on PA9 and PA10. Set the latch before enabling the driver on a pad. |
  * | GPIOv2, X035 | Program `AFIO->PCFR1` before the pads. `CFGXR` controls pads 16 to 23. Use `_pal_lld_writecfghr()` with PAL so revision 0 has a valid shadow for pads 8 to 15. Pull-downs exist only on PA0 to PA15 and PC16 to PC17. |
  * | GPIOv3, CH592 | Clear `CH5_PIN_UART0` in `CH5_PIN_ALTERNATE`. Pull PB4 up and set PB7 high before making it an output. PB22 and PB23 map to interrupt bits 8 and 9. |
+ * | GPIOv3, CH572 and CH570 | Clear `CH5_PIN_UART1` in `CH5_PIN_ALTERNATE_H` for TX on PA3 and RX on PA2. Clear bit 2 of `CH5_PIN_ALTERNATE` to enable the digital input of PA2, a set bit turns it off. Pull PA2 up and set PA3 high before making it an output. Port A is the only port. It has 12 pads, PA0 to PA11, and each pad number is its interrupt bit. PA0 and PA1 are the debug pins. |
  * | GPIOv3, CH585 | As on CH592 for UART0. Clear `CH5_PIN_INTX` too, which keeps PB8 and PB9 on interrupt bits 8 and 9. PB16 to PB23 have no events. |
  *
- * GPIOv1 and GPIOv2 lack PAL event support. On CH592 and CH585 mask
- * event inputs out of port writes because their output latches select
- * polarity. Re-enable a masked level event once its source clears. If the
- * CH592 both-edge bit reads back clear, the ISR arms the edge opposite the
- * sampled input. CH585 has no `EDGE_TYPE` register, so both-edge events
- * always use this software re-arm. Fast transitions may coalesce.
+ * GPIOv1 and GPIOv2 lack PAL event support. On GPIOv3 mask event inputs
+ * out of port writes because their output latches select polarity.
+ * Re-enable a masked level event once its source clears. If the both-edge
+ * bit reads back clear, the ISR arms the edge opposite the sampled input.
+ * CH585 has no `EDGE_TYPE` register, so both-edge events always use this
+ * software re-arm. Fast transitions may coalesce.
  *
  * - **USARTv1 on CH32** uses 16 samples per bit. The driver owns enable,
  *   interrupt and DMA controls. Reading `STATR` then `DATAR` clears idle
  *   and receive errors and can consume a byte. Avoid independent register
  *   reads, including automatic debugger refresh. `TXE` allows a refill.
  *   Wait for `TC` before changing a half-duplex direction.
- * - **UARTv1 on CH592 and CH585** has an eight-byte FIFO with a four-byte
- *   receive trigger. `MCR` gates interrupt output. Reading `LSR` consumes error
+ * - **UARTv1 on CH5xx** has an eight-byte FIFO with a four-byte receive
+ *   trigger. `MCR` gates interrupt output. Reading `LSR` consumes error
  *   flags, so the driver saves them even when checking TX. `THRE` signals
  *   FIFO empty and `TEMT` includes the shifter. RX idle requires an
  *   enabled `SIO_EV_RX_IDLE` and observed activity. Its virtual timer
  *   waits 48 bit times rounded up to ticks plus one tick. For a live
  *   signal level, read the pad.
+ * - **UARTv1 on CH572 and CH570** drives the only UART, as SIOD1. `IER` has
+ *   no reset bit. The datasheet reserves the FIFO clear bits, but they
+ *   clear both FIFOs on the CH572 used for testing. A CH570 was not
+ *   tested. On start, stop and reconfiguration the driver writes them and
+ *   also reads out the receive FIFO and the stale status, so that
+ *   reception does not rely on them. Wait for the end of a transmission
+ *   before stopping or reconfiguring. `MCR` has no loopback, so a receive
+ *   test needs a wire or a host.
+ * - **SRAM use on CH5xx** follows `CH5_SIO_COMPACT_FROM` in
+ *   `cfg/xmcuconf.h`. At this HCLK and above only the FIFO read and the
+ *   interrupt service run from SRAM and the rest of the fast path runs
+ *   from flash. The CH572 and CH570 default is 60 MHz, so the split applies
+ *   to both PLL profiles. Set it to zero to keep the whole path in SRAM,
+ *   as the CH592 and CH585 defaults do.
  *
  * @section wch_usb USB device bring-up
  *

@@ -30,9 +30,16 @@
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
 
-/* Keep the interrupt and FIFO paths in SRAM. At 6.4 MHz a 115200 baud
-   character leaves only about 560 cycles for full duplex service.*/
-#define UART_RAM                __attribute__((section(".ramtext")))
+/* A full-duplex character at 115200 baud leaves about 560 cycles at
+   the reset clock. Keep the whole fast path in SRAM at both HSE rates.
+   From CH5_SIO_COMPACT_FROM keep the RX and interrupt entry points in
+   SRAM and let the remaining helpers run from flash to save RAM.*/
+#define UART_RX_RAM             __attribute__((section(".ramtext")))
+#if (CH5_SIO_COMPACT_FROM != 0U) && (CH5_HCLK >= CH5_SIO_COMPACT_FROM)
+#define UART_RAM
+#else
+#define UART_RAM                UART_RX_RAM
+#endif
 
 /* Receive error events, also reported to the RX waiters.*/
 #define RX_ERRORS               (SIO_EV_ALL_ERRORS | SIO_EV_RX_BREAK)
@@ -367,9 +374,29 @@ static void init_uart(SIODriver *siop, CH5_UART_TypeDef *uart, uint32_t irq) {
  * @param[in] siop      pointer to the @p SIODriver object
  */
 static void reset_uart(SIODriver *siop) {
+#if !defined(CH5_UART_IER_RESET)
+  unsigned i;
+#endif
 
   siop->uart->MCR = 0U;
+#if defined(CH5_UART_IER_RESET)
   siop->uart->IER = CH5_UART_IER_RESET;
+#else
+  /* CH572 has no peripheral reset bit in IER. Its datasheet marks the
+     FIFO clear bits as reserved, but writing them was measured to clear
+     both FIFOs on a CH572. Drain the receiver as well, at most one full
+     FIFO, so that reception does not rely on them. Then retire the
+     read-to-clear status, so that neither data nor errors of the
+     previous session reach the new one.*/
+  siop->uart->IER = 0U;
+  siop->uart->FCR = CH5_UART_FCR_ENABLE |
+                    CH5_UART_FCR_RX_CLR | CH5_UART_FCR_TX_CLR;
+  for (i = 0U; (i < 8U) && (siop->uart->RFC != 0U); i++) {
+    (void)siop->uart->DATA;
+  }
+  (void)siop->uart->LSR;
+  (void)siop->uart->IIR;
+#endif
   chVTResetI(&siop->rxvt);
   chVTResetI(&siop->txvt);
   pficClearPending(siop->irq);
@@ -802,7 +829,7 @@ sioevents_t sio_lld_get_and_clear_errors(SIODriver *siop) {
  *
  * @notapi
  */
-UART_RAM
+UART_RX_RAM
 size_t sio_lld_read(SIODriver *siop, uint8_t *buffer, size_t n) {
   syssts_t sts = chSysGetStatusAndLockX();
   uint8_t count = siop->uart->RFC;
@@ -924,7 +951,7 @@ msg_t sio_lld_control(SIODriver *siop, unsigned int operation, void *arg) {
  *
  * @notapi
  */
-UART_RAM
+UART_RX_RAM
 void sio_lld_serve_interrupt(SIODriver *siop) {
   sioevents_t events, wakeups;
   uint8_t lsr;

@@ -43,6 +43,10 @@
 #define CH5_SIO_USE_UART2                   ${doc.CH5_SIO_USE_UART2!"FALSE"}
 #define CH5_SIO_USE_UART3                   ${doc.CH5_SIO_USE_UART3!"FALSE"}
 
+/* HCLK in Hz from which part of the UART fast path runs from flash,
+   zero keeps all of it in SRAM.*/
+#define CH5_SIO_COMPACT_FROM                ${doc.CH5_SIO_COMPACT_FROM!"0U"}
+
 #define CH5_IRQ_UART_PRIORITY               ${doc.CH5_IRQ_UART_PRIORITY!"5"}
 #define CH5_IRQ_GPIO_PRIORITY               ${doc.CH5_IRQ_GPIO_PRIORITY!"6"}
 #define QINGKE_ST_IRQ_PRIORITY              ${doc.QINGKE_ST_IRQ_PRIORITY!"4"}

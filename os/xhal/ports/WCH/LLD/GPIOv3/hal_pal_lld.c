@@ -36,7 +36,7 @@
 
 #if PAL_USE_CALLBACKS || PAL_USE_WAIT || defined(__DOXYGEN__)
 /**
- * @brief   Event records for the 32 interrupt lines.
+ * @brief   Event records for the implemented GPIO interrupt banks.
  */
 palevent_t _pal_events[PAL_CH5_EVENT_COUNT];
 #endif
@@ -65,7 +65,12 @@ static uint16_t both_edges[PAL_CH5_EVENT_COUNT / 16U];
  */
 static CH5_GPIOIRQ_TypeDef *gpio_irq(ioportid_t port) {
 
+#if defined(CH5_GPIOB_MASK)
   return port == GPIOA ? GPIOA_IRQ : GPIOB_IRQ;
+#else
+  (void)port;
+  return GPIOA_IRQ;
+#endif
 }
 
 /**
@@ -79,6 +84,7 @@ static CH5_GPIOIRQ_TypeDef *gpio_irq(ioportid_t port) {
  * @param[in] flags     interrupt line bits to be armed
  */
 static void arm_opposite(ioportid_t port, uint32_t flags) {
+#if defined(CH5_GPIOB_MASK)
   uint32_t pads = flags;
 
 #if !defined(CH5_GPIOB_IRQ_MASK)
@@ -88,6 +94,9 @@ static void arm_opposite(ioportid_t port, uint32_t flags) {
   }
 #endif
   __pal_lld_writegroup(port, pads, ~port->PIN);
+#else
+  __pal_lld_writegroup(port, flags, ~port->PIN);
+#endif
 }
 #endif
 
@@ -113,8 +122,10 @@ void _pal_lld_init(void) {
 
   GPIOA_IRQ->EN = 0U;
   both_edges[0] = 0U;
+#if defined(CH5_GPIOB_MASK)
   GPIOB_IRQ->EN = 0U;
   both_edges[1] = 0U;
+#endif
   for (i = 0U; i < PAL_CH5_EVENT_COUNT; i++) {
     _pal_init_event(i);
   }
@@ -288,7 +299,11 @@ bool _pal_lld_ispadeventenabled(ioportid_t port, iopadid_t pad) {
  */
 void _pal_lld_serve_interrupt(ioportid_t port) {
   CH5_GPIOIRQ_TypeDef *irq = gpio_irq(port);
+#if defined(CH5_GPIOB_MASK)
   unsigned index = port == GPIOA ? 0U : 16U;
+#else
+  unsigned index = 0U;
+#endif
   uint32_t pending = irq->IF & irq->EN;
 #if CH5_GPIO_SOFT_EDGES == TRUE
   uint32_t rearm = pending & both_edges[index >> 4];
