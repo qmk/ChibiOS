@@ -79,6 +79,9 @@ static CH5_GPIOIRQ_TypeDef *gpio_irq(ioportid_t port) {
  *          those lines select the polarity opposite to the sampled level.
  * @note    Transitions faster than the interrupt can be serviced may
  *          coalesce.
+ * @note    The flags must be cleared before calling this function, not
+ *          after it. If a pad changes after it is sampled then writing the
+ *          polarity sets its flag, clearing that loses the next edge.
  *
  * @param[in] port      port identifier
  * @param[in] flags     interrupt line bits to be armed
@@ -224,15 +227,8 @@ void _pal_lld_enablepadevent(ioportid_t port, iopadid_t pad,
   }
   if (mode == PAL_EVENT_MODE_BOTH_EDGES) {
     both_edges[bank] |= bit;
-#if CH5_GPIO_SOFT_EDGES == TRUE
-    /* CH585 has no EDGE_TYPE register. Arm the opposite polarity
-       on each service instead of touching the reserved offsets.*/
-    arm_opposite(port, bit);
-#else
+#if CH5_GPIO_SOFT_EDGES == FALSE
     irq->EDGE_TYPE |= bit;
-    if ((irq->EDGE_TYPE & bit) == 0U) {
-      arm_opposite(port, bit);
-    }
 #endif
   }
   else {
@@ -249,6 +245,16 @@ void _pal_lld_enablepadevent(ioportid_t port, iopadid_t pad,
     }
   }
   irq->IF = bit;
+#if CH5_GPIO_SOFT_EDGES == TRUE
+  /* CH585 has no EDGE_TYPE register. Arm the opposite polarity
+     on each service instead of touching the reserved offsets.*/
+  if (mode == PAL_EVENT_MODE_BOTH_EDGES) {
+#else
+  if ((mode == PAL_EVENT_MODE_BOTH_EDGES) &&
+      ((irq->EDGE_TYPE & bit) == 0U)) {
+#endif
+    arm_opposite(port, bit);
+  }
   irq->EN |= bit;
 }
 
