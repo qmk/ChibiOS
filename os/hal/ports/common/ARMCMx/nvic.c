@@ -69,6 +69,32 @@
 /* Driver local functions.                                                   */
 /*===========================================================================*/
 
+#if defined(__CORE_CM0_H_GENERIC) || defined(__CORE_CM0PLUS_H_GENERIC) ||   \
+    defined(__CORE_CM23_H_GENERIC) || defined(__DOXYGEN__)
+/**
+ * @brief   Writes the priority field of a vector.
+ * @note    On these cores the priority registers only support word accesses
+ *          and each word holds the priorities of four vectors. The word is
+ *          updated with interrupts masked, otherwise an ISR changing one of
+ *          the other three priorities in the middle would lose its change.
+ * @note    PRIMASK is used, not the kernel lock, because this code also runs
+ *          before the kernel is initialized and because the NVIC is private
+ *          to the core.
+ *
+ * @param[in] n         the interrupt number
+ * @param[in] prio      the interrupt priority mask
+ */
+static void nvic_write_priority(uint32_t n, uint32_t prio) {
+  uint32_t primask;
+
+  primask = __get_PRIMASK();
+  __disable_irq();
+  NVIC->__IPR[_IP_IDX(n)] = (NVIC->__IPR[_IP_IDX(n)] & ~(0xFFU << _BIT_SHIFT(n))) |
+                            (prio << _BIT_SHIFT(n));
+  __set_PRIMASK(primask);
+}
+#endif
+
 /*===========================================================================*/
 /* Driver exported functions.                                                */
 /*===========================================================================*/
@@ -103,8 +129,7 @@ void nvicEnableVector(uint32_t n, uint32_t prio) {
 
 #if defined(__CORE_CM0_H_GENERIC) || defined(__CORE_CM0PLUS_H_GENERIC) ||   \
     defined(__CORE_CM23_H_GENERIC)
-  NVIC->__IPR[_IP_IDX(n)] = (NVIC->__IPR[_IP_IDX(n)] & ~(0xFFU << _BIT_SHIFT(n))) |
-                            (NVIC_PRIORITY_MASK(prio) << _BIT_SHIFT(n));
+  nvic_write_priority(n, NVIC_PRIORITY_MASK(prio));
 #else
   NVIC->__IPR[n] = NVIC_PRIORITY_MASK(prio);
 #endif
@@ -128,7 +153,7 @@ void nvicDisableVector(uint32_t n) {
   NVIC->__ICPR[n >> 5U] = 1U << (n & 0x1FU);
 #if defined(__CORE_CM0_H_GENERIC) || defined(__CORE_CM0PLUS_H_GENERIC) ||   \
     defined(__CORE_CM23_H_GENERIC)
-  NVIC->__IPR[_IP_IDX(n)] = NVIC->__IPR[_IP_IDX(n)] & ~(0xFFU << _BIT_SHIFT(n));
+  nvic_write_priority(n, 0U);
 #else
   NVIC->__IPR[n] = 0U;
 #endif
