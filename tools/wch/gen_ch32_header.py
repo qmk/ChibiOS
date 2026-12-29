@@ -138,6 +138,16 @@ CHIPS = {
             ],
         },
     },
+    "ch32v407": {
+        # The superset package. The CH32V467 is the same die with a PSRAM
+        # die added.
+        "chip": "CH32V407VET6",
+        "name": "CH32V407",
+        "skip_kinds": set(),
+        "fixups": {},
+        "reg_fixups": {},
+        "extra_fields": {},
+    },
 }
 
 if len(sys.argv) != 4 or sys.argv[1] not in CHIPS:
@@ -174,7 +184,8 @@ def load(path):
 
 chip = load(os.path.join(data, "chips", CHIP + ".yaml"))
 core = chip["cores"][0]
-periphs = []
+# A chip can describe a peripheral in place, next to the included files.
+periphs = list(core.get("peripherals") or [])
 for inc in core["include_peripherals"]:
     periphs += load(os.path.normpath(os.path.join(data, "chips", inc))) or []
 irqs = load(os.path.normpath(os.path.join(data, "chips", core["include_interrupts"])))
@@ -321,15 +332,16 @@ def block_size(key, block):
 
 
 def flatten(key):
-    """Arrays whose stride is larger than the element (interleaved registers)
-    become individual members with the index in the name."""
+    """Arrays whose stride is larger than the element (interleaved registers,
+    blocks with a gap after each) become individual members with the index in
+    the name."""
     y = regs[key]
     for k in [k for k in y if k.startswith("block/")]:
         items = []
         for it in y[k]["items"]:
             arr = it.get("array")
-            size = it.get("bit_size", 32) // 8
-            if arr and "block" not in it and arr["stride"] != size:
+            size = block_size(key, it["block"]) if "block" in it else it.get("bit_size", 32) // 8
+            if arr and (arr["stride"] > size or ("block" not in it and arr["stride"] != size)):
                 for i in range(arr["len"]):
                     c = dict(it)
                     del c["array"]
