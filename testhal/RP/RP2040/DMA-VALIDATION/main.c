@@ -29,6 +29,9 @@
  * callback while its completion event is pending in the same dispatch:
  * that event belongs to the stopped transfer and must not be served.
  *
+ * Finally the last channel is released from its own callback, after another
+ * allocation raised the priority of the live vector.
+ *
  * Results are reported on UART0 (GPIO0/GPIO1) at 115200-8-N-1.
  */
 
@@ -286,6 +289,111 @@ static void test_restart_from_callback(void) {
   chSysUnlock();
 }
 
+/**
+ * @brief   Returns the priority of a vector of the calling core.
+ */
+static uint32_t vector_priority(uint32_t n) {
+
+  return NVIC_GetPriority((IRQn_Type)n);
+}
+
+/**
+ * @brief   Checks if a vector of the calling core is enabled.
+ */
+static bool vector_enabled(uint32_t n) {
+
+  return NVIC_GetEnableIRQ((IRQn_Type)n) != 0U;
+}
+
+/*===========================================================================*/
+/* Channel released from its own callback.                                   */
+/*===========================================================================*/
+
+/*
+ * The priority of the live vector is raised by the allocation of a second
+ * channel. Then the only channel left is released by its own callback, this
+ * disables the vector and puts the DMA block in reset while its handler is
+ * active. The second round checks that the same channel, the vector and the
+ * block can be taken again.
+ */
+
+static uint32_t rel_dst[RST_SHORT_WORDS];
+static const rp_dma_channel_t * volatile rel_chp;
+static volatile uint32_t rel_callbacks;
+
+static void rel_cb(void *p, uint32_t ct) {
+
+  (void)p;
+  (void)ct;
+
+  rel_callbacks++;
+  chSysLockFromISR();
+  dmaChannelFreeI(rel_chp);
+  rel_chp = NULL;
+  chSysUnlockFromISR();
+}
+
+static void test_release_from_callback(void) {
+  const rp_dma_channel_t *chp1, *chp2;
+  uint32_t i, n, prio;
+  bool ok;
+
+  for (n = 1U; n <= 2U; n++) {
+    rel_callbacks = 0U;
+    for (i = 0U; i < RST_SHORT_WORDS; i++) {
+      rst_src[i] = (i + n) * 2654435761U;
+      rel_dst[i] = 0U;
+    }
+
+    chp1 = dmaChannelAlloc(0U, 3U, rel_cb, NULL);
+    prio = vector_priority(RP_DMA_IRQ_0_NUMBER);
+    chp2 = dmaChannelAlloc(1U, 2U, NULL, NULL);
+    ok = (chp1 != NULL) && (chp2 != NULL);
+    report("channels 0 and 1 allocated", ok);
+    if (ok) {
+      report("vector priority set, then raised",
+             (prio == 3U) && (vector_priority(RP_DMA_IRQ_0_NUMBER) == 2U) &&
+             vector_enabled(RP_DMA_IRQ_0_NUMBER));
+    }
+    if (chp2 != NULL) {
+      dmaChannelFree(chp2);
+    }
+    if (!ok) {
+      if (chp1 != NULL) {
+        dmaChannelFree(chp1);
+      }
+      return;
+    }
+
+    rel_chp = chp1;
+    rst_program(chp1, rel_dst, RST_SHORT_WORDS);
+    dmaChannelEnableInterruptX(chp1);
+    dmaChannelEnableX(chp1);
+    chThdSleepMilliseconds(10);
+
+    /* A late callback must not find a channel of the next round.*/
+    if (rel_callbacks == 0U) {
+      report("callback invoked", false);
+      dmaChannelDisableX(chp1);
+      dmaChannelDisableInterruptX(chp1);
+      dmaChannelFree(chp1);
+      return;
+    }
+
+    ok = true;
+    for (i = 0U; i < RST_SHORT_WORDS; i++) {
+      if (rel_dst[i] != rst_src[i]) {
+        ok = false;
+      }
+    }
+    report("copy completed, one callback", ok && (rel_callbacks == 1U));
+    report("DMA block in reset after the release",
+           (RESETS->RESET & RESETS_ALLREG_DMA) != 0U);
+    report("vector disabled by the release",
+           !vector_enabled(RP_DMA_IRQ_0_NUMBER));
+  }
+}
+
 int main(void) {
   uint32_t i, moved;
   bool ok;
@@ -366,6 +474,10 @@ int main(void) {
 
   /* Channel restarted from another channel's callback.*/
   test_restart_from_callback();
+
+  /* Channel released from its callback, it must be the last one.*/
+  dmaChannelFree(dmachp);
+  test_release_from_callback();
 
   {
     char buf[80];

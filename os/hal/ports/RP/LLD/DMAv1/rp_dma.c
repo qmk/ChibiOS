@@ -92,6 +92,10 @@ static struct {
    */
   uint32_t          c1_priority;
   /**
+   * @brief   DMA vector being served, one entry for each core.
+   */
+  bool              serving[2];
+  /**
    * @brief   DMA IRQ redirectors.
    */
   struct {
@@ -109,6 +113,68 @@ static struct {
 /*===========================================================================*/
 /* Driver local functions.                                                   */
 /*===========================================================================*/
+
+/**
+ * @brief   Disables a DMA vector of the calling core.
+ * @note    Channels can be released by the handler of the vector.
+ *          On the Arm cores @p nvicDisableVector() is not used because it
+ *          also changes the priority and, in secure builds, the target
+ *          state. Changing them while the exception is active is
+ *          unpredictable, see the ARMv6-M Architecture Reference Manual
+ *          section B1.5.4 and the ARMv8-M one section B3.11.
+ *
+ * @param[in] n         the interrupt number
+ */
+static void dma_disable_vector(uint32_t n) {
+
+#if defined(__riscv)
+  nvicDisableVector(n);
+#else
+  NVIC_DisableIRQ((IRQn_Type)n);
+  NVIC_ClearPendingIRQ((IRQn_Type)n);
+#endif
+}
+
+/**
+ * @brief   Returns the pending events of a core, to be called locked.
+ * @note    The DMA block is in reset while no channel is allocated, on the
+ *          RP2350 an access to it then hangs the bus. The handler can find
+ *          it in reset after the last channel has been released by a
+ *          callback or, with the interrupt already latched, by the other
+ *          core.
+ *
+ * @param[in] intsp     pointer to the interrupt status register of the
+ *                      core
+ * @return              The mask of the channels with a pending event.
+ */
+static uint32_t get_pending_locked(volatile uint32_t *intsp) {
+
+  if ((dma.c0_allocated_mask | dma.c1_allocated_mask) == 0U) {
+    return 0U;
+  }
+
+  return *intsp;
+}
+
+/**
+ * @brief   Returns the pending events of a core.
+ * @note    The critical section keeps a more urgent ISR and the other core
+ *          from releasing the last channel between the check and the access
+ *          to the DMA block.
+ *
+ * @param[in] intsp     pointer to the interrupt status register of the
+ *                      core
+ * @return              The mask of the channels with a pending event.
+ */
+static uint32_t get_pending(volatile uint32_t *intsp) {
+  uint32_t ints;
+
+  osalSysLockFromISR();
+  ints = get_pending_locked(intsp);
+  osalSysUnlockFromISR();
+
+  return ints;
+}
 
 /**
  * @brief   Serves a pending event of a DMA channel.
@@ -134,7 +200,7 @@ static void serve_interrupt(const rp_dma_channel_t *dmachp,
 
   /* The event is cancelled if the channel has been stopped by the other
      core in the meantime.*/
-  if ((*intsp & dmachp->chnmask) == 0U) {
+  if ((get_pending_locked(intsp) & dmachp->chnmask) == 0U) {
     osalSysUnlockFromISR();
     return;
   }
@@ -180,6 +246,8 @@ OSAL_IRQ_HANDLER(RP_DMA_IRQ_0_HANDLER) {
 
   OSAL_IRQ_PROLOGUE();
 
+  dma.serving[0U] = true;
+
   /* Scanning the pending interrupts of core 0 in channel order. The
      pending bits are read again before each channel and only the bit
      of the channel being served is cleared, so an event cancelled by
@@ -187,7 +255,7 @@ OSAL_IRQ_HANDLER(RP_DMA_IRQ_0_HANDLER) {
      stopped and restarted by its owner, is not served. Each channel
      is visited once, which bounds the pass.*/
   dmachp = __rp_dma_channels;
-  ints = DMA->INTS0;
+  ints = get_pending(&DMA->INTS0);
   while (ints != 0U) {
     if ((ints & dmachp->chnmask) != 0U) {
       serve_interrupt(dmachp, &DMA->INTS0);
@@ -198,8 +266,10 @@ OSAL_IRQ_HANDLER(RP_DMA_IRQ_0_HANDLER) {
     }
 
     /* Pending interrupts of the channels not visited yet.*/
-    ints = DMA->INTS0 & ~(dmachp->chnmask - 1U);
+    ints = get_pending(&DMA->INTS0) & ~(dmachp->chnmask - 1U);
   }
+
+  dma.serving[0U] = false;
 
   OSAL_IRQ_EPILOGUE();
 }
@@ -215,6 +285,8 @@ OSAL_IRQ_HANDLER(RP_DMA_IRQ_1_HANDLER) {
 
   OSAL_IRQ_PROLOGUE();
 
+  dma.serving[1U] = true;
+
   /* Scanning the pending interrupts of core 1 in channel order. The
      pending bits are read again before each channel and only the bit
      of the channel being served is cleared, so an event cancelled by
@@ -222,7 +294,7 @@ OSAL_IRQ_HANDLER(RP_DMA_IRQ_1_HANDLER) {
      stopped and restarted by its owner, is not served. Each channel
      is visited once, which bounds the pass.*/
   dmachp = __rp_dma_channels;
-  ints = DMA->INTS1;
+  ints = get_pending(&DMA->INTS1);
   while (ints != 0U) {
     if ((ints & dmachp->chnmask) != 0U) {
       serve_interrupt(dmachp, &DMA->INTS1);
@@ -233,8 +305,10 @@ OSAL_IRQ_HANDLER(RP_DMA_IRQ_1_HANDLER) {
     }
 
     /* Pending interrupts of the channels not visited yet.*/
-    ints = DMA->INTS1 & ~(dmachp->chnmask - 1U);
+    ints = get_pending(&DMA->INTS1) & ~(dmachp->chnmask - 1U);
   }
+
+  dma.serving[1U] = false;
 
   OSAL_IRQ_EPILOGUE();
 }
@@ -253,6 +327,8 @@ void dmaInit(void) {
 
   dma.c0_allocated_mask = 0U;
   dma.c1_allocated_mask = 0U;
+  dma.serving[0]        = false;
+  dma.serving[1]        = false;
   for (i = 0U; i < RP_DMA_NUM_CHANNELS; i++) {
     dma.channels[i].func = NULL;
   }
@@ -283,10 +359,16 @@ void dmaInit(void) {
  * @note    On the RP2350 Hazard3 cores, raising the priority of a live
  *          vector from ISR context can make the DMA handler preempt
  *          itself while its interrupt is pending, see the RP2350
- *          datasheet section 3.8.6.1.4. Allocations that can raise the
- *          vector priority are expected from thread context, debug
- *          builds assert on such a raise from ISR context while the
- *          calling core has channels allocated.
+ *          datasheet section 3.8.6.1.4. On the RP2040 a change of the
+ *          priority of an active exception is unpredictable, see the
+ *          ARMv6-M Architecture Reference Manual section B1.5.4.
+ *          On both, allocations that can raise the priority of a live
+ *          vector are expected from thread context. The first allocation
+ *          from a core is also not allowed while the handler of the vector
+ *          is active on that core, that is from its callbacks or from an
+ *          ISR that preempted it. Debug builds assert against both, except
+ *          for an ISR preempting the first or the last instructions of the
+ *          handler.
  *
  * @param[in] id        numeric identifiers of a specific channel or:
  *                      - @p RP_DMA_CHANNEL_ID_ANY for any channel.
@@ -340,20 +422,23 @@ const rp_dma_channel_t *dmaChannelAllocI(uint32_t id,
 
       /* The channels taken by a core share the vector of that core, it
          runs at the most urgent priority requested while it is enabled.
-         Re-enabling a live vector is safe because the DMA IRQ lines are
-         level sensitive, a cleared pending state is latched again. On
-         Hazard3, however, a raise from ISR context can make a pending
-         handler preempt itself, debug builds assert against it, see the
+         The vector is disabled while its priority changes, ARMv6-M
+         leaves a change on an enabled exception unpredictable. No
+         interrupt is lost because the DMA IRQ lines are level sensitive,
+         a cleared pending state is latched again. A change while the
+         handler is active is not safe on Hazard3 and on ARMv6-M, see the
          function notes.*/
       if (SIO->CPUID == 0U) {
         /* Channel taken by core 0.*/
         if ((dma.c0_allocated_mask == 0U) || (priority < dma.c0_priority)) {
-#if defined(__riscv)
-          osalDbgAssert((dma.c0_allocated_mask == 0U) ||
-                        !port_is_isr_context(),
-                        "vector priority raised from ISR");
+#if defined(__riscv) || defined(RP2040)
+          osalDbgAssert(!dma.serving[0U] &&
+                        ((dma.c0_allocated_mask == 0U) ||
+                         !port_is_isr_context()),
+                        "vector priority changed from ISR");
 #endif
           dma.c0_priority = priority;
+          dma_disable_vector(RP_DMA_IRQ_0_NUMBER);
           nvicEnableVector(RP_DMA_IRQ_0_NUMBER, priority);
         }
         dma.c0_allocated_mask |= dmachp->chnmask;
@@ -361,12 +446,14 @@ const rp_dma_channel_t *dmaChannelAllocI(uint32_t id,
       else {
         /* Channel taken by core 1.*/
         if ((dma.c1_allocated_mask == 0U) || (priority < dma.c1_priority)) {
-#if defined(__riscv)
-          osalDbgAssert((dma.c1_allocated_mask == 0U) ||
-                        !port_is_isr_context(),
-                        "vector priority raised from ISR");
+#if defined(__riscv) || defined(RP2040)
+          osalDbgAssert(!dma.serving[1U] &&
+                        ((dma.c1_allocated_mask == 0U) ||
+                         !port_is_isr_context()),
+                        "vector priority changed from ISR");
 #endif
           dma.c1_priority = priority;
+          dma_disable_vector(RP_DMA_IRQ_1_NUMBER);
           nvicEnableVector(RP_DMA_IRQ_1_NUMBER, priority);
         }
         dma.c1_allocated_mask |= dmachp->chnmask;
@@ -436,12 +523,12 @@ const rp_dma_channel_t *dmaChannelAlloc(uint32_t id,
  * @brief   Releases a DMA channel.
  * @note    The channel is removed from the allocation mask of the core that
  *          allocated it, which is not necessarily the calling core.
- * @note    On a cross-core free @p nvicDisableVector() acts on the calling
+ * @note    On a cross-core free the vector is disabled in the calling
  *          core NVIC, so the owner core NVIC enable bit is left set when its
  *          last channel is released by the other core. This is harmless
  *          because @p dmaChannelDisableInterruptX() clears the per-channel
- *          INTE bits for both cores, so no interrupt can be delivered
- *          through the stale enable.
+ *          INTE bits for both cores, an interrupt already latched by the
+ *          owner core finds no event to serve.
  *
  * @param[in] dmachp    pointer to a rp_dma_channel_t structure
  *
@@ -449,6 +536,7 @@ const rp_dma_channel_t *dmaChannelAlloc(uint32_t id,
  */
 void dmaChannelFreeI(const rp_dma_channel_t *dmachp) {
 
+  osalDbgCheckClassI();
   osalDbgCheck(dmachp != NULL);
 
   /* Check if the streams is not taken.*/
@@ -479,14 +567,14 @@ void dmaChannelFreeI(const rp_dma_channel_t *dmachp) {
     /* Channel allocated by core 0.*/
     dma.c0_allocated_mask &= ~dmachp->chnmask;
     if (dma.c0_allocated_mask == 0U) {
-      nvicDisableVector(RP_DMA_IRQ_0_NUMBER);
+      dma_disable_vector(RP_DMA_IRQ_0_NUMBER);
     }
   }
   else {
     /* Channel allocated by core 1.*/
     dma.c1_allocated_mask &= ~dmachp->chnmask;
     if (dma.c1_allocated_mask == 0U) {
-      nvicDisableVector(RP_DMA_IRQ_1_NUMBER);
+      dma_disable_vector(RP_DMA_IRQ_1_NUMBER);
     }
   }
 

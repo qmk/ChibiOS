@@ -24,7 +24,8 @@
  *    by the load offset. A "jmp 0" parking program pinned at address 0
  *    makes the failure deterministic: without relocation the state
  *    machine jumps to absolute address 0 and sticks there, the pin
- *    never toggles.
+ *    stops after the first pass. A program with a fixed origin in the
+ *    last slot must load.
  * 2. Instruction memory allocation masks for a full 32-instruction
  *    program (1U << 32 is undefined behavior; depending on compiler
  *    and target an unfixed driver can track a full-memory program with
@@ -108,8 +109,21 @@
  *    only with encoders must produce the reference square wave.
  *    (Test numbers 15..22 are allocated across the PIO API series;
  *    this branch carries test 22, the siblings land with theirs.)
+ * 23. Interrupts and release: the IRQ flags belong to the block, releasing
+ *    state machine n must leave the enable of flag n alone when another
+ *    state machine uses it, and must disable the FIFO interrupts of n for
+ *    both cores. The last release from a core must disable all of its
+ *    interrupts and none of the other core. A callback released by a
+ *    previous callback must not run, a state machine must be able to
+ *    release itself from its callback.
+ * 24. RX path: words must travel TX FIFO -> state machine -> RX FIFO, with
+ *    the RX level, full and empty status and the blocking put and get.
+ * 25. Configuration fields: the side-set, IN pins, JMP pin, input shift,
+ *    clock divider and MOV STATUS builders must build the register
+ *    values of the datasheet.
  *
- * The square wave is emitted on GPIO2 and read back through SIO GPIO_IN.
+ * The square wave is emitted on GPIO2, in test 21 also on GPIO3, and read
+ * back through SIO GPIO_IN.
  * The report is emitted on UART0 (GPIO0/GPIO1) at the SIO default
  * configuration bitrate (115200-8-N-1, SIO_DEFAULT_BITRATE override in
  * this project's halconf.h).
@@ -239,6 +253,31 @@ static const rp_pio_program_t outpin_program = {
   .origin       = -1
 };
 
+/* One instruction with a fixed origin at the last slot.*/
+static const rp_pio_program_t last_program = {
+  .instructions = single_instructions,
+  .length       = 1U,
+  .origin       = 31
+};
+
+/*
+ * Loopback program, moves one word at a time from TX to RX:
+ *   pull block      ; 0x80A0
+ *   mov isr, ~osr   ; 0xA0CF  101_00000_110_01_111
+ *   push block      ; 0x8020
+ */
+static const uint16_t loopback_instructions[] = {
+  0x80A0U,
+  0xA0CFU,
+  0x8020U
+};
+
+static const rp_pio_program_t loopback_program = {
+  .instructions = loopback_instructions,
+  .length       = 3U,
+  .origin       = -1
+};
+
 /* DMA source pattern, filled at run time with alternating bits.*/
 static uint32_t dma_pattern[DMA_WORDS];
 
@@ -321,17 +360,85 @@ static bool check_addr_window(const rp_pio_sm_t *smp,
   return true;
 }
 
+/**
+ * @brief   Returns the priority of a vector of the calling core.
+ */
+static uint32_t vector_priority(uint32_t n) {
+
+  return NVIC_GetPriority((IRQn_Type)n);
+}
+
+/**
+ * @brief   Checks if a vector of the calling core is enabled.
+ */
+static bool vector_enabled(uint32_t n) {
+
+  return NVIC_GetEnableIRQ((IRQn_Type)n) != 0U;
+}
+
 /*===========================================================================*/
 /* Test 15/16 callbacks.                                                     */
 /*===========================================================================*/
 
 static volatile uint32_t t15_runs;
 
+/* Masks the flag interrupts if the acknowledge does not work, the endless
+   interrupt would keep the test from reporting the failure.*/
+static void limit_runs(const rp_pio_block_t *block, uint32_t runs) {
+
+  if (runs > 100U) {
+    pioDisableInterruptX(block, PIO_IRQ_SM(0) | PIO_IRQ_SM(1));
+  }
+}
+
+/* State machine that the callback of test 23 releases, if any.*/
+static const rp_pio_sm_t * volatile t23_victim;
+static volatile uint32_t t23_runs;
+static volatile uint32_t t23_victim_runs;
+static volatile uint32_t t23_ints;
+
+static void t23_release_cb(void *p, uint32_t ints) {
+
+  t23_ints |= ints;
+  t23_runs++;
+  limit_runs((const rp_pio_block_t *)p, t23_runs);
+  pioIrqClearX((const rp_pio_block_t *)p, 0xFFU);
+
+  chSysLockFromISR();
+  if (t23_victim != NULL) {
+    pioSmFreeI(t23_victim);
+    t23_victim = NULL;
+  }
+  chSysUnlockFromISR();
+}
+
+static void t23_victim_cb(void *p, uint32_t ints) {
+
+  t23_ints |= ints;
+  t23_victim_runs++;
+  limit_runs((const rp_pio_block_t *)p, t23_victim_runs);
+  pioIrqClearX((const rp_pio_block_t *)p, 0xFFU);
+}
+
+/* Timer callbacks of test 24, they end the wait of a blocking call.*/
+static void t24_enable_cb(virtual_timer_t *vtp, void *p) {
+
+  (void)vtp;
+  pioSmEnableX((const rp_pio_sm_t *)p);
+}
+
+static void t24_put_cb(virtual_timer_t *vtp, void *p) {
+
+  (void)vtp;
+  pioSmPutX((const rp_pio_sm_t *)p, 0x12345678U);
+}
+
 /* Acknowledges the IRQ flags so the interrupt cannot re-fire.*/
 static void t15_sm_cb(void *p, uint32_t ints) {
 
   (void)ints;
   t15_runs++;
+  limit_runs((const rp_pio_block_t *)p, t15_runs);
   pioIrqClearX((const rp_pio_block_t *)p, 0xFFU);
 }
 
@@ -347,6 +454,7 @@ static void t16_block_cb(void *p, uint32_t ints) {
 
   (void)ints;
   t16_block_runs++;
+  limit_runs((const rp_pio_block_t *)p, t16_block_runs);
   t16_block_seq = t16_seq++;
   pioIrqClearX((const rp_pio_block_t *)p, 0xFFU);
 }
@@ -355,6 +463,7 @@ static void t16_sm_cb(void *p, uint32_t ints) {
 
   (void)ints;
   t16_sm_runs++;
+  limit_runs((const rp_pio_block_t *)p, t16_sm_runs);
   t16_sm_seq = t16_seq++;
   pioIrqClearX((const rp_pio_block_t *)p, 0xFFU);
 }
@@ -411,6 +520,7 @@ int main(void) {
   const rp_pio_sm_t *smp;
   const rp_pio_sm_t *sms[RP_PIO_NUM_STATE_MACHINES];
   const rp_dma_channel_t *dmachp;
+  virtual_timer_t vt;
   rp_pio_sm_config_t cfg;
   int32_t park_off, sq_off, off32, off1, out_off;
   uint32_t edges, rel, lvl, div_fp8, pinctrl_before, pinctrl_after, mask;
@@ -436,8 +546,12 @@ int main(void) {
            EXPECTED_EDGES, EDGES_LO, EDGES_HI);
 
   /* Waiting for core 1 to come alive.*/
-  while (c1_ready == 0U) {
+  for (i = 0U; (c1_ready == 0U) && (i < 1000U); i++) {
     chThdSleepMilliseconds(1);
+  }
+  if (c1_ready == 0U) {
+    report("core 1 alive", false);
+    goto summary;
   }
 
   /*
@@ -454,13 +568,19 @@ int main(void) {
   sq_off = pioProgramLoad(block, &sqwave_program);
   report("square wave loaded at nonzero offset", sq_off >= 1);
 
+  off1 = pioProgramLoad(block, &last_program);
+  report("fixed origin in the last slot accepted", off1 == 31);
+  if (off1 >= 0) {
+    pioProgramUnload(block, off1, last_program.length);
+  }
+
   /* Dependent steps only run with valid prerequisites, a failed
      allocation or load must not be dereferenced or used as an
      offset.*/
   if ((smp != NULL) && (park_off == 0) && (sq_off >= 1)) {
     sqwave_start(smp, (uint32_t)sq_off);
     edges = count_edges(TEST_GPIO);
-    chprintf(chp, "      edges: %u\r\n", edges);
+    chprintf(chp, "      edges: %u\r\n", (unsigned)edges);
     report("edge count in window", (edges >= EDGES_LO) && (edges <= EDGES_HI));
     report("PC stays within program",
            check_addr_window(smp, (uint32_t)sq_off, (uint32_t)sq_off + 2U));
@@ -524,7 +644,8 @@ int main(void) {
 
   sqwave_start(smp, (uint32_t)sq_off);
   edges = count_edges(TEST_GPIO);
-  chprintf(chp, "      edges before free: %u\r\n", edges);
+  chprintf(chp, "      edges before free: %u\r\n",
+           (unsigned)edges);
   report("running before free", (edges >= EDGES_LO) && (edges <= EDGES_HI));
 
   pioSmFree(smp);                       /* Last SM of the block.*/
@@ -537,7 +658,8 @@ int main(void) {
   /* Restart without reloading the program.*/
   sqwave_start(smp, (uint32_t)sq_off);
   edges = count_edges(TEST_GPIO);
-  chprintf(chp, "      edges after realloc: %u\r\n", edges);
+  chprintf(chp, "      edges after realloc: %u\r\n",
+           (unsigned)edges);
   report("imem survives last SM free",
          (edges >= EDGES_LO) && (edges <= EDGES_HI));
 
@@ -561,7 +683,8 @@ int main(void) {
 
   sqwave_start(smp, (uint32_t)sq_off);
   edges = count_edges(TEST_GPIO);
-  chprintf(chp, "      edges after early load: %u\r\n", edges);
+  chprintf(chp, "      edges after early load: %u\r\n",
+           (unsigned)edges);
   report("load before first alloc works",
          (edges >= EDGES_LO) && (edges <= EDGES_HI));
 
@@ -582,6 +705,9 @@ int main(void) {
     chThdSleepMilliseconds(1);
   }
   report("core 1 free completed", c1_free_done != 0U);
+  if (c1_free_done == 0U) {
+    goto summary;
+  }
 
   ok = true;
   for (i = 0U; i < RP_PIO_NUM_STATE_MACHINES; i++) {
@@ -657,7 +783,7 @@ int main(void) {
 
   pioSmEnableX(smp);
   edges = count_edges(TEST_GPIO);
-  chprintf(chp, "      edges: %u\r\n", edges);
+  chprintf(chp, "      edges: %u\r\n", (unsigned)edges);
   report("builder square wave in window",
          (edges >= EDGES_LO) && (edges <= EDGES_HI));
 
@@ -681,7 +807,7 @@ int main(void) {
   park_off = pioProgramLoad(block, &park_program);
   out_off = pioProgramLoad(block, &outpin_program);
   report("OUT program at nonzero offset", (park_off == 0) && (out_off >= 1));
-  if (out_off < 1) {
+  if ((park_off != 0) || (out_off < 1)) {
     goto summary;
   }
 
@@ -720,7 +846,7 @@ int main(void) {
      word per 3.2 ms.*/
   delay_us(200U);
   lvl = pioSmTxFifoLevelX(smp);
-  chprintf(chp, "      level: %u\r\n", lvl);
+  chprintf(chp, "      level: %u\r\n", (unsigned)lvl);
   report("TX FIFO fills", lvl >= 1U);
 
   /* TXSTALL is sticky and was already set by the stall on the empty FIFO
@@ -732,7 +858,7 @@ int main(void) {
   pioClearDebugX(smp);
 
   edges = count_edges(TEST_GPIO);
-  chprintf(chp, "      edges: %u\r\n", edges);
+  chprintf(chp, "      edges: %u\r\n", (unsigned)edges);
   report("DMA-paced pattern in window",
          (edges >= DMA_EDGES_LO) && (edges <= DMA_EDGES_HI));
 
@@ -751,6 +877,7 @@ int main(void) {
          (pioSmTxFifoLevelX(smp) == 0U) &&
          ((block->pio->FDEBUG & PIO_FDEBUG_TXSTALL(smp->smidx)) != 0U));
 
+  dmaChannelDisableX(dmachp);           /* Still busy after a timeout.*/
   dmaChannelFree(dmachp);
   pioSmDisableX(smp);
   pioProgramUnload(block, out_off, outpin_program.length);
@@ -824,7 +951,7 @@ int main(void) {
 
   pioSmEnableX(smp);
   edges = count_edges(TEST_GPIO);
-  chprintf(chp, "      edges: %u\r\n", edges);
+  chprintf(chp, "      edges: %u\r\n", (unsigned)edges);
   report("PIO2 square wave in window",
          (edges >= EDGES_LO) && (edges <= EDGES_HI));
 
@@ -861,7 +988,7 @@ int main(void) {
 
   pioSmEnableX(smp);
   edges = count_edges(WINDOW_GPIO);
-  chprintf(chp, "      edges: %u\r\n", edges);
+  chprintf(chp, "      edges: %u\r\n", (unsigned)edges);
   report("windowed square wave in window",
          (edges >= EDGES_LO) && (edges <= EDGES_HI));
 
@@ -930,7 +1057,12 @@ int main(void) {
 
   /* The core 1 allocation is freed from this core, cross-core frees are
      covered by test 4.*/
+  pioSmEnableInterruptX(smp, PIO_IRQ_SM(2));
+  block->pio->IRQ1_INTE = PIO_IRQ_SM(3);
   pioSmFree(xcore_alloc_smp);
+  report("last free of core 1 disables the interrupts of core 1 only",
+         (block->pio->IRQ0_INTE == PIO_IRQ_SM(2)) &&
+         (block->pio->IRQ1_INTE == 0U));
   pioSmFree(smp);
   report("SM mask empty after the frees", pioGetSmAllocatedMask(block) == 0U);
 
@@ -1090,14 +1222,15 @@ int main(void) {
   dmaChannelEnableX(dmachp);
   delay_us(200U);
   lvl = dmaChannelGetCounterX(dmachp);
-  chprintf(chp, "      residual: %u\r\n", lvl);
+  chprintf(chp, "      residual: %u\r\n", (unsigned)lvl);
   report("residual equals words minus FIFO depth",
          lvl == (DMA_WORDS - 4U));
 
   /* The abort must terminate the sequence; the post-abort counter value
      is hardware policy, printed for the record only.*/
   dmaChannelDisableX(dmachp);
-  chprintf(chp, "      after abort: %u\r\n", dmaChannelGetCounterX(dmachp));
+  chprintf(chp, "      after abort: %u\r\n",
+           (unsigned)dmaChannelGetCounterX(dmachp));
   report("abort leaves the channel idle", !dmaChannelIsBusyX(dmachp));
 
   /* Completed sequence: free the FIFO space and run 4 words to the
@@ -1112,24 +1245,31 @@ int main(void) {
   report("sequence completes", !dmaChannelIsBusyX(dmachp));
   report("completed sequence reads zero",
          dmaChannelGetCounterX(dmachp) == 0U);
+  dmaChannelDisableX(dmachp);           /* Still busy after a timeout.*/
 
 #if defined(RP2350)
   /* MODE-field masking on a live value: reload ENDLESS mode plus a
      count and trigger against the full FIFO of the disabled state
      machine. No DREQ credit exists, so no transfer happens and the
      loaded value stays live with the MODE bits set; the getter must
-     return the bare count.*/
+     return the bare count. The source address is fixed and the channel is
+     stopped before reporting, the transfer has no end if the pacing does
+     not hold it.*/
   for (i = 0U; (i < 8U) && !pioSmIsTxFullX(smp); i++) {
     pioSmPutX(smp, 0U);
   }
+  dmaChannelSetSourceX(dmachp, (uint32_t)dma_pattern);
+  dmaChannelSetModeX(dmachp,
+                     DMA_CTRL_TRIG_TREQ_SEL(pioSmTxDreqX(smp)) |
+                     DMA_CTRL_TRIG_DATA_SIZE_WORD);
   dmachp->channel->TRANS_COUNT = DMA_TRANS_COUNT_MODE_Msk | 123U;
   dmaChannelEnableX(dmachp);
-  report("live MODE bits are set",
-         (dmachp->channel->TRANS_COUNT & DMA_TRANS_COUNT_MODE_Msk) ==
-         DMA_TRANS_COUNT_MODE_Msk);
-  report("MODE field masked out of the readback",
-         dmaChannelGetCounterX(dmachp) == 123U);
+  lvl = dmachp->channel->TRANS_COUNT;
+  mask = dmaChannelGetCounterX(dmachp);
   dmaChannelDisableX(dmachp);
+  report("live MODE bits are set",
+         (lvl & DMA_TRANS_COUNT_MODE_Msk) == DMA_TRANS_COUNT_MODE_Msk);
+  report("MODE field masked out of the readback", mask == 123U);
   dmaChannelSetCounterX(dmachp, 0U);
 #endif /* defined(RP2350) */
 
@@ -1292,6 +1432,9 @@ int main(void) {
   pioSetBlockCallback(block, t16_block_cb, (void *)block);
   off1 = pioProgramLoad(block, &single_program);
   report("program loaded", off1 >= 0);
+  if (off1 < 0) {
+    goto summary;
+  }
   pioSmFree(smp);
   pioProgramUnload(block, off1, single_program.length);
 
@@ -1337,6 +1480,9 @@ int main(void) {
 
   sq_off = pioProgramLoad(block, &sqwave_program);
   report("program loaded", sq_off >= 0);
+  if (sq_off < 0) {
+    goto summary;
+  }
   sqwave_start(smp, (uint32_t)sq_off);
   edges = count_edges(TEST_GPIO);
   report("square wave through the routed pin",
@@ -1445,6 +1591,9 @@ int main(void) {
   park_off = pioProgramLoad(block, &park_program);
   sq_off = pioProgramLoad(block, &sqwave_program);
   report("programs loaded", (park_off == 0) && (sq_off > 0));
+  if ((park_off != 0) || (sq_off <= 0)) {
+    goto summary;
+  }
 
   sqwave_start(smp, (uint32_t)sq_off);
   edges = count_edges(TEST_GPIO);
@@ -1481,6 +1630,9 @@ int main(void) {
 
   sq_off = pioProgramLoad(block, &sqwave_program);
   report("program loaded", sq_off >= 0);
+  if (sq_off < 0) {
+    goto summary;
+  }
 
   /* Both machines set up for the same square wave on adjacent pins,
      configured and positioned but not enabled.*/
@@ -1505,14 +1657,15 @@ int main(void) {
          (block->pio->CTRL & 0xFU) == 0x3U);
 
   /* With the dividers restarted together the two machines execute the
-     same program cycle-aligned: a single GPIO_IN read must always see
-     the two pins equal.*/
+     same program cycle-aligned: a single read of the block's outputs must
+     always see the two pins equal. The pads are not compared, each goes
+     through an input synchronizer of its own.*/
   lvl = TIMER0->TIMERAWL;
   mask = 0U;
   while ((uint32_t)(TIMER0->TIMERAWL - lvl) < MEASURE_US) {
-    uint32_t in = SIO->GPIO_IN;
+    uint32_t out = block->pio->DBG_PADOUT;
 
-    if ((((in >> TEST_GPIO) ^ (in >> (TEST_GPIO + 1U))) & 1U) != 0U) {
+    if ((((out >> TEST_GPIO) ^ (out >> (TEST_GPIO + 1U))) & 1U) != 0U) {
       mask++;
     }
   }
@@ -1520,6 +1673,9 @@ int main(void) {
 
   edges = count_edges(TEST_GPIO);
   report("square wave running", (edges >= EDGES_LO) && (edges <= EDGES_HI));
+  edges = count_edges(TEST_GPIO + 1U);
+  report("second square wave running",
+         (edges >= EDGES_LO) && (edges <= EDGES_HI));
 
   pioSmDisableX(sms[0]);
   pioSmDisableX(sms[1]);
@@ -1547,6 +1703,13 @@ int main(void) {
          pioEncodePull(false, false) == PIO_INSTR_PULL_NOBLOCK);
   report("mov x, !pins",
          pioEncodeMov(PIO_DEST_X, PIO_MOV_INVERT, PIO_SRC_PINS) == 0xA028U);
+  report("mov exec, x",
+         pioEncodeMov(PIO_MOV_DEST_EXEC, PIO_MOV_NONE, PIO_SRC_X) == 0xA081U);
+#if defined(RP2350)
+  report("mov pindirs, !null",
+         pioEncodeMov(PIO_MOV_DEST_PINDIRS, PIO_MOV_INVERT,
+                      PIO_SRC_NULL) == 0xA06BU);
+#endif
   report("nop", pioEncodeNop() == PIO_INSTR_NOP);
   report("irq set 3", pioEncodeIrq(false, false, 3U) == 0xC003U);
   report("irq clear 3 rel",
@@ -1575,6 +1738,9 @@ int main(void) {
 
   sq_off = pioProgramLoad(block, &encoded_program);
   report("program loaded", sq_off >= 0);
+  if (sq_off < 0) {
+    goto summary;
+  }
   sqwave_start(smp, (uint32_t)sq_off);
   edges = count_edges(TEST_GPIO);
   report("square wave from the encoded program",
@@ -1583,6 +1749,243 @@ int main(void) {
   pioSmDisableX(smp);
   pioProgramUnload(block, sq_off, encoded_program.length);
   pioSmFree(smp);
+
+  /*
+   * Test 23: interrupts and release.
+   */
+  chprintf(chp, "--- Test 23: interrupts and release\r\n");
+
+  /* A loaded program keeps the block out of reset between the
+     allocations. The second one raises the priority of the live vector.*/
+  off1 = pioProgramLoad(block, &single_program);
+  report("program loaded", off1 >= 0);
+  if (off1 < 0) {
+    goto summary;
+  }
+
+  sms[0] = pioSmAlloc(block, 0U, TEST_IRQ_PRIORITY, t15_sm_cb,
+                      (void *)block);
+  lvl = vector_priority(RP_PIO0_IRQ_0_NUMBER);
+  sms[1] = pioSmAlloc(block, 1U, TEST_IRQ_PRIORITY - 1U, NULL, NULL);
+  report("SM0 and SM1 allocated", (sms[0] != NULL) && (sms[1] != NULL));
+  if ((sms[0] == NULL) || (sms[1] == NULL)) {
+    goto summary;
+  }
+  report("vector priority raised by the second allocation",
+         (lvl == TEST_IRQ_PRIORITY) &&
+         (vector_priority(RP_PIO0_IRQ_0_NUMBER) == TEST_IRQ_PRIORITY - 1U) &&
+         vector_enabled(RP_PIO0_IRQ_0_NUMBER));
+
+  /* SM0 listens on flag 1, SM1 has its FIFO interrupts enabled for both
+     cores. They do not fire, the RX FIFO is empty and the TX FIFO full.*/
+  pioSmConfigDefaultX(&cfg);
+  pioSmInit(sms[1], (uint32_t)off1, &cfg);
+  for (i = 0U; i < 4U; i++) {
+    pioSmPutX(sms[1], i);
+  }
+  report("TX FIFO full", pioSmIsTxFullX(sms[1]));
+  if (!pioSmIsTxFullX(sms[1])) {
+    goto summary;
+  }
+  t15_runs = 0U;
+  pioSmEnableInterruptX(sms[0], PIO_IRQ_SM(1));
+  mask = PIO_IRQ_RXNEMPTY(1) | PIO_IRQ_TXNFULL(1);
+  pioSmEnableInterruptX(sms[1], mask);
+  block->pio->IRQ1_INTE = PIO_IRQ_SM(2) | mask;
+  report("all sources enabled",
+         (block->pio->IRQ0_INTE == (PIO_IRQ_SM(1) | mask)) &&
+         (block->pio->IRQ1_INTE == (PIO_IRQ_SM(2) | mask)));
+
+  pioIrqForceX(block, 0x02U);
+  delay_us(100U);
+  report("flag 1 reaches SM0", t15_runs == 1U);
+
+  pioSmFree(sms[1]);
+  report("FIFO interrupts disabled by the free, flags kept",
+         (block->pio->IRQ0_INTE == PIO_IRQ_SM(1)) &&
+         (block->pio->IRQ1_INTE == PIO_IRQ_SM(2)));
+
+  pioIrqForceX(block, 0x02U);
+  delay_us(100U);
+  report("flag 1 still reaches SM0", t15_runs == 2U);
+
+  /* Last release from core 0 with the flag interrupt left enabled.*/
+  pioSmFree(sms[0]);
+  report("last free disables the interrupts of its core only",
+         (block->pio->IRQ0_INTE == 0U) &&
+         (block->pio->IRQ1_INTE == PIO_IRQ_SM(2)));
+  report("vector disabled by the last free",
+         !vector_enabled(RP_PIO0_IRQ_0_NUMBER));
+  block->pio->IRQ1_INTE = 0U;
+
+  /* A flag raised with no user must not hit the next allocation.*/
+  pioIrqForceX(block, 0x02U);
+  t23_victim_runs = 0U;
+  sms[1] = pioSmAlloc(block, 1U, TEST_IRQ_PRIORITY, t23_victim_cb,
+                      (void *)block);
+  delay_us(100U);
+  report("no stale interrupt after the next allocation",
+         t23_victim_runs == 0U);
+  pioIrqClearX(block, 0xFFU);
+  report("vector priority set by the first allocation",
+         vector_priority(RP_PIO0_IRQ_0_NUMBER) == TEST_IRQ_PRIORITY);
+
+  /* Both callbacks run, then the one of SM0 releases SM1, then SM0
+     itself.*/
+  sms[0] = pioSmAlloc(block, 0U, TEST_IRQ_PRIORITY, t23_release_cb,
+                      (void *)block);
+  report("SM0 and SM1 allocated again",
+         (sms[0] != NULL) && (sms[1] != NULL));
+  if ((sms[0] == NULL) || (sms[1] == NULL)) {
+    goto summary;
+  }
+  t23_runs = 0U;
+  t23_victim_runs = 0U;
+  t23_ints = 0U;
+  t23_victim = NULL;
+  pioSmEnableInterruptX(sms[0], PIO_IRQ_SM(1));
+  pioIrqForceX(block, 0x02U);
+  delay_us(100U);
+  report("both callbacks invoked with the interrupt status",
+         (t23_runs == 1U) && (t23_victim_runs == 1U) &&
+         (t23_ints == PIO_IRQ_SM(1)));
+
+  t23_runs = 0U;
+  t23_victim_runs = 0U;
+  t23_victim = sms[1];
+  pioSmEnableInterruptX(sms[0], PIO_IRQ_SM(1));
+  pioIrqForceX(block, 0x02U);
+  delay_us(100U);
+  report("SM1 released by the callback of SM0",
+         (t23_runs == 1U) && (pioGetSmAllocatedMask(block) == 0x01U));
+  report("callback of SM1 not invoked", t23_victim_runs == 0U);
+
+  t23_victim = sms[0];
+  pioIrqForceX(block, 0x02U);
+  delay_us(100U);
+  report("SM0 released by its own callback",
+         (t23_runs == 2U) && (pioGetSmAllocatedMask(block) == 0U) &&
+         (block->pio->IRQ0_INTE == 0U) &&
+         !vector_enabled(RP_PIO0_IRQ_0_NUMBER));
+
+  /* What a failed release has left must not reach the next test.*/
+  t23_victim = NULL;
+  for (i = 0U; i < 2U; i++) {
+    if ((pioGetSmAllocatedMask(block) & (1U << i)) != 0U) {
+      pioSmFree(sms[i]);
+    }
+  }
+  pioIrqClearX(block, 0xFFU);
+  pioProgramUnload(block, off1, single_program.length);
+
+  /*
+   * Test 24: RX path.
+   */
+  chprintf(chp, "--- Test 24: RX path\r\n");
+
+  smp = pioSmAlloc(block, 0U, TEST_IRQ_PRIORITY, NULL, NULL);
+  sq_off = pioProgramLoad(block, &loopback_program);
+  report("SM0 allocated and program loaded", (smp != NULL) && (sq_off >= 0));
+  if ((smp == NULL) || (sq_off < 0)) {
+    goto summary;
+  }
+
+  pioSmConfigDefaultX(&cfg);
+  pioSmConfigSetWrapX(&cfg, (uint32_t)sq_off, (uint32_t)sq_off + 2U);
+  pioSmInit(smp, (uint32_t)sq_off, &cfg);
+  report("RX FIFO empty", pioSmIsRxEmptyX(smp) && !pioSmIsRxFullX(smp) &&
+                          (pioSmRxFifoLevelX(smp) == 0U));
+
+  pioSmEnableX(smp);
+  for (i = 0U; i < 4U; i++) {
+    pioSmPutX(smp, i);
+  }
+  delay_us(10U);
+  ok = pioSmIsRxFullX(smp) && !pioSmIsRxEmptyX(smp) &&
+       (pioSmRxFifoLevelX(smp) == 4U);
+  report("RX FIFO holds 4 words", ok);
+  if (!ok) {
+    goto summary;
+  }
+  report("first word through the FIFO address",
+         *pioSmRxFifoAddrX(smp) == 0xFFFFFFFFU);
+
+  for (i = 1U; i < 4U; i++) {
+    if (pioSmGetX(smp) != ~i) {
+      ok = false;
+    }
+  }
+  report("words in order", ok && pioSmIsRxEmptyX(smp));
+
+  /* The TX FIFO is full until the timer enables the state machine, the
+     fifth word waits in the ISR until the RX FIFO has space.*/
+  pioSmDisableX(smp);
+  for (i = 0U; i < 4U; i++) {
+    pioSmPutX(smp, i);
+  }
+  ok = pioSmIsTxFullX(smp);
+  chVTObjectInit(&vt);
+  chVTSet(&vt, TIME_MS2I(2), t24_enable_cb, (void *)smp);
+  pioSmPut(smp, 4U);
+  delay_us(10U);
+  for (i = 0U; i < 5U; i++) {
+    if (pioSmIsRxEmptyX(smp) || (pioSmGetX(smp) != ~i)) {
+      ok = false;
+    }
+    delay_us(10U);
+  }
+  report("blocking put waits for space", ok);
+
+  /* The RX FIFO is empty until the timer writes a word.*/
+  ok = pioSmIsRxEmptyX(smp);
+  chVTSet(&vt, TIME_MS2I(2), t24_put_cb, (void *)smp);
+  report("blocking get waits for a word",
+         (pioSmGet(smp) == 0xEDCBA987U) && ok);
+  chVTReset(&vt);
+
+  /* Fractional divider, the fraction is truncated.*/
+#if defined(RP2350)
+  pioSmSetFrequencyX(smp, 7000000U);            /* 150 MHz / 7 MHz.*/
+  report("fractional divider",
+         block->pio->SM[0].CLKDIV == 0x00156D00U);
+#else
+  pioSmSetFrequencyX(smp, 3000000U);            /* 125 MHz / 3 MHz.*/
+  report("fractional divider",
+         block->pio->SM[0].CLKDIV == 0x0029AA00U);
+#endif
+
+  pioSmDisableX(smp);
+  pioProgramUnload(block, sq_off, loopback_program.length);
+  pioSmFree(smp);
+
+  /*
+   * Test 25: configuration fields.
+   */
+  chprintf(chp, "--- Test 25: configuration fields\r\n");
+
+  /* Literal values, from the CLKDIV, EXECCTRL, SHIFTCTRL and PINCTRL
+     tables of the datasheets.*/
+  pioSmConfigDefaultX(&cfg);
+  pioSmConfigSetClkdivX(&cfg, 0x1234U, 0x56U);
+  report("divider", cfg.clkdiv == 0x12345600U);
+
+  pioSmConfigSetSidesetX(&cfg, 3U, true, true);
+  pioSmConfigSetSidesetPinsX(&cfg, 21U);
+  pioSmConfigSetInPinsX(&cfg, 10U);
+  report("side-set and IN pins", cfg.pinctrl == 0x60055400U);
+
+  pioSmConfigSetJmpPinX(&cfg, 21U);
+  report("side-set options and JMP pin", cfg.execctrl == 0x7501F000U);
+
+  pioSmConfigSetInShiftX(&cfg, false, true, 8U);
+  report("input shift", cfg.shiftctrl == 0x00890000U);
+
+  pioSmConfigSetMovStatusX(&cfg, RP_PIO_MOV_STATUS_RX_LESSTHAN, 3U);
+#if defined(RP2350)
+  report("MOV STATUS", cfg.execctrl == 0x7501F023U);
+#else
+  report("MOV STATUS", cfg.execctrl == 0x7501F013U);
+#endif
 
   /*
    * Summary.

@@ -277,6 +277,15 @@
 #define PIO_OUT_DEST_EXEC               7U
 #define PIO_MOV_DEST_EXEC               4U
 
+#if defined(RP2350) || defined(__DOXYGEN__)
+/**
+ * @brief   Pin directions as destination of a MOV, RP2350 only.
+ * @note    @p PIO_DEST_PINDIRS is the encoding of OUT and SET, in a MOV it
+ *          selects EXEC.
+ */
+#define PIO_MOV_DEST_PINDIRS            3U
+#endif
+
 #define PIO_SRC_PINS                    0U
 #define PIO_SRC_X                       1U
 #define PIO_SRC_Y                       2U
@@ -404,7 +413,8 @@ typedef struct {
  *          of the access; the processor reaches the storage through
  *          the RXFx_PUTGETy window registers in the TXGET and TXPUT
  *          modes only, in PUTGET the storage is state-machine-private
- *          with no processor access.
+ *          with no processor access. Autopush and the PUSH instruction
+ *          are not allowed in these modes.
  */
 typedef enum {
   RP_PIO_FIFO_JOIN_NONE   = 0,          /**< @brief Two 4-deep FIFOs.      */
@@ -725,7 +735,8 @@ __STATIC_INLINE void pioSmConfigSetClkdivX(rp_pio_sm_config_t *cfgp,
  * @note    A later clock switch does not update the divider.
  *
  * @param[in,out] cfgp  pointer to a rp_pio_sm_config_t structure
- * @param[in] freq_hz   desired PIO clock frequency in Hz
+ * @param[in] freq_hz   desired PIO clock frequency in Hz, from the system
+ *                      clock divided by 65536 up to the system clock
  *
  * @xclass
  */
@@ -901,6 +912,13 @@ __STATIC_INLINE void pioSmConfigSetOutSpecialX(rp_pio_sm_config_t *cfgp,
  */
 __STATIC_INLINE void pioSmSetConfigX(const rp_pio_sm_t *smp,
                                      const rp_pio_sm_config_t *cfgp) {
+
+#if defined(RP2350)
+  /* Autopush is undefined in the modes using the RX FIFO as storage.*/
+  osalDbgCheck(((cfgp->shiftctrl & PIO_SM_SHIFTCTRL_AUTOPUSH) == 0U) ||
+               ((cfgp->shiftctrl & (PIO_SM_SHIFTCTRL_FJOIN_RX_GET |
+                                    PIO_SM_SHIFTCTRL_FJOIN_RX_PUT)) == 0U));
+#endif
 
   smp->block->pio->SM[smp->smidx].CLKDIV    = cfgp->clkdiv;
   smp->block->pio->SM[smp->smidx].EXECCTRL  = cfgp->execctrl;
@@ -1221,7 +1239,10 @@ __STATIC_INLINE void pioSmSetSidesetPinsX(const rp_pio_sm_t *smp,
  * @brief   Encodes a JMP.
  *
  * @param[in] cond      condition, one of the @p PIO_JMP_* macros
- * @param[in] addr      absolute target instruction address (0..31)
+ * @param[in] addr      target instruction address (0..31), relative to the
+ *                      start of the program in the instructions of a
+ *                      @p rp_pio_program_t, they are relocated on load,
+ *                      absolute for @p pioSmExecX()
  * @return              The instruction word.
  */
 __STATIC_INLINE uint16_t pioEncodeJmp(uint32_t cond, uint32_t addr) {
@@ -1237,8 +1258,8 @@ __STATIC_INLINE uint16_t pioEncodeJmp(uint32_t cond, uint32_t addr) {
  *          RP2350, relative to the GPIOBASE window), with @p PIO_WAIT_PIN
  *          it is relative to the IN pin base, with @p PIO_WAIT_IRQ it is
  *          a flag index (0..7, @p PIO_IRQ_INDEX_REL selects
- *          machine-relative addressing). @p PIO_WAIT_JMPPIN exists on the
- *          RP2350 only.
+ *          machine-relative addressing). With @p PIO_WAIT_JMPPIN, RP2350
+ *          only, it is an offset from the JMP pin (0..3).
  *
  * @param[in] polarity  wait for a 1 when true, for a 0 when false
  * @param[in] src       source, one of the @p PIO_WAIT_* macros
@@ -1249,6 +1270,11 @@ __STATIC_INLINE uint16_t pioEncodeWait(bool polarity, uint32_t src,
                                        uint32_t index) {
 
   osalDbgCheck((src < 4U) && (index < 32U));
+#if defined(RP2350)
+  osalDbgCheck((src != PIO_WAIT_JMPPIN) || (index < 4U));
+#else
+  osalDbgCheck(src != 3U);                 /* Reserved on the RP2040.*/
+#endif
 
   return (uint16_t)(0x2000U | (polarity ? 0x80U : 0U) | (src << 5) | index);
 }
@@ -1264,7 +1290,8 @@ __STATIC_INLINE uint16_t pioEncodeWait(bool polarity, uint32_t src,
  */
 __STATIC_INLINE uint16_t pioEncodeIn(uint32_t src, uint32_t count) {
 
-  osalDbgCheck((src < 8U) && (count >= 1U) && (count <= 32U));
+  osalDbgCheck((src < 8U) && (src != 4U) && (src != PIO_SRC_STATUS) &&
+               (count >= 1U) && (count <= 32U));
 
   return (uint16_t)(0x4000U | (src << 5) | (count & 0x1FU));
 }
@@ -1313,8 +1340,11 @@ __STATIC_INLINE uint16_t pioEncodePull(bool ifempty, bool block) {
 /**
  * @brief   Encodes a MOV.
  *
- * @param[in] dest      destination, one of the @p PIO_DEST_* macros or
- *                      @p PIO_MOV_DEST_EXEC
+ * @param[in] dest      destination, one of @p PIO_DEST_PINS,
+ *                      @p PIO_DEST_X, @p PIO_DEST_Y, @p PIO_DEST_PC,
+ *                      @p PIO_DEST_ISR, @p PIO_DEST_OSR,
+ *                      @p PIO_MOV_DEST_EXEC or, on the RP2350,
+ *                      @p PIO_MOV_DEST_PINDIRS
  * @param[in] op        operation, one of @p PIO_MOV_NONE,
  *                      @p PIO_MOV_INVERT, @p PIO_MOV_BITREV
  * @param[in] src       source, one of the @p PIO_SRC_* macros
@@ -1323,7 +1353,11 @@ __STATIC_INLINE uint16_t pioEncodePull(bool ifempty, bool block) {
 __STATIC_INLINE uint16_t pioEncodeMov(uint32_t dest, uint32_t op,
                                       uint32_t src) {
 
-  osalDbgCheck((dest < 8U) && (op < 3U) && (src < 8U));
+  osalDbgCheck((dest < 8U) && (op < 3U) && (src < 8U) && (src != 4U));
+#if !defined(RP2350)
+  /* Reserved on the RP2040.*/
+  osalDbgCheck(dest != PIO_DEST_NULL);
+#endif
 
   return (uint16_t)(0xA000U | (dest << 5) | (op << 3) | src);
 }
@@ -1357,7 +1391,8 @@ __STATIC_INLINE uint16_t pioEncodeIrq(bool clear, bool wait,
  */
 __STATIC_INLINE uint16_t pioEncodeSet(uint32_t dest, uint32_t value) {
 
-  osalDbgCheck((dest < 8U) && (value < 32U));
+  osalDbgCheck(((dest <= PIO_DEST_Y) || (dest == PIO_DEST_PINDIRS)) &&
+               (value < 32U));
 
   return (uint16_t)(0xE000U | (dest << 5) | value);
 }
@@ -1710,10 +1745,12 @@ __STATIC_INLINE void pioSmDisableInterruptX(const rp_pio_sm_t *smp,
  * @pre     The block is active: at least one state machine allocated or
  *          one program loaded. An idle block is held in reset and the
  *          INTE write is lost.
- * @note    The PIO interrupt vector of a core is enabled while that core
- *          has at least one state machine allocated, see
- *          @p pioSmAllocI(): an enabled source only reaches the CPU
- *          under that condition.
+ * @pre     The calling core has at least one state machine of the block
+ *          allocated, see @p pioSmAllocI(). Without one its interrupt
+ *          vector is normally disabled but, after a release performed by
+ *          the other core, it can still be enabled.
+ * @note    Releasing the last state machine of the block allocated by a
+ *          core disables all the interrupts of the block for that core.
  *
  * @param[in] block     pointer to the PIO block descriptor
  * @param[in] mask      interrupt mask (combination of PIO_IRQ_* bits)
@@ -1932,6 +1969,9 @@ __STATIC_INLINE void pioSetPinFunctionX(const rp_pio_block_t *block,
  *          @p padbits are cleared. Pass the required pulls explicitly,
  *          e.g. @p RP_PIO_PAD_DEFAULT | @p RP_PIO_PAD_PUE for an
  *          open-drain bus with pull-up.
+ * @pre     The IO_BANK0 and PADS_BANK0 blocks are out of reset, @p palInit()
+ *          releases them. With @p HAL_USE_PAL disabled the application does
+ *          it.
  *
  * @param[in] block     pointer to the PIO block descriptor
  * @param[in] gpio      absolute GPIO pin number
@@ -2171,21 +2211,21 @@ __STATIC_INLINE void pioSmSetPCX(const rp_pio_sm_t *smp, uint32_t addr) {
 
 /**
  * @brief   Sets the clock divider from a target frequency.
- * @details Computes the integer and fractional divider from the current
- *          system clock frequency and the desired PIO clock rate.
+ * @details Same arithmetic and limits as @p pioSmConfigSetFrequencyX().
  * @note    A later clock switch does not update the divider.
  *
  * @param[in] smp       pointer to a rp_pio_sm_t structure
- * @param[in] freq_hz   desired PIO clock frequency in Hz
+ * @param[in] freq_hz   desired PIO clock frequency in Hz, from the system
+ *                      clock divided by 65536 up to the system clock
  *
  * @special
  */
-__STATIC_INLINE void pioSmSetFrequencyX(const rp_pio_sm_t *smp, uint32_t freq_hz) {
-  uint32_t div_fp8 = ((uint64_t)rp_clock_get_hz(RP_CLK_SYS) << 8) / freq_hz;
-  uint32_t int_part = div_fp8 >> 8;
-  uint32_t frac_part = div_fp8 & 0xFFU;
+__STATIC_INLINE void pioSmSetFrequencyX(const rp_pio_sm_t *smp,
+                                        uint32_t freq_hz) {
+  rp_pio_sm_config_t cfg;
 
-  pioSmSetClkdivX(smp, PIO_SM_CLKDIV(int_part, frac_part));
+  pioSmConfigSetFrequencyX(&cfg, freq_hz);
+  pioSmSetClkdivX(smp, cfg.clkdiv);
 }
 
 /**
