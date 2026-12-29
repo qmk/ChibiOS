@@ -19,8 +19,8 @@
 /**
  * @file    RISCV-QINGKE/chcore.h
  * @brief   RISC-V QingKe port macros and structures.
- * @details Port for the WCH QingKe V3B, V3C, V4A and V4C cores and their
- *          PFIC interrupt controller. The core parameters come from the
+ * @details Port for the WCH QingKe V3B, V3C, V3V, V4A and V4C cores and
+ *          their PFIC interrupt controller. The core parameters come from the
  *          @p rvparams.h of the device.
  *          The port has two modes, see @p RISCV_QINGKE_SIMPLIFIED_PRIORITY.
  *          In the compact mode hardware stacking and interrupts nesting are
@@ -715,9 +715,10 @@ static inline bool port_is_isr_context(void) {
  *          the fast class stays enabled.
  * @note    Compact mode: the reference manual asks for a @p fence.i after
  *          masking the interrupts through a CSR. It is used on the cores
- *          that set @p RISCV_QINGKE_MASK_FENCE. On the CH32V205 it is not:
- *          measured with an interrupt swept in single cycle steps across
- *          the instruction, from RAM and from flash, at 8 and at 192MHz, no
+ *          that set @p RISCV_QINGKE_MASK_FENCE. On the CH32V205 and on the
+ *          CH32V407 it is not: measured with an interrupt swept in single
+ *          cycle steps across the instruction, from RAM and from flash, at
+ *          8 and at 192MHz on the first and at 200MHz on the second, no
  *          interrupt is taken after it.
  */
 static inline void port_lock(void) {
