@@ -1329,7 +1329,11 @@ irq_retry:
         (otg_isoc_out_pending(usbp) == 0U)) {
       otgp->GINTMSK &= ~GINTMSK_SOFM;
     }
-    if (usbp->state == USB_SUSPENDED) {
+    /* A SOF is a resume only if the core has left the suspend state. The flag
+       of the last SOF before the suspend can still be latched, it is served
+       when the suspend handling unmasks the SOF interrupt.*/
+    if ((usbp->state == USB_SUSPENDED) &&
+        ((otgp->DSTS & DSTS_SUSPSTS) == 0U)) {
       /* Set to zero to un-gate the USB core clocks.*/
       otgp->PCGCCTL &= ~(PCGCCTL_STPPCLK | PCGCCTL_GATEHCLK);
 
