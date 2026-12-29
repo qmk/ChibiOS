@@ -160,8 +160,10 @@ static void uart_start(UARTDriver *uartp) {
   uartp->uart->UARTIFLS  = cfgp->UARTIFLS;
   uartp->uart->UARTDMACR = cfgp->UARTDMACR;
 
-  /* Clearing pending interrupts.*/
+  /* Clearing pending interrupts and the overrun condition, see
+     uart_lld_serve_interrupt().*/
   uartp->uart->UARTICR   = uartp->uart->UARTRIS;
+  uartp->uart->UARTRSR   = 0U;
 
   /* Enable RX, timeout, and error interrupts. TX interrupt is enabled
      on demand by uart_lld_start_send().*/
@@ -441,6 +443,16 @@ void uart_lld_serve_interrupt(UARTDriver *uartp) {
   /* Clearing all pending interrupts.*/
   uartp->uart->UARTICR = mis;
 
+  /* The overrun condition is also held in UARTRSR.OE, which is cleared by
+     a write to UARTECR, an alias of UARTRSR. On the RP2040 and the RP2350
+     it has been observed that UARTICR does not clear it and that no other
+     overrun interrupt is raised while it is set.  UARTICR is written
+     first, in the opposite order an overrun happening between the two
+     writes would have its flag cleared leaving UARTRSR.OE set.*/
+  if ((mis & UART_UARTMIS_OEMIS) != 0U) {
+    uartp->uart->UARTRSR = 0U;
+  }
+
   /* Error interrupts.*/
   if ((mis & (UART_UARTMIS_OEMIS | UART_UARTMIS_BEMIS |
               UART_UARTMIS_PEMIS | UART_UARTMIS_FEMIS)) != 0U) {
@@ -506,8 +518,14 @@ void uart_lld_serve_interrupt(UARTDriver *uartp) {
     }
   }
 
-  /* RX FIFO interrupt or receive timeout — drain available data.*/
-  if ((mis & (UART_UARTMIS_RXMIS | UART_UARTMIS_RTMIS)) != 0U) {
+  /* RX FIFO interrupt or receive timeout — drain available data.  Also
+     done on overrun: the RX FIFO is full and can have been left full by a
+     completed receive operation, no RX FIFO interrupt follows then and
+     each other lost character would raise an overrun interrupt.  Without
+     an active receive operation the data goes to the character callback,
+     or is discarded, as on the other two interrupts.*/
+  if ((mis & (UART_UARTMIS_RXMIS | UART_UARTMIS_RTMIS |
+              UART_UARTMIS_OEMIS)) != 0U) {
 
     while ((uartp->uart->UARTFR & UART_UARTFR_RXFE) == 0U) {
       uint16_t c = (uint16_t)(uartp->uart->UARTDR & 0xFFU);
