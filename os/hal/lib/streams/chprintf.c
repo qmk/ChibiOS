@@ -28,58 +28,74 @@
  * @{
  */
 
+#include <limits.h>
+
 #include "hal.h"
 #include "chprintf.h"
 #include "memstreams.h"
 
-#define MAX_FILLER 11
+/* Maximum number of octal digits, excluding the sign.*/
+#define LONG_DIGITS ((sizeof(unsigned long) * CHAR_BIT + 2U) / 3U)
+#define LONGLONG_DIGITS 22U
 #define FLOAT_PRECISION 9
 
-static char *long_to_string_with_divisor(char *p,
-                                         long num,
-                                         unsigned radix,
-                                         long divisor) {
-  int i;
-  char *q;
-  long l, ll;
+static char digit_to_char(unsigned digit) {
 
-  l = num;
-  if (divisor == 0) {
-    ll = num;
-  } else {
-    ll = divisor;
+  return (char)(digit < 10U ? '0' + digit : 'A' + digit - 10U);
+}
+
+/* Write digits backwards and return the start of the number. A nonzero
+   divisor specifies the digit count for the fractional part of a float.*/
+static char *ch_ultoa(char *p, unsigned long num, unsigned radix,
+                      unsigned long divisor) {
+
+  if (divisor == 0UL) {
+    divisor = num;
   }
-
-  q = p + MAX_FILLER;
   do {
-    i = (int)(l % radix);
-    i += '0';
-    if (i > '9') {
-      i += 'A' - '0' - 10;
-    }
-    *--q = i;
-    l /= radix;
-  } while ((ll /= radix) != 0);
-
-  i = (int)(p + MAX_FILLER - q);
-  do
-    *p++ = *q++;
-  while (--i);
+    *--p = digit_to_char((unsigned)(num % radix));
+    num /= radix;
+  } while ((divisor /= radix) != 0UL);
 
   return p;
 }
 
-static char *ch_ltoa(char *p, long num, unsigned radix) {
+#if CHPRINTF_USE_LONGLONG
+static char *ch_ulltoa(char *p, unsigned long long num, unsigned radix) {
+  uint16_t parts[4] = {
+    (uint16_t)(num >> 48), (uint16_t)(num >> 32),
+    (uint16_t)(num >> 16), (uint16_t)num
+  };
+  unsigned first = 0U;
 
-  return long_to_string_with_divisor(p, num, radix, 0);
+  /* Divide the four words from most to least significant. The remainder
+     is less than the radix, so each division fits in 32 bits.*/
+  do {
+    uint32_t rem = 0U;
+    unsigned i;
+
+    for (i = first; i < 4U; i++) {
+      uint32_t value = (rem << 16) | parts[i];
+
+      parts[i] = (uint16_t)(value / radix);
+      rem = value % radix;
+    }
+    *--p = digit_to_char((unsigned)rem);
+    while ((first < 4U) && (parts[first] == 0U)) {
+      first++;
+    }
+  } while (first < 4U);
+
+  return p;
 }
+#endif
 
 #if CHPRINTF_USE_FLOAT
 static char *ftoa(char *p, double num, unsigned long precision) {
   static const long chpow10[FLOAT_PRECISION] = {
     10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000
   };
-  long l;
+  long l, fraction;
 
   if ((precision == 0) || (precision > FLOAT_PRECISION)) {
     precision = FLOAT_PRECISION;
@@ -87,11 +103,11 @@ static char *ftoa(char *p, double num, unsigned long precision) {
   precision = chpow10[precision - 1];
 
   l = (long)num;
-  p = long_to_string_with_divisor(p, l, 10, 0);
-  *p++ = '.';
-  l = (long)((num - l) * precision);
+  fraction = (long)((num - l) * precision);
+  p = ch_ultoa(p, (unsigned long)fraction, 10U, precision / 10U);
+  *--p = '.';
 
-  return long_to_string_with_divisor(p, l, 10, precision / 10);
+  return ch_ultoa(p, (unsigned long)l, 10U, 0UL);
 }
 #endif
 
@@ -123,19 +139,22 @@ static void write_block(BaseSequentialStream *chp, const char *bp, size_t n) {
  * @brief   System formatted output function.
  * @details This function implements a minimal @p vprintf()-like functionality
  *          with output on a @p BaseSequentialStream.
- *          The general parameters format is: %[-][width|*][.precision|*][l|L]p.
+ *          The general format is %[-][+][0][width|*][.precision|.*][l|L|ll]p.
  *          The following parameter types (p) are supported:
  *          - <b>x</b> hexadecimal integer.
  *          - <b>X</b> hexadecimal long.
  *          - <b>o</b> octal integer.
  *          - <b>O</b> octal long.
- *          - <b>d</b> decimal signed integer.
- *          - <b>D</b> decimal signed long.
+ *          - <b>d</b>, <b>i</b> decimal signed integer.
+ *          - <b>D</b>, <b>I</b> decimal signed long.
  *          - <b>u</b> decimal unsigned integer.
  *          - <b>U</b> decimal unsigned long.
  *          - <b>c</b> character.
  *          - <b>s</b> string.
  *          .
+ *          With @p CHPRINTF_USE_LONGLONG enabled, @p %lld and @p %lli take
+ *          a signed long long. @p %llu, @p %llo, @p %llx and @p %llX take
+ *          an unsigned long long. Both hexadecimal forms use uppercase digits.
  *
  * @param[in] chp       pointer to a @p BaseSequentialStream implementing object
  * @param[in] fmt       formatting string
@@ -149,13 +168,15 @@ int chvprintf(BaseSequentialStream *chp, const char *fmt, va_list ap) {
   char *p, *s, c, filler;
   int i, precision, width;
   int n = 0;
-  bool is_long, left_align, do_sign;
-  long l;
+  enum { LEN_INT, LEN_LONG, LEN_LONGLONG } length;
+  bool left_align, do_sign, negative;
 #if CHPRINTF_USE_FLOAT
   float f;
-  char tmpbuf[2*MAX_FILLER + 1];
+  char tmpbuf[2U * LONG_DIGITS + 1U];
+#elif CHPRINTF_USE_LONGLONG
+  char tmpbuf[LONGLONG_DIGITS + 1U];
 #else
-  char tmpbuf[MAX_FILLER + 1];
+  char tmpbuf[LONG_DIGITS + 1U];
 #endif
 
   while (true) {
@@ -178,8 +199,9 @@ int chvprintf(BaseSequentialStream *chp, const char *fmt, va_list ap) {
     }
     fmt++;
 
-    p = tmpbuf;
-    s = tmpbuf;
+    /* Assemble conversions backwards in the range [s, p).*/
+    p = tmpbuf + sizeof tmpbuf;
+    s = p;
 
     /* Alignment mode.*/
     left_align = false;
@@ -248,23 +270,29 @@ int chvprintf(BaseSequentialStream *chp, const char *fmt, va_list ap) {
       }
     }
 
-    /* Long modifier.*/
-    if (c == 'l' || c == 'L') {
-      is_long = true;
+    /* Uppercase conversions imply long unless a length was specified.*/
+    if ((c == 'l') || (c == 'L')) {
+      length = LEN_LONG;
+#if CHPRINTF_USE_LONGLONG
+      if ((c == 'l') && (*fmt == 'l')) {
+        length = LEN_LONGLONG;
+        fmt++;
+      }
+#endif
       c = *fmt++;
       if (c == 0) {
         return n;
       }
     }
     else {
-      is_long = (c >= 'A') && (c <= 'Z');
+      length = ((c >= 'A') && (c <= 'Z')) ? LEN_LONG : LEN_INT;
     }
 
     /* Command decoding.*/
     switch (c) {
     case 'c':
       filler = ' ';
-      *p++ = va_arg(ap, int);
+      *--s = (char)va_arg(ap, int);
       break;
     case 's':
       filler = ' ';
@@ -281,37 +309,39 @@ int chvprintf(BaseSequentialStream *chp, const char *fmt, va_list ap) {
     case 'd':
     case 'I':
     case 'i':
-      if (is_long) {
-        l = va_arg(ap, long);
-      }
-      else {
-        l = va_arg(ap, int);
-      }
-      if (l < 0) {
-        *p++ = '-';
-        l = -l;
+      /* Negate in the unsigned type so the minimum value is representable.*/
+#if CHPRINTF_USE_LONGLONG
+      if (length == LEN_LONGLONG) {
+        long long value = va_arg(ap, long long);
+        unsigned long long magnitude = (unsigned long long)value;
+
+        negative = value < 0;
+        s = ch_ulltoa(p, negative ? 0ULL - magnitude : magnitude, 10U);
       }
       else
-        if (do_sign) {
-          *p++ = '+';
-        }
-      p = ch_ltoa(p, l, 10);
-      break;
-#if CHPRINTF_USE_FLOAT
-    case 'f':
-      f = (float) va_arg(ap, double);
-      if (f < 0) {
-        *p++ = '-';
-        f = -f;
-      }
-      else {
-        if (do_sign) {
-          *p++ = '+';
-        }
-      }
-      p = ftoa(p, f, precision);
-      break;
 #endif
+      {
+        long value = length == LEN_LONG ? va_arg(ap, long) : va_arg(ap, int);
+        unsigned long magnitude = (unsigned long)value;
+
+        negative = value < 0;
+        s = ch_ultoa(p, negative ? 0UL - magnitude : magnitude, 10U, 0UL);
+      }
+#if CHPRINTF_USE_FLOAT
+      goto signed_common;
+    case 'f':
+      f = (float)va_arg(ap, double);
+      negative = f < 0;
+      s = ftoa(p, negative ? -f : f, precision);
+signed_common:
+#endif
+      if (negative) {
+        *--s = '-';
+      }
+      else if (do_sign) {
+        *--s = '+';
+      }
+      break;
     case 'X':
     case 'x':
     case 'P':
@@ -326,16 +356,21 @@ int chvprintf(BaseSequentialStream *chp, const char *fmt, va_list ap) {
     case 'o':
       c = 8;
 unsigned_common:
-      if (is_long) {
-        l = va_arg(ap, unsigned long);
+#if CHPRINTF_USE_LONGLONG
+      if (length == LEN_LONGLONG) {
+        s = ch_ulltoa(p, va_arg(ap, unsigned long long), c);
+        break;
+      }
+#endif
+      if (length == LEN_LONG) {
+        s = ch_ultoa(p, va_arg(ap, unsigned long), c, 0UL);
       }
       else {
-        l = va_arg(ap, unsigned int);
+        s = ch_ultoa(p, va_arg(ap, unsigned int), c, 0UL);
       }
-      p = ch_ltoa(p, l, c);
       break;
     default:
-      *p++ = c;
+      *--s = c;
       break;
     }
     i = (int)(p - s);
@@ -374,19 +409,7 @@ unsigned_common:
  * @brief   System formatted output function.
  * @details This function implements a minimal @p printf() like functionality
  *          with output on a @p BaseSequentialStream.
- *          The general parameters format is: %[-][width|*][.precision|*][l|L]p.
- *          The following parameter types (p) are supported:
- *          - <b>x</b> hexadecimal integer.
- *          - <b>X</b> hexadecimal long.
- *          - <b>o</b> octal integer.
- *          - <b>O</b> octal long.
- *          - <b>d</b> decimal signed integer.
- *          - <b>D</b> decimal signed long.
- *          - <b>u</b> decimal unsigned integer.
- *          - <b>U</b> decimal unsigned long.
- *          - <b>c</b> character.
- *          - <b>s</b> string.
- *          .
+ *          See @ref chvprintf for the supported format specifiers.
  *
  * @param[in] chp       pointer to a @p BaseSequentialStream implementing object
  * @param[in] fmt       formatting string
@@ -409,19 +432,7 @@ int chprintf(BaseSequentialStream *chp, const char *fmt, ...) {
 /**
  * @brief   System formatted output function.
  * @details This function implements a minimal @p snprintf()-like functionality.
- *          The general parameters format is: %[-][width|*][.precision|*][l|L]p.
- *          The following parameter types (p) are supported:
- *          - <b>x</b> hexadecimal integer.
- *          - <b>X</b> hexadecimal long.
- *          - <b>o</b> octal integer.
- *          - <b>O</b> octal long.
- *          - <b>d</b> decimal signed integer.
- *          - <b>D</b> decimal signed long.
- *          - <b>u</b> decimal unsigned integer.
- *          - <b>U</b> decimal unsigned long.
- *          - <b>c</b> character.
- *          - <b>s</b> string.
- *          .
+ *          See @ref chvprintf for the supported format specifiers.
  * @post    @p str is NUL-terminated, unless @p size is 0.
  *
  * @param[in] str       pointer to a buffer
@@ -449,19 +460,7 @@ int chsnprintf(char *str, size_t size, const char *fmt, ...) {
 /**
  * @brief   System formatted output function.
  * @details This function implements a minimal @p vsnprintf()-like functionality.
- *          The general parameters format is: %[-][width|*][.precision|*][l|L]p.
- *          The following parameter types (p) are supported:
- *          - <b>x</b> hexadecimal integer.
- *          - <b>X</b> hexadecimal long.
- *          - <b>o</b> octal integer.
- *          - <b>O</b> octal long.
- *          - <b>d</b> decimal signed integer.
- *          - <b>D</b> decimal signed long.
- *          - <b>u</b> decimal unsigned integer.
- *          - <b>U</b> decimal unsigned long.
- *          - <b>c</b> character.
- *          - <b>s</b> string.
- *          .
+ *          See @ref chvprintf for the supported format specifiers.
  * @post    @p str is NUL-terminated, unless @p size is 0.
  *
  * @param[in] str       pointer to a buffer

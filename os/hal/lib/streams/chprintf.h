@@ -36,6 +36,13 @@
 #define CHPRINTF_USE_FLOAT          FALSE
 #endif
 
+/**
+ * @brief   Long long integer support using the @p ll modifier.
+ */
+#if !defined(CHPRINTF_USE_LONGLONG) || defined(__DOXYGEN__)
+#define CHPRINTF_USE_LONGLONG       FALSE
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
