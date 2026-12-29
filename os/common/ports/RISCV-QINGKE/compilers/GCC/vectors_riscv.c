@@ -19,7 +19,7 @@
 /**
  * @file    RISCV-QINGKE/compilers/GCC/vectors_riscv.c
  * @brief   Software vector table for the QingKe PFIC.
- * @details 71 weak VectorXX symbols (ARM NVIC naming for HAL compatibility,
+ * @details 90 weak VectorXX symbols (ARM NVIC naming for HAL compatibility,
  *          XX is four times the interrupt number in hexadecimal) and the
  *          dispatch table used by the common interrupt entry
  *          @p __port_irq_entry in chcoreasm.S.
@@ -48,7 +48,8 @@
 /* The table below ends at one of the vector counts of the supported
    devices.*/
 #if (RISCV_NUM_INTERRUPTS != 36) && (RISCV_NUM_INTERRUPTS != 40) &&         \
-    (RISCV_NUM_INTERRUPTS != 55) && (RISCV_NUM_INTERRUPTS != 85)
+    (RISCV_NUM_INTERRUPTS != 55) && (RISCV_NUM_INTERRUPTS != 85) &&         \
+    (RISCV_NUM_INTERRUPTS != 104)
 #error "unsupported RISCV_NUM_INTERRUPTS value"
 #endif
 
@@ -146,6 +147,25 @@ void _unhandled_irq(void) {
 /* IRQ 82 */ void Vector148(void) __attribute__((weak, alias("_unhandled_irq")));
 /* IRQ 83 */ void Vector14C(void) __attribute__((weak, alias("_unhandled_irq")));
 /* IRQ 84 */ void Vector150(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 85 */ void Vector154(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 86 */ void Vector158(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 87 */ void Vector15C(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 88 */ void Vector160(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 89 */ void Vector164(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 90 */ void Vector168(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 91 */ void Vector16C(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 92 */ void Vector170(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 93 */ void Vector174(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 94 */ void Vector178(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 95 */ void Vector17C(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 96 */ void Vector180(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 97 */ void Vector184(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 98 */ void Vector188(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 99 */ void Vector18C(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 100 */ void Vector190(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 101 */ void Vector194(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 102 */ void Vector198(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 103 */ void Vector19C(void) __attribute__((weak, alias("_unhandled_irq")));
 
 /*===========================================================================*/
 /* Software vector table.                                                    */
@@ -191,6 +211,13 @@ void (* const _irq_vectors[RISCV_NUM_INTERRUPTS])(void) = {
   Vector130,      Vector134,      Vector138,      Vector13C,       /* 76-79 */
   Vector140,      Vector144,      Vector148,      Vector14C,       /* 80-83 */
   Vector150,                                                       /*    84 */
+#if RISCV_NUM_INTERRUPTS > 85
+  Vector154,      Vector158,      Vector15C,                       /* 85-87 */
+  Vector160,      Vector164,      Vector168,      Vector16C,       /* 88-91 */
+  Vector170,      Vector174,      Vector178,      Vector17C,       /* 92-95 */
+  Vector180,      Vector184,      Vector188,      Vector18C,       /* 96-99 */
+  Vector190,      Vector194,      Vector198,      Vector19C,       /* 100-103 */
+#endif
 #endif
 #endif
 #endif
