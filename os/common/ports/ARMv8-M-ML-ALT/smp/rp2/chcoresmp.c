@@ -36,6 +36,11 @@
 /* Module local definitions.                                                 */
 /*===========================================================================*/
 
+/**
+ * @brief   EXTEXCLALL bit of the Cortex-M33 ACTLR register.
+ */
+#define PORT_ACTLR_EXTEXCLALL               (1U << 29)
+
 /*===========================================================================*/
 /* Module exported variables.                                                */
 /*===========================================================================*/
@@ -499,6 +504,16 @@ void __port_smp_notify_panic(void) {
  *          @p chSysUnlock() in the instance startup path. The FIFO
  *          interrupt of this core is left pending; its first service, at
  *          that unlock, publishes the flash-lockout readiness of the core.
+ * @note    When both cores have executed this function, the LDREX and STREX
+ *          instructions and the C atomic operations using them also work
+ *          between the cores, but only on variables in the main SRAM. In
+ *          other memories, PSRAM for example, the STREX writes the memory but
+ *          always reports a failure, also when a single core uses the
+ *          variable: an atomic addition never ends, a compare and exchange
+ *          fails after having changed the variable. An application needing
+ *          the monitor inside the core there can clear ACTLR.EXTEXCLALL on
+ *          each core after its initialization and make the SRAM shared by
+ *          the cores shareable using the MPU.
  * @note    Do not disable the FIFO interrupt or clear its pending state
  *          before the startup unlock. Code which reconfigures it in that
  *          window must pend it again.
@@ -506,6 +521,14 @@ void __port_smp_notify_panic(void) {
  * @param[in, out] oip  pointer to the @p os_instance_t structure
  */
 void __port_smp_init(os_instance_t *oip) {
+
+  /* Exclusive accesses are sent to the RP2350 global exclusive monitor. By
+     default those to non-shareable memory, which is all the SRAM without an
+     MPU region making it shareable, only use the monitor inside the core and
+     are not exclusive between the cores. Each core has its own register.*/
+  SCnSCB->ACTLR |= PORT_ACTLR_EXTEXCLALL;
+  __DSB();
+  __ISB();
 
   /* Entering the initial global I-Lock state.*/
   port_spinlock_take();
