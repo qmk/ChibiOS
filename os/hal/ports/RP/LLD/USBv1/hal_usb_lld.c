@@ -498,17 +498,33 @@ static uint32_t usb_prepare_out_ep_buffer(USBDriver *usbp, usbep_t ep, uint8_t b
 }
 
 /**
+ * @brief   Selects the buffering mode of the endpoint zero.
+ * @details The mode bits of the endpoint zero are in SIE_CTRL together with the
+ *          pull-up control. Only the mode bits are touched, through the atomic
+ *          aliases, so a @p usbDisconnectBus() preempting this function is
+ *          never undone.
+ * @note    To be called before the buffer is handed over, with no other buffer
+ *          of the endpoint zero armed: both directions share these bits. The
+ *          new interrupt mode is enabled before the old one is disabled, one
+ *          of the two is always enabled.
+ */
+static void usb_ep0_set_double_buffered(bool enable) {
+
+  if (enable) {
+    USB->SET.SIECTRL = USB_EP_BUFFER_DOUBLE | USB_EP_BUFFER_IRQ_DOUBLE_EN;
+    USB->CLR.SIECTRL = USB_EP_BUFFER_IRQ_EN;
+  }
+  else {
+    USB->SET.SIECTRL = USB_EP_BUFFER_IRQ_EN;
+    USB->CLR.SIECTRL = USB_EP_BUFFER_DOUBLE | USB_EP_BUFFER_IRQ_DOUBLE_EN;
+  }
+}
+
+/**
  * @brief   Prepare for receiving data from host.
  */
 static void usb_prepare_out_ep(USBDriver *usbp, usbep_t ep) {
   uint32_t buf_ctrl;
-  uint32_t ep_ctrl;
-
-  if (ep == 0) {
-    ep_ctrl = USB->SIECTRL;
-  } else {
-    ep_ctrl = EP_CTRL(ep).OUT;
-  }
 
   /* Fill first buffer */
   buf_ctrl = usb_prepare_out_ep_buffer(usbp, ep, 0);
@@ -519,12 +535,13 @@ static void usb_prepare_out_ep(USBDriver *usbp, usbep_t ep) {
 
   /* To avoid short packet, we use single buffered here. */
   /* Single buffered */
-  ep_ctrl &= ~(USB_EP_BUFFER_DOUBLE | USB_EP_BUFFER_IRQ_DOUBLE_EN);
-  ep_ctrl |= USB_EP_BUFFER_IRQ_EN;
-
   if (ep == 0) {
-    USB->SIECTRL = ep_ctrl;
+    usb_ep0_set_double_buffered(false);
   } else {
+    uint32_t ep_ctrl = EP_CTRL(ep).OUT;
+
+    ep_ctrl &= ~(USB_EP_BUFFER_DOUBLE | USB_EP_BUFFER_IRQ_DOUBLE_EN);
+    ep_ctrl |= USB_EP_BUFFER_IRQ_EN;
     EP_CTRL(ep).OUT = ep_ctrl;
   }
 
@@ -580,14 +597,7 @@ static uint32_t usb_prepare_in_ep_buffer(USBDriver *usbp, usbep_t ep, uint8_t bu
  */
 static void usb_prepare_in_ep(USBDriver *usbp, usbep_t ep) {
   uint32_t buf_ctrl;
-  uint32_t ep_ctrl;
   USBInEndpointState *iesp = usbp->epc[ep]->in_state;
-
-  if (ep == 0) {
-    ep_ctrl = USB->SIECTRL;
-  } else {
-    ep_ctrl = EP_CTRL(ep).IN;
-  }
 
   /* Fill first buffer */
   buf_ctrl = usb_prepare_in_ep_buffer(usbp, ep, 0);
@@ -617,19 +627,20 @@ static void usb_prepare_in_ep(USBDriver *usbp, usbep_t ep) {
                 USB_BUFFER_DOUBLE_BUFFER_OFFSET_Pos;
   }
 
-  if (buf_ctrl & USB_BUFFER_BUFFER1_AVAILABLE) {
-    /* Double buffered */
-    ep_ctrl &= ~USB_EP_BUFFER_IRQ_EN;
-    ep_ctrl |= USB_EP_BUFFER_DOUBLE | USB_EP_BUFFER_IRQ_DOUBLE_EN;
-  } else {
-    /* Single buffered */
-    ep_ctrl &= ~(USB_EP_BUFFER_DOUBLE | USB_EP_BUFFER_IRQ_DOUBLE_EN);
-    ep_ctrl |= USB_EP_BUFFER_IRQ_EN;
-  }
-
   if (ep == 0) {
-    USB->SIECTRL = ep_ctrl;
+    usb_ep0_set_double_buffered((buf_ctrl & USB_BUFFER_BUFFER1_AVAILABLE) != 0U);
   } else {
+    uint32_t ep_ctrl = EP_CTRL(ep).IN;
+
+    if (buf_ctrl & USB_BUFFER_BUFFER1_AVAILABLE) {
+      /* Double buffered */
+      ep_ctrl &= ~USB_EP_BUFFER_IRQ_EN;
+      ep_ctrl |= USB_EP_BUFFER_DOUBLE | USB_EP_BUFFER_IRQ_DOUBLE_EN;
+    } else {
+      /* Single buffered */
+      ep_ctrl &= ~(USB_EP_BUFFER_DOUBLE | USB_EP_BUFFER_IRQ_DOUBLE_EN);
+      ep_ctrl |= USB_EP_BUFFER_IRQ_EN;
+    }
     EP_CTRL(ep).IN = ep_ctrl;
   }
 
