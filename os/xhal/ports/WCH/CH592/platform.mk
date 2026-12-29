@@ -13,15 +13,15 @@ PLATFORMINC := $(CHIBIOS)/os/common/ext/WCH/CH592 \
 ifeq ($(USE_SMART_BUILD),yes)
 
 # Configuration files directory
-ifeq ($(HALCONFDIR),)
+ifeq ($(XHALCONFDIR),)
   ifeq ($(CONFDIR),)
-    HALCONFDIR = .
+    XHALCONFDIR = .
   else
-    HALCONFDIR := $(CONFDIR)
+    XHALCONFDIR := $(CONFDIR)
   endif
 endif
 
-HALCONF := $(strip $(shell grep -E "\#define" $(HALCONFDIR)/xhalconf.h))
+HALCONF := $(strip $(shell grep -E "\#define" $(XHALCONFDIR)/xhalconf.h))
 endif
 
 # Drivers compatible with the platform.

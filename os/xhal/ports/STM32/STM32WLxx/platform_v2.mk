@@ -11,15 +11,15 @@ PLATFORMINC := $(CHIBIOS)/os/xhal/ports/common/ARMCMx \
 ifeq ($(USE_SMART_BUILD),yes)
 
 # Configuration files directory
-ifeq ($(HALCONFDIR),)
+ifeq ($(XHALCONFDIR),)
   ifeq ($(CONFDIR),)
-    HALCONFDIR = .
+    XHALCONFDIR = .
   else
-    HALCONFDIR := $(CONFDIR)
+    XHALCONFDIR := $(CONFDIR)
   endif
 endif
 
-HALCONF := $(strip $(shell cat $(HALCONFDIR)/xhalconf.h | egrep -e "\#define"))
+HALCONF := $(strip $(shell cat $(XHALCONFDIR)/xhalconf.h | egrep -e "\#define"))
 
 else
 endif
