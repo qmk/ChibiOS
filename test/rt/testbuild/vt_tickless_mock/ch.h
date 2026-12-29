@@ -180,6 +180,9 @@ static inline void chVTResetI(virtual_timer_t *vtp) {
   if (chVTIsArmedI(vtp)) {
     chVTDoResetI(vtp);
   }
+  else {
+    vtp->reload = (sysinterval_t)0;
+  }
 }
 
 static inline void chVTSetI(virtual_timer_t *vtp, sysinterval_t delay,

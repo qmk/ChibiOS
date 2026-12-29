@@ -487,6 +487,39 @@ static void test_continuous_rearm_reset(void) {
   expect(ctx.callbacks == 1U, "rearm-reset timer dispatched again");
 }
 
+static void transition_reset_cb(virtual_timer_t *vtp, void *par) {
+  transition_context_t *ctx = par;
+
+  ctx->callbacks++;
+  expect(!chVTIsArmedI(vtp), "callback-active timer armed");
+  chVTResetI(vtp);
+}
+
+static void test_continuous_callback_reset(void) {
+  transition_context_t ctx;
+  virtual_timer_t timer;
+
+  reset_fixture();
+  chVTObjectInit(&timer);
+  ctx.callbacks = 0U;
+
+  chVTDoSetContinuousI(&timer, (sysinterval_t)10,
+                       transition_reset_cb, &ctx);
+  test_time = (systime_t)10;
+  chVTDoTickI();
+
+  expect(ctx.callbacks == 1U, "callback-reset callback count");
+  expect(!chVTIsArmedI(&timer), "callback-reset timer armed");
+  expect(timer.reload == (sysinterval_t)0, "callback-reset reload retained");
+  expect(timer.owner == NULL, "callback-reset owner not released");
+  expect(!test_alarm_active, "callback-reset alarm active");
+
+  test_time = (systime_t)30;
+  chVTDoTickI();
+
+  expect(ctx.callbacks == 1U, "callback-reset timer dispatched again");
+}
+
 static void transition_set_reload_cb(virtual_timer_t *vtp, void *par) {
   transition_context_t *ctx = par;
 
@@ -673,6 +706,7 @@ int main(void) {
   run_oneshot_rearm_test(true);
   test_continuous_rearm();
   test_continuous_rearm_reset();
+  test_continuous_callback_reset();
   test_oneshot_to_continuous();
   test_callback_replaced_base();
   test_empty_list_overrun();

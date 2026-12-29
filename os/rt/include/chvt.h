@@ -330,8 +330,14 @@ static inline bool chVTIsArmed(const virtual_timer_t *vtp) {
 
 /**
  * @brief   Disables a Virtual Timer.
- * @note    The timer is first checked and disabled only if armed.
- * @note    Resetting an armed timer also clears its reload interval.
+ * @note    The timer is removed from the timers list only if armed.
+ * @note    The reload interval is always cleared, a continuous timer being
+ *          reset while its callback is active, when it is not armed, is
+ *          not reloaded after the callback returns, unless the callback
+ *          subsequently sets a new reload interval or rearms the timer.
+ * @note    A callback already active is not aborted. The timer object is
+ *          still accessed after the callback returns, it must remain valid
+ *          until the processing of the timer interrupt is complete.
  * @note    An armed or callback-active timer may only be reset from its
  *          owning OS instance.
  * @pre     The timer must have been initialized using @p chVTObjectInit()
@@ -351,12 +357,22 @@ static inline void chVTResetI(virtual_timer_t *vtp) {
   if (chVTIsArmedI(vtp)) {
     chVTDoResetI(vtp);
   }
+  else {
+    /* The callback could be active, canceling the automatic reload.*/
+    vtp->reload = (sysinterval_t)0;
+  }
 }
 
 /**
  * @brief   Disables a Virtual Timer.
- * @note    The timer is first checked and disabled only if armed.
- * @note    Resetting an armed timer also clears its reload interval.
+ * @note    The timer is removed from the timers list only if armed.
+ * @note    The reload interval is always cleared, a continuous timer being
+ *          reset while its callback is active, when it is not armed, is
+ *          not reloaded after the callback returns, unless the callback
+ *          subsequently sets a new reload interval or rearms the timer.
+ * @note    A callback already active is not aborted. The timer object is
+ *          still accessed after the callback returns, it must remain valid
+ *          until the processing of the timer interrupt is complete.
  * @note    An armed or callback-active timer may only be reset from its
  *          owning OS instance.
  * @pre     The timer must have been initialized using @p chVTObjectInit()

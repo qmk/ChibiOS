@@ -7040,6 +7040,16 @@ static void vt_continuous_rearm_reset_cb(virtual_timer_t *vtp, void *param) {
   chSysUnlockFromISR();
 }
 
+static void vt_continuous_reset_cb(virtual_timer_t *vtp, void *param) {
+
+  (void)param;
+
+  vt_counter++;
+  chSysLockFromISR();
+  chVTResetI(vtp);
+  chSysUnlockFromISR();
+}
+
 static void vt_oneshot_count_cb(virtual_timer_t *vtp, void *param) {
 
   (void)vtp;
@@ -8023,6 +8033,30 @@ count = vt_counter;
 test_assert(!armed, "converted one-shot still armed");
 test_assert(reload == (sysinterval_t)0, "converted reload not cleared");
 test_assert(count == 2U, "converted one-shot callback count");]]></value>
+              </code>
+            </step>
+            <step>
+              <description>
+                <value>The continuous callback resets its own timer, not armed
+                  at that time, without rearming it. The timer is verified to
+                  fire exactly once and remain disarmed.</value>
+              </description>
+              <tags>
+                <value />
+              </tags>
+              <code>
+                <value><![CDATA[vt_counter = 0;
+chVTSetContinuous(&vt2, TIME_MS2I(10), vt_continuous_reset_cb, NULL);
+chThdSleepMilliseconds(50);
+chSysLock();
+armed = chVTIsArmedI(&vt2);
+reload = chVTGetReloadIntervalX(&vt2);
+chSysUnlock();
+count = vt_counter;
+
+test_assert(!armed, "callback-reset timer still armed");
+test_assert(reload == (sysinterval_t)0, "callback-reset reload not cleared");
+test_assert(count == 1U, "callback-reset timer reloaded");]]></value>
               </code>
             </step>
           </steps>

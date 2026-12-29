@@ -432,7 +432,7 @@ void sb_fastc_vrq_reset_alarm(sb_class_t *sbp, struct port_extctx *ectxp) {
   (void)ectxp;
 
   /* IRQ-like fastcall: disarming a virtual timer is a non-blocking I-class
-     operation. chVTResetI() is a no-op if the timer is not armed.*/
+     operation. chVTResetI() can be called also if the timer is not armed.*/
   CH_IRQ_PROLOGUE();
   chSysLockFromISR();
   chVTResetI(&sbp->vrq.alarm_vt);
