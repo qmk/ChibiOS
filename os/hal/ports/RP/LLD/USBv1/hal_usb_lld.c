@@ -55,6 +55,19 @@
 #define USB_PUBLISH_NOP   "nop\n\t"
 #endif
 
+/**
+ * @brief   Tells if the endpoint abort can be used.
+ * @details RP2040-E2 makes it unusable on RP2040B0 and RP2040B1, it is fixed
+ *          in RP2040B2.
+ */
+#if defined(RP2350) || defined(__DOXYGEN__)
+#define USB_ABORT_IS_USABLE()   true
+#else
+#define USB_ABORT_IS_USABLE()                                               \
+  ((SYSINFO->CHIPID & SYSINFO_CHIPID_REVISION_Msk) >=                       \
+   SYSINFO_CHIPID_REVISION_B2)
+#endif
+
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
@@ -258,10 +271,10 @@ static uint16_t usb_buffer_next_offset(USBDriver *usbp, uint16_t size, bool is_d
  *          of endpoint zero.
  * @note    The buffer controls can be modified safely only after the
  *          controller has acknowledged the abort of the endpoint, as in
- *          @p usb_lld_disable_endpoints(). The abort is not used on
- *          RP2040, where RP2040-E2 makes it unusable on RP2040B0 and
- *          RP2040B1: there the buffer controls are cleared without the
- *          acknowledge.
+ *          @p usb_lld_disable_endpoints(). This function does
+ *          not use the abort on any RP2040, RP2040-E2 makes it unusable on
+ *          RP2040B0 and RP2040B1: there the buffer controls are cleared
+ *          without the acknowledge.
  * @note    No completion is expected on endpoint zero from here until the
  *          upper layer starts the next transfer: the callers clear the
  *          armed flags of endpoint zero, @p reset_ep0() directly and
@@ -341,7 +354,7 @@ static void reset_ep0(USBDriver *usbp) {
  *          that has not been used gives back its PID.
  * @note    The endpoints keep their configuration and their halt
  *          condition, they answer NAK until a transfer is started again.
- * @note    The abort is not used on RP2040, see
+ * @note    The abort is not used here on RP2040, see
  *          @p usb_revoke_ep0_buffers(). The bus is idle when a suspend is
  *          detected, no transaction is in progress.
  *
@@ -625,6 +638,131 @@ static void usb_prepare_in_ep(USBDriver *usbp, usbep_t ep) {
 #endif
 
   usb_buffer_control_publish(&BUF_CTRL(ep).IN, buf_ctrl);
+}
+
+/**
+ * @brief   Takes back the buffers of an endpoint direction.
+ * @details The buffers that the controller has not used are taken back. If
+ *          there is none then no transfer is in progress or its completion
+ *          is pending: the stall is removed and the received length, needed
+ *          to serve the completion, is left in the buffer control. The same
+ *          is done when the buffers are left to the controller.
+ * @note    A transaction can be in progress, a host can clear the halt of an
+ *          endpoint that is in use. The endpoint is aborted and the
+ *          acknowledge is waited for, for a bounded time: if it does not come
+ *          the buffers are not taken back.
+ * @note    The abort is unusable on RP2040B0 and RP2040B1, see RP2040-E2.
+ *          There the controller samples AVAILABLE at the token and writes its
+ *          half of the word at the end of the transaction, inverting FULL:
+ *          with AVAILABLE removed no other transaction can start, and after
+ *          the time of the longest one FULL tells if the buffer has been
+ *          used. The wait is done with the system locked, about 100 us unless
+ *          a transaction completes before.
+ * @note    On RP2040B0 and RP2040B1 a transaction can also end between the
+ *          load and the store of the byte with AVAILABLE, the store puts FULL
+ *          back then. It is seen in BUFF_STATUS, except for the first buffer
+ *          of a pair, which does not set it: that packet is sent twice. The
+ *          load and the store are kept next to each other for this reason.
+ * @note    The caller holds the system lock. On RP2040 the RP2040-E15
+ *          workaround can add up to 200 us to it when a bulk IN buffer is
+ *          handed over again.
+ * @note    The buffers of an isochronous endpoint are left to the
+ *          controller, there is no data toggle to restart.
+ *
+ * @param[in] epcp      pointer to the endpoint configuration
+ * @param[in,out] bcp   pointer to the buffer control register
+ * @param[in] mask      bit of the endpoint direction in the ABORT, ABORTDONE
+ *                      and BUFSTATUS registers
+ * @return              The buffer control word, AVAILABLE is set for the
+ *                      buffers that have been taken back.
+ * @retval 0            if no buffer has been taken back.
+ */
+static uint32_t usb_take_back_buffers(const USBEndpointConfig *epcp,
+                                      volatile uint32_t *bcp, uint32_t mask) {
+  const uint32_t available = USB_BUFFER_BUFFER0_AVAILABLE |
+                             USB_BUFFER_BUFFER1_AVAILABLE;
+  const bool can_abort = USB_ABORT_IS_USABLE();
+  uint32_t word, start;
+
+  word = *bcp;
+  if ((epcp->ep_mode & USB_EP_MODE_TYPE) == USB_EP_MODE_TYPE_ISOC) {
+    word &= ~available;
+  }
+
+  if (((word & available) != 0U) && can_abort) {
+    /* Bounded wait for the acknowledge, see usb_revoke_ep0_buffers(). One
+       left from an abort before must not be taken for it.*/
+    USB->CLR.ABORTDONE = mask;
+    start = TIMER0->TIMERAWL;
+    USB->SET.ABORT = mask;
+    while ((USB->ABORTDONE & mask) == 0U) {
+      if ((uint32_t)(TIMER0->TIMERAWL - start) > 1000U) {
+        break;
+      }
+    }
+
+    /* Without the acknowledge the buffers still belong to the controller,
+       they are left there with the old PID.*/
+    word = (USB->ABORTDONE & mask) != 0U ? *bcp : 0U;
+  }
+#if !defined(RP2350)
+  else if ((word & available) != 0U) {
+    volatile uint8_t *bp = (volatile uint8_t *)bcp;
+    uint32_t used, elapsed, b1, b3;
+
+    /* Only the bytes with AVAILABLE and FULL are written, the low byte of
+       the length belongs to the controller. Buffer 1 goes first: it cannot
+       be started any more when buffer 0 is found available, so that a single
+       transaction can be in progress during the wait.*/
+    b3 = bp[3];
+    bp[3] = (uint8_t)(b3 & ~(USB_BUFFER_BUFFER1_AVAILABLE >> 24));
+    b1 = bp[1];
+    bp[1] = (uint8_t)(b1 & ~(USB_BUFFER_BUFFER0_AVAILABLE >> 8));
+    __DSB();
+
+    /* A transaction of 64 bytes takes about 60 us from the token to the
+       handshake, the time is taken once no other one can start.*/
+    start = TIMER0->TIMERAWL;
+    word = (word & 0x00FF00FFU) | (b1 << 8) | (b3 << 24);
+    do {
+      /* The time is read before the word, which is looked at once more after
+         the end of the wait.*/
+      elapsed = TIMER0->TIMERAWL - start;
+      used = (word ^ *bcp) & (USB_BUFFER_BUFFER0_FULL |
+                              USB_BUFFER_BUFFER1_FULL);
+    } while ((used == 0U) && ((word & available) != 0U) && (elapsed <= 100U));
+    if ((used & USB_BUFFER_BUFFER0_FULL) != 0U) {
+      word &= ~USB_BUFFER_BUFFER0_AVAILABLE;
+    }
+    if ((used & USB_BUFFER_BUFFER1_FULL) != 0U) {
+      word &= ~USB_BUFFER_BUFFER1_AVAILABLE;
+    }
+
+    /* The flag was cleared before the buffers were handed over: if it is
+       set they have all been used.*/
+    if ((USB->BUFSTATUS & mask) != 0U) {
+      word &= ~available;
+    }
+  }
+#endif
+
+  if ((word & available) != 0U) {
+    *bcp = 0U;
+  } else {
+    if ((*bcp & USB_BUFFER_STALL) != 0U) {
+      *bcp &= ~USB_BUFFER_STALL;
+    }
+    word = 0U;
+  }
+  __DSB();
+
+  if (can_abort) {
+    /* Same order as in usb_lld_disable_endpoints().*/
+    USB->CLR.ABORT = mask;
+    USB->CLR.ABORTDONE = mask;
+  }
+
+  return word;
 }
 
 /**
@@ -1141,7 +1279,7 @@ void usb_lld_disable_endpoints(USBDriver *usbp) {
      the point where they are safe to modify. Abort all non-EP0
      endpoints and wait, bounded, for the acknowledge before touching
      the buffer controls. RP2040 has the same registers, the abort is
-     not used there because RP2040-E2 makes it unusable on RP2040B0 and
+     not used here because RP2040-E2 makes it unusable on RP2040B0 and
      RP2040B1, see usb_revoke_ep0_buffers(): its teardown below remains
      best-effort. */
   USB->ABORT = 0xFFFFFFFCU;
@@ -1346,6 +1484,8 @@ void usb_lld_stall_in(USBDriver *usbp, usbep_t ep) {
 
 /**
  * @brief   Brings an OUT endpoint in the active state.
+ * @details The data toggle of the endpoint goes back to DATA0, for a transfer
+ *          in progress too.
  *
  * @param[in] usbp      pointer to the @p USBDriver object
  * @param[in] ep        endpoint number
@@ -1353,21 +1493,44 @@ void usb_lld_stall_in(USBDriver *usbp, usbep_t ep) {
  * @notapi
  */
 void usb_lld_clear_out(USBDriver *usbp, usbep_t ep) {
-    /* The word is shared with the controller, which rewrites it when a
-       transaction ends: an update in place puts the previous contents
-       back, and the buffer with them, if a transaction ends between its
-       load and its store. A host can ask to clear the halt of an endpoint
-       that is not halted while a transfer is in progress, nothing is
-       written then. With the stall set the controller answers STALL and
-       no transaction is expected to end.*/
-    if ((ep > 0) && ((BUF_CTRL(ep).OUT & USB_BUFFER_STALL) != 0U)) {
-        BUF_CTRL(ep).OUT &= ~USB_BUFFER_STALL;
-    }
-    usbp->epc[ep]->out_state->next_pid = 0U;
+  USBOutEndpointState *oesp;
+  uint32_t word = 0U;
+  syssts_t sts;
+
+  /* Invoked also from the setup callback, out of the lock.*/
+  sts = osalSysGetStatusAndLockX();
+
+  /* The endpoints can have been disabled since the request was checked.*/
+  if (usbp->epc[ep] == NULL) {
+    osalSysRestoreStatusX(sts);
+    return;
+  }
+  oesp = usbp->epc[ep]->out_state;
+
+  if (ep > 0U) {
+    /* A buffer handed over before has the old PID, the controller would
+       acknowledge and discard a packet with the other one: it is taken back
+       and handed over again. If the reception has been completed already,
+       and only its service is pending, the next buffer takes the PID from
+       next_pid.*/
+    word = usb_take_back_buffers(usbp->epc[ep], &BUF_CTRL(ep).OUT,
+                                 2U << (ep * 2U));
+  }
+
+  /* The sequence starts again from DATA0.*/
+  oesp->next_pid = 0U;
+
+  if ((word != 0U) && oesp->armed) {
+    usb_prepare_out_ep(usbp, ep);
+  }
+
+  osalSysRestoreStatusX(sts);
 }
 
 /**
  * @brief   Brings an IN endpoint in the active state.
+ * @details The data toggle of the endpoint goes back to DATA0, for a transfer
+ *          in progress too.
  *
  * @param[in] usbp      pointer to the @p USBDriver object
  * @param[in] ep        endpoint number
@@ -1375,12 +1538,47 @@ void usb_lld_clear_out(USBDriver *usbp, usbep_t ep) {
  * @notapi
  */
 void usb_lld_clear_in(USBDriver *usbp, usbep_t ep) {
-    /* Written only when there is a stall to remove, see
-       usb_lld_clear_out().*/
-    if ((ep > 0) && ((BUF_CTRL(ep).IN & USB_BUFFER_STALL) != 0U)) {
-        BUF_CTRL(ep).IN &= ~USB_BUFFER_STALL;
+  USBInEndpointState *iesp;
+  uint32_t word = 0U;
+  size_t n;
+  syssts_t sts;
+
+  /* Invoked also from the setup callback, out of the lock.*/
+  sts = osalSysGetStatusAndLockX();
+
+  /* The endpoints can have been disabled since the request was checked.*/
+  if (usbp->epc[ep] == NULL) {
+    osalSysRestoreStatusX(sts);
+    return;
+  }
+  iesp = usbp->epc[ep]->in_state;
+
+  if (ep > 0U) {
+    /* See usb_lld_clear_out(). The packets not sent yet go back to the
+       transfer, one of a pair can have been sent.*/
+    word = usb_take_back_buffers(usbp->epc[ep], &BUF_CTRL(ep).IN,
+                                 1U << (ep * 2U));
+  }
+
+  /* The sequence starts again from DATA0.*/
+  iesp->next_pid = 0U;
+
+  if ((word != 0U) && iesp->armed) {
+    n = 0U;
+    if ((word & USB_BUFFER_BUFFER0_AVAILABLE) != 0U) {
+      n += (word & USB_BUFFER_BUFFER0_TRANS_LENGTH_Msk) >>
+           USB_BUFFER_BUFFER0_TRANS_LENGTH_Pos;
     }
-    usbp->epc[ep]->in_state->next_pid = 0U;
+    if ((word & USB_BUFFER_BUFFER1_AVAILABLE) != 0U) {
+      n += (word & USB_BUFFER_BUFFER1_TRANS_LENGTH_Msk) >>
+           USB_BUFFER_BUFFER1_TRANS_LENGTH_Pos;
+    }
+    iesp->txlast -= n;
+    iesp->txbuf  -= n;
+    usb_prepare_in_ep(usbp, ep);
+  }
+
+  osalSysRestoreStatusX(sts);
 }
 
 #endif /* HAL_USE_USB == TRUE */

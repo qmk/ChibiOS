@@ -359,6 +359,11 @@ typedef struct {
 } RESETS_TypeDef;
 
 typedef struct {
+  __I  uint32_t         CHIPID;
+  __I  uint32_t         PLATFORM;
+} SYSINFO_TypeDef;
+
+typedef struct {
   __I  uint32_t         CPUID;
   __I  uint32_t         GPIO_IN;
   __I  uint32_t         GPIO_HI_IN;
@@ -1517,6 +1522,7 @@ typedef struct {
 #define __AHBPERIPH_BASE                  0x50000000U
 #define __IOPORT_BASE                     0xD0000000U
 
+#define __SYSINFO_BASE                    (__APBPERIPH_BASE + 0x00000000U)
 #define __RESETS_BASE                     (__APBPERIPH_BASE + 0x0000C000U)
 #define __IOUSER0_BASE                    (__APBPERIPH_BASE + 0x00014000U)
 #define __IOQSPI_BASE                     (__APBPERIPH_BASE + 0x00018000U)
@@ -1562,6 +1568,7 @@ typedef struct {
 #define PADS_QSPI                         ((PADS_QSPI_TypeDef *) __PADSQSPI_BASE)
 #define PSM                               ((PSM_TypeDef *)    __PSM_BASE)
 #define RESETS                            ((RESETS_TypeDef *) __RESETS_BASE)
+#define SYSINFO                           ((SYSINFO_TypeDef *)__SYSINFO_BASE)
 #define SIO                               ((SIO_TypeDef *)    __SIO_BASE)
 #define TIMER0                            ((TIMER_TypeDef *)  __TIMER0_BASE)
 #define UART0                             ((UART_TypeDef *)   __UART0_BASE)
@@ -1686,6 +1693,15 @@ typedef struct {
 #define PSM_ANY_CLOCKS                    (1U << 2)
 #define PSM_ANY_XOSC                      (1U << 1)
 #define PSM_ANY_ROSC                      (1U << 0)
+/** @} */
+
+/**
+ * @name    SYSINFO bits definitions
+ * @{
+ */
+#define SYSINFO_CHIPID_REVISION_Pos       28U
+#define SYSINFO_CHIPID_REVISION_Msk       (0xFU << SYSINFO_CHIPID_REVISION_Pos)
+#define SYSINFO_CHIPID_REVISION_B2        (2U << SYSINFO_CHIPID_REVISION_Pos)
 /** @} */
 
 /**
