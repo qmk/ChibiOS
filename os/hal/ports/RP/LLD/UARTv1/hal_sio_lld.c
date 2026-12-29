@@ -75,13 +75,86 @@ static const SIOConfig default_config = {
 /* Driver local functions.                                                   */
 /*===========================================================================*/
 
+/**
+ * @brief   Clears captured raw status flags.
+ * @details The overrun condition is also held in UARTRSR.OE, which is
+ *          cleared by a write to UARTECR, an alias of UARTRSR. On the
+ *          RP2040 and the RP2350 it has been observed that UARTICR does
+ *          not clear it and that no other overrun interrupt is raised
+ *          while it is set.
+ * @note    UARTICR is written first. An overrun happening between the two
+ *          writes merges with the captured one, in the opposite order its
+ *          flag would be cleared leaving UARTRSR.OE set.
+ *
+ * @param[in] u         pointer to the UART registers block
+ * @param[in] ris       captured UARTRIS bits to be cleared
+ */
+__STATIC_INLINE void uart_clear_flags(UART_TypeDef *u, uint32_t ris) {
+
+  u->UARTICR = ris;
+  if ((ris & UART_UARTRIS_OERIS) != 0U) {
+    u->UARTRSR = 0U;
+  }
+}
+
+/**
+ * @brief   Returns the raw status flags a getter is allowed to clear.
+ * @details The interrupt handler wakes up the waiting threads and latches
+ *          the idle state from the flags it finds.  Clearing such a flag
+ *          before the handler has seen it would lose the wakeup, the TX
+ *          flag in particular is raised by a transition and does not
+ *          return while the TX FIFO drains.  An unmasked flag is left
+ *          alone in these cases, a getter returns its event after the
+ *          handler has served it:
+ *          - RX-timeout flag, always, the idle state is only entered by
+ *            the handler.
+ *          - RX flag, a thread waits for RX data.
+ *          - TX flag, a thread waits for space in the TX FIFO.
+ *          .
+ *          One pass of the handler removes each of these conditions
+ *          before it invokes the callback, a getter used there does not
+ *          leave an interrupt pending for ever.
+ * @note    The error flags are never left alone, an error does not need
+ *          to wake up a reader because it comes with data in the RX FIFO.
+ * @note    The TX flag is not left alone for @p sioSynchronizeTXEnd(),
+ *          which relies on the polling timer. Without the RT kernel it
+ *          is not reliable, see the notes in the driver header.
+ * @note    The RX and TX flags are not left alone for a callback, code which
+ *          relies on the callback for data must serve the FIFOs itself when
+ *          it uses a clearing getter.
+ * @note    Must be called within a critical section.
+ *
+ * @param[in] siop      pointer to the @p SIODriver object
+ * @return              The UARTRIS bits not needed by the handler.
+ */
+__STATIC_INLINE uint32_t uart_get_clearable_flags(SIODriver *siop) {
+  uint32_t reserved = UART_UARTIMSC_RTIM;
+
+#if SIO_USE_SYNCHRONIZATION == TRUE
+  if (siop->sync_rx != NULL) {
+    reserved |= UART_UARTIMSC_RXIM;
+  }
+  if (siop->sync_tx != NULL) {
+    reserved |= UART_UARTIMSC_TXIM;
+  }
+#endif
+  reserved &= siop->uart->UARTIMSC;
+
+  return siop->uart->UARTRIS & ~reserved;
+}
+
 /* NOTE: UARTIMSC is shared by threads, possibly running on both cores,
    and by the interrupt handler.  Single interrupt sources are enabled
    and disabled through the atomic SET and CLR register aliases, never
    by read-modify-write: an update interleaved with another one would
    be lost and the source would stay masked with its condition
    pending.  The whole register is written only by
-   sio_lld_update_enable_flags(), which sets all the enables at once.*/
+   sio_lld_update_enable_flags(), which sets all the enables at once.
+   The interrupt handler reads the status and masks the sources found
+   there within one critical section.  Sources are only enabled within
+   critical sections too, the following helpers must be called from
+   there: an enable falling between that read and that mask would be
+   lost.*/
 __STATIC_INLINE void uart_enable_rx_irq(SIODriver *siop) {
 
   if ((siop->enabled & SIO_EV_RXNOTEMPY) != 0U) {
@@ -112,25 +185,27 @@ __STATIC_INLINE void uart_enable_tx_irq(SIODriver *siop) {
 /**
  * @brief   Updates the RX idle latch after frames are read from the FIFO.
  * @details A latched idle state survives the RX FIFO being emptied, frames
- *          read after that are new reception and invalidate it.  The
- *          latch is shared with the interrupt handler and the readers can
- *          be called from any context.
+ *          read after that are new reception and invalidate it.
+ * @note    The latch is shared with the interrupt handler, must be called
+ *          within a critical section.
+ * @note    A caller passing @p true must also enable the RX interrupts. The
+ *          next frame hides the latched state and a new timeout has to be
+ *          served.
  *
  * @param[in] siop      pointer to the @p SIODriver object
  * @param[in] n         number of frames just read
+ * @param[in] empty     state of the RX FIFO, sampled within the same critical
+ *                      section
  */
-static void uart_rxidle_update(SIODriver *siop, size_t n) {
-  syssts_t sts;
+static void uart_rxidle_update(SIODriver *siop, size_t n, bool empty) {
 
-  sts = osalSysGetStatusAndLockX();
   if ((n > 0U) && siop->rxidle_drained) {
     siop->rxidle         = false;
     siop->rxidle_drained = false;
   }
-  if (siop->rxidle && sio_lld_is_rx_empty(siop)) {
+  if (siop->rxidle && empty) {
     siop->rxidle_drained = true;
   }
-  osalSysRestoreStatusX(sts);
 }
 
 #if (defined(__CHIBIOS_RT__) && (SIO_USE_SYNCHRONIZATION == TRUE)) ||       \
@@ -274,7 +349,7 @@ __STATIC_INLINE msg_t uart_init(SIODriver *siop) {
   siop->uart->UARTDMACR = siop->config->UARTDMACR;
 
   /* Setting up the operation.*/
-  siop->uart->UARTICR   = siop->uart->UARTRIS;
+  uart_clear_flags(siop->uart, siop->uart->UARTRIS);
   siop->uart->UARTCR    = cr | UART_UARTCR_RXE | UART_UARTCR_TXE | UART_UARTCR_UARTEN;
 
   return HAL_RET_SUCCESS;
@@ -426,7 +501,10 @@ void sio_lld_stop(SIODriver *siop) {
  * @param[in] siop      pointer to the @p SIODriver object
  */
 void sio_lld_update_enable_flags(SIODriver *siop) {
+  syssts_t sts;
   uint32_t imsc;
+
+  sts = osalSysGetStatusAndLockX();
 
   imsc = __sio_reloc_field(siop->enabled, SIO_EV_RXNOTEMPY,   SIO_EV_RXNOTEMPY_POS,   UART_UARTIMSC_RXIM_Pos) |
          __sio_reloc_field(siop->enabled, SIO_EV_TXNOTFULL,   SIO_EV_TXNOTFULL_POS,   UART_UARTIMSC_TXIM_Pos) |
@@ -438,6 +516,7 @@ void sio_lld_update_enable_flags(SIODriver *siop) {
 
   /* Setting up the operation.*/
   siop->uart->UARTIMSC = imsc;
+  osalSysRestoreStatusX(sts);
 }
 
 /**
@@ -449,15 +528,19 @@ void sio_lld_update_enable_flags(SIODriver *siop) {
  * @notapi
  */
 sioevents_t sio_lld_get_and_clear_errors(SIODriver *siop) {
+  syssts_t sts;
   uint32_t ris;
   sioevents_t errors = (sioevents_t)0;
 
+  sts = osalSysGetStatusAndLockX();
+
   /* Getting and clearing all relevant RIS flags (and only those).*/
   ris = siop->uart->UARTRIS & SIO_LLD_ISR_RX_ERRORS;
-  siop->uart->UARTICR = ris;
+  uart_clear_flags(siop->uart, ris);
 
   /* Status flags cleared, now the related interrupts can be enabled again.*/
   uart_enable_rx_errors_irq(siop);
+  osalSysRestoreStatusX(sts);
 
   /* Translating the status flags in SIO events.*/
   errors |= __sio_reloc_field(ris, UART_UARTMIS_OEMIS_Msk, UART_UARTMIS_OEMIS_Pos, SIO_EV_OVERRUN_ERR_POS) |
@@ -470,6 +553,9 @@ sioevents_t sio_lld_get_and_clear_errors(SIODriver *siop) {
 
 /**
  * @brief   Get and clears SIO event flags.
+ * @note    A status flag still needed by the interrupt handler is neither
+ *          translated nor cleared, its event is returned after the
+ *          handler has served it, see @p uart_get_clearable_flags().
  *
  * @param[in] siop      pointer to the @p SIODriver object
  * @return              The pending event flags.
@@ -481,30 +567,29 @@ sioevents_t sio_lld_get_and_clear_events(SIODriver *siop) {
   syssts_t sts;
   sioevents_t events = (sioevents_t)0;
 
-  /* The idle event is latched by the ISR, RTRIS does not survive the
-     masking of its source. Fetched and cleared atomically, a caller
-     without the lock would otherwise lose an event latched between the
-     two steps.*/
   sts = osalSysGetStatusAndLockX();
+
+  /* The idle event is latched by the ISR, RTRIS does not survive the
+     masking of its source.*/
   if (siop->rxidle_pending) {
     events |= SIO_EV_RXIDLE;
     siop->rxidle_pending = false;
   }
-  osalSysRestoreStatusX(sts);
 
-  /* Getting all RIS flags.*/
-  ris = siop->uart->UARTRIS & (SIO_LLD_ISR_RX_ERRORS |
-                               UART_UARTMIS_RTMIS    |
-                               UART_UARTMIS_RXMIS    |
-                               UART_UARTMIS_TXMIS);
+  /* Getting all RIS flags not needed by the interrupt handler.*/
+  ris = uart_get_clearable_flags(siop) & (SIO_LLD_ISR_RX_ERRORS |
+                                          UART_UARTMIS_RTMIS    |
+                                          UART_UARTMIS_RXMIS    |
+                                          UART_UARTMIS_TXMIS);
 
   /* Clearing captured events.*/
-  siop->uart->UARTICR = ris;
+  uart_clear_flags(siop->uart, ris);
 
   /* Status flags cleared, now the RX-related interrupts can be
      enabled again.*/
   uart_enable_rx_irq(siop);
   uart_enable_rx_errors_irq(siop);
+  osalSysRestoreStatusX(sts);
 
   /* Translating the status flags in SIO events.*/
   events |= __sio_reloc_field(ris, UART_UARTMIS_RXMIS_Msk, UART_UARTMIS_RXMIS_Pos, SIO_EV_RXNOTEMPY_POS)   |
@@ -520,6 +605,9 @@ sioevents_t sio_lld_get_and_clear_events(SIODriver *siop) {
 
 /**
  * @brief   Returns the pending SIO event flags.
+ * @note    A status flag still needed by the interrupt handler is not
+ *          returned, see @p uart_get_clearable_flags(). Polling for it
+ *          where that handler cannot run does not end.
  *
  * @param[in] siop      pointer to the @p SIODriver object
  * @return              The pending event flags.
@@ -527,8 +615,11 @@ sioevents_t sio_lld_get_and_clear_events(SIODriver *siop) {
  * @notapi
  */
 sioevents_t sio_lld_get_events(SIODriver *siop) {
+  syssts_t sts;
   uint32_t ris;
   sioevents_t events = (sioevents_t)0;
+
+  sts = osalSysGetStatusAndLockX();
 
   /* The idle event is latched by the ISR, RTRIS does not survive the
      masking of its source.*/
@@ -536,11 +627,13 @@ sioevents_t sio_lld_get_events(SIODriver *siop) {
     events |= SIO_EV_RXIDLE;
   }
 
-  /* Getting all RIS flags.*/
-  ris = siop->uart->UARTRIS & (SIO_LLD_ISR_RX_ERRORS |
-                               UART_UARTMIS_RTMIS    |
-                               UART_UARTMIS_RXMIS    |
-                               UART_UARTMIS_TXMIS);
+  /* Getting all RIS flags which can also be cleared, a loop clearing the
+     events returned here would not end otherwise.*/
+  ris = uart_get_clearable_flags(siop) & (SIO_LLD_ISR_RX_ERRORS |
+                                          UART_UARTMIS_RTMIS    |
+                                          UART_UARTMIS_RXMIS    |
+                                          UART_UARTMIS_TXMIS);
+  osalSysRestoreStatusX(sts);
 
   /* Translating the status flags in SIO events.*/
   events |= __sio_reloc_field(ris, UART_UARTMIS_RXMIS_Msk, UART_UARTMIS_RXMIS_Pos, SIO_EV_RXNOTEMPY_POS)   |
@@ -566,15 +659,16 @@ sioevents_t sio_lld_get_events(SIODriver *siop) {
  * @retval 0                if the TX FIFO is full.
  */
 size_t sio_lld_read(SIODriver *siop, uint8_t *buffer, size_t n) {
+  syssts_t sts;
   size_t rd;
+  bool emptied = false;
 
   rd = 0U;
   while (true) {
 
-    /* If the RX FIFO has been emptied then the RX FIFO and IDLE interrupts
-       are enabled again.*/
+    /* RX FIFO emptied condition.*/
     if (sio_lld_is_rx_empty(siop)) {
-      uart_enable_rx_irq(siop);
+      emptied = true;
       break;
     }
 
@@ -587,8 +681,17 @@ size_t sio_lld_read(SIODriver *siop, uint8_t *buffer, size_t n) {
     rd++;
   }
 
+  sts = osalSysGetStatusAndLockX();
+
+  /* If the RX FIFO has been emptied then the RX FIFO and IDLE interrupts
+     are enabled again.*/
+  if (emptied) {
+    uart_enable_rx_irq(siop);
+  }
+
   /* The RX idle latch follows the FIFO activity.*/
-  uart_rxidle_update(siop, rd);
+  uart_rxidle_update(siop, rd, sio_lld_is_rx_empty(siop));
+  osalSysRestoreStatusX(sts);
 
   return rd;
 }
@@ -605,6 +708,7 @@ size_t sio_lld_read(SIODriver *siop, uint8_t *buffer, size_t n) {
  * @retval 0                if the TX FIFO is full.
  */
 size_t sio_lld_write(SIODriver *siop, const uint8_t *buffer, size_t n) {
+  syssts_t sts;
   size_t wr;
 
   wr = 0U;
@@ -612,7 +716,9 @@ size_t sio_lld_write(SIODriver *siop, const uint8_t *buffer, size_t n) {
 
     /* If the TX FIFO has been filled then the interrupt is enabled again.*/
     if (sio_lld_is_tx_full(siop)) {
+      sts = osalSysGetStatusAndLockX();
       uart_enable_tx_irq(siop);
+      osalSysRestoreStatusX(sts);
       break;
     }
 
@@ -646,17 +752,27 @@ size_t sio_lld_write(SIODriver *siop, const uint8_t *buffer, size_t n) {
  * @notapi
  */
 msg_t sio_lld_get(SIODriver *siop) {
+  syssts_t sts;
   msg_t msg;
+  bool empty;
 
   msg = (msg_t)(siop->uart->UARTDR & 0xFFU);
 
+  sts = osalSysGetStatusAndLockX();
+
+  /* The state of the RX FIFO is sampled once.  A frame arriving between two
+     samples would leave the idle latch waiting for a new timeout with the
+     timeout interrupt still masked.*/
+  empty = sio_lld_is_rx_empty(siop);
+
   /* The RX idle latch follows the FIFO activity.*/
-  uart_rxidle_update(siop, 1U);
+  uart_rxidle_update(siop, 1U, empty);
 
   /* If the RX FIFO has been emptied then the interrupt is enabled again.*/
-  if (sio_lld_is_rx_empty(siop)) {
+  if (empty) {
     uart_enable_rx_irq(siop);
   }
+  osalSysRestoreStatusX(sts);
 
   return msg;
 }
@@ -676,7 +792,11 @@ void sio_lld_put(SIODriver *siop, uint_fast16_t data) {
 
   /* If the TX FIFO has been filled then the interrupt is enabled again.*/
   if (sio_lld_is_tx_full(siop)) {
+    syssts_t sts;
+
+    sts = osalSysGetStatusAndLockX();
     uart_enable_tx_irq(siop);
+    osalSysRestoreStatusX(sts);
   }
 
   /* There is no transmission-complete interrupt on the PL011, TX-end
@@ -718,39 +838,69 @@ msg_t sio_lld_control(SIODriver *siop, unsigned int operation, void *arg) {
  */
 void sio_lld_serve_interrupt(SIODriver *siop) {
   UART_TypeDef *u = siop->uart;
-  uint32_t mis;
+  uint32_t mis, imsc;
 
   osalDbgAssert(siop->state == SIO_READY, "invalid state");
 
-  /* Note, ISR flags are just read but not cleared, ISR sources are
-     disabled instead.  Each served source is disabled through the
-     atomic CLR alias before its waiter is woken, UARTIMSC is never
-     written back as a whole, so the other sources enabled meanwhile
-     by a thread are not lost.  The served sources are those found in
-     the status read below: the same source enabled again between that
-     read and its CLR write, by a higher priority interrupt or by a
-     thread running on the other core, is still disabled, this window
-     is not closed here.*/
+  /* Note, ISR flags are just read but not cleared, except RX-timeout, ISR
+     sources are disabled instead.  Reading the status, latching the idle
+     state and disabling the served sources are a single critical section:
+     a source enabled meanwhile, by a thread running on the other core or
+     by a higher priority interrupt, would be disabled based on a status
+     which is no more current and its waiter would not be woken up.
+     UARTIMSC is never written back as a whole.*/
+  osalSysLockFromISR();
+
   mis = u->UARTMIS;
+
+  /* The served sources are disabled, error events are handled as a
+     group.*/
+  imsc = mis & (UART_UARTIMSC_RTIM | UART_UARTIMSC_RXIM | UART_UARTIMSC_TXIM);
+  if ((mis & SIO_LLD_ISR_RX_ERRORS) != 0U) {
+    imsc |= UART_UARTIMSC_OEIM | UART_UARTIMSC_BEIM |
+            UART_UARTIMSC_PEIM | UART_UARTIMSC_FEIM;
+  }
+
+  if ((mis & UART_UARTMIS_RTMIS) != 0U) {
+    /* RTRIS is only asserted while RTIM is unmasked, it disappears once
+       the source is masked below, so the idle state and event are
+       latched for sioSynchronizeRXIdle() and the event getters.*/
+    siop->rxidle         = true;
+    siop->rxidle_pending = true;
+    siop->rxidle_drained = false;
+
+    /* Explicitly clear RTRIS to prevent race on reentry */
+    u->UARTICR = UART_UARTICR_RTIC;
+  }
+  else if ((mis & (SIO_LLD_ISR_RX_ERRORS | UART_UARTMIS_RXMIS)) != 0U) {
+    /* The idle state is forcibly cleared when an RX error event or an RX
+       data event is detected, unless an idle event is reported in this
+       same pass.*/
+#if SIO_USE_SYNCHRONIZATION
+    u->UARTICR = UART_UARTICR_RTIC;
+#endif
+    siop->rxidle         = false;
+    siop->rxidle_drained = false;
+
+    /* The timeout interrupt can still be masked, it has been served and the
+       RX FIFO has not been emptied since.  It is enabled again or the end
+       of the new reception would not be detected.  On the RP2040 and the
+       RP2350 it has been observed that, with data in the RX FIFO, RTRIS is
+       raised about 32 bit periods after RTIM is set, also without new
+       frames.*/
+    if ((siop->enabled & SIO_EV_RXIDLE) != 0U) {
+      u->SET.UARTIMSC = UART_UARTIMSC_RTIM;
+    }
+  }
+
+  u->CLR.UARTIMSC = imsc;
+
+  osalSysUnlockFromISR();
 
   if (mis != 0U) {
 
-    /* Error events handled as a group, except ORE.*/
+    /* Error events.*/
     if ((mis & SIO_LLD_ISR_RX_ERRORS) != 0U) {
-
-      /* The idle state is forcibly cleared when an RX error event is
-         detected, unless an idle event is reported in this same pass.*/
-      if ((mis & UART_UARTMIS_RTMIS) == 0U) {
-#if SIO_USE_SYNCHRONIZATION
-        u->UARTICR = UART_UARTICR_RTIC;
-#endif
-        siop->rxidle         = false;
-        siop->rxidle_drained = false;
-      }
-
-      /* Disabling event sources.*/
-      u->CLR.UARTIMSC = UART_UARTIMSC_OEIM | UART_UARTIMSC_BEIM |
-                        UART_UARTIMSC_PEIM | UART_UARTIMSC_FEIM;
 
       /* Waiting thread woken, if any.*/
       __sio_wakeup_errors(siop);
@@ -758,19 +908,6 @@ void sio_lld_serve_interrupt(SIODriver *siop) {
 
     /* Idle RX event.*/
     if ((mis & UART_UARTMIS_RTMIS) != 0U) {
-
-      /* RTRIS is only asserted while RTIM is unmasked, it disappears once
-         the source is masked below, so the idle state and event are
-         latched for sioSynchronizeRXIdle() and the event getters.*/
-      siop->rxidle         = true;
-      siop->rxidle_pending = true;
-      siop->rxidle_drained = false;
-
-      /* Explicitly clear RTRIS to prevent race on reentry */
-      u->UARTICR = UART_UARTICR_RTIC;
-
-      /* Called once then the interrupt source is disabled.*/
-      u->CLR.UARTIMSC = UART_UARTIMSC_RTIM;
 
       /* Workaround for RX FIFO threshold problem.*/
       if (!sio_lld_is_rx_empty(siop)) {
@@ -784,28 +921,12 @@ void sio_lld_serve_interrupt(SIODriver *siop) {
     /* RX FIFO is non-empty.*/
     if ((mis & UART_UARTMIS_RXMIS) != 0U) {
 
-      /* The idle state is forcibly cleared when an RX data event is
-         detected, unless an idle event is reported in this same pass.*/
-      if ((mis & UART_UARTMIS_RTMIS) == 0U) {
-#if SIO_USE_SYNCHRONIZATION
-        u->UARTICR = UART_UARTICR_RTIC;
-#endif
-        siop->rxidle         = false;
-        siop->rxidle_drained = false;
-      }
-
-      /* Called once then the interrupt source is disabled.*/
-      u->CLR.UARTIMSC = UART_UARTIMSC_RXIM;
-
       /* Waiting thread woken, if any.*/
       __sio_wakeup_rx(siop);
     }
 
     /* TX FIFO is non-full.*/
     if ((mis & UART_UARTMIS_TXMIS) != 0U) {
-
-      /* Called once then the interrupt source is disabled.*/
-      u->CLR.UARTIMSC = UART_UARTIMSC_TXIM;
 
       /* Waiting thread woken, if any.*/
       __sio_wakeup_tx(siop);
