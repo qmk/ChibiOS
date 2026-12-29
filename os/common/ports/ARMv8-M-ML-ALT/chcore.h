@@ -180,9 +180,16 @@
 
 /**
  * @brief   Enables the use of the WFI instruction in the idle thread loop.
+ * @note    Named CORTEX_ENABLE_WFI_IDLE for consistency with the other
+ *          Cortex-M ports. The former name PORT_ENABLE_WFI_IDLE is still
+ *          accepted when CORTEX_ENABLE_WFI_IDLE is not defined.
  */
-#if !defined(PORT_ENABLE_WFI_IDLE)
-#define PORT_ENABLE_WFI_IDLE            FALSE
+#if !defined(CORTEX_ENABLE_WFI_IDLE)
+#if defined(PORT_ENABLE_WFI_IDLE)
+#define CORTEX_ENABLE_WFI_IDLE          PORT_ENABLE_WFI_IDLE
+#else
+#define CORTEX_ENABLE_WFI_IDLE          FALSE
+#endif
 #endif
 
 /**
@@ -1301,7 +1308,7 @@ __STATIC_FORCEINLINE void port_enable(void) {
  */
 __STATIC_FORCEINLINE void port_wait_for_interrupt(void) {
 
-#if PORT_ENABLE_WFI_IDLE == TRUE
+#if CORTEX_ENABLE_WFI_IDLE == TRUE
   __WFI();
 #endif
 }
