@@ -95,6 +95,30 @@ static char *ftoa(char *p, double num, unsigned long precision) {
 }
 #endif
 
+/*
+ * Writes a block of characters to a stream. A stream can accept only
+ * part of the block, so the write is looped until the whole block is
+ * transferred; a stream whose write method returns zero falls back to
+ * byte puts, the primitive chvprintf() used before block writes.
+ */
+static void write_block(BaseSequentialStream *chp, const char *bp, size_t n) {
+  size_t wr;
+
+  while (n > 0) {
+    wr = streamWrite(chp, (const uint8_t *)bp, n);
+    if (wr == 0) {
+      do {
+        streamPut(chp, (uint8_t)*bp);
+        bp++;
+        n--;
+      } while (n > 0);
+      break;
+    }
+    bp += wr;
+    n -= wr;
+  }
+}
+
 /**
  * @brief   System formatted output function.
  * @details This function implements a minimal @p vprintf()-like functionality
@@ -135,16 +159,24 @@ int chvprintf(BaseSequentialStream *chp, const char *fmt, va_list ap) {
 #endif
 
   while (true) {
-    c = *fmt++;
+    c = *fmt;
     if (c == 0) {
       return n;
     }
 
     if (c != '%') {
-      streamPut(chp, (uint8_t)c);
-      n++;
+      /* Literal run: one stream write for the whole run.*/
+      const char *run;
+
+      run = fmt;
+      do {
+        fmt++;
+      } while ((*fmt != 0) && (*fmt != '%'));
+      write_block(chp, run, (size_t)(fmt - run));
+      n += (int)(fmt - run);
       continue;
     }
+    fmt++;
 
     p = tmpbuf;
     s = tmpbuf;
@@ -324,9 +356,10 @@ unsigned_common:
         n++;
       } while (++width != 0);
     }
-    while (--i >= 0) {
-      streamPut(chp, (uint8_t)*s++);
-      n++;
+    /* Field body: one stream write.*/
+    if (i > 0) {
+      write_block(chp, s, (size_t)i);
+      n += i;
     }
 
     while (width) {

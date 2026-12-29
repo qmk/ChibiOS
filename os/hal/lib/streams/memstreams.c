@@ -49,6 +49,10 @@ static size_t _writes(void *ip, const uint8_t *bp, size_t n) {
 
   if (msp->size - msp->eos < n)
     n = msp->size - msp->eos;
+  /* A zero-length write must not memcpy, the buffer can be NULL as in
+     chvsnprintf(NULL, 0).*/
+  if (n == 0)
+    return 0;
   memcpy(msp->buffer + msp->eos, bp, n);
   msp->eos += n;
   return n;
