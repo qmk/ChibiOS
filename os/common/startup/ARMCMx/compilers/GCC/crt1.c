@@ -258,8 +258,14 @@ void __init_ram_areas(void) {
   while (rap < &ram_areas[CRT0_AREAS_NUMBER]);
 #if CORTEX_MODEL == 7
   /* PM0253 - 4.8.7 Cache maintenance design hints and tips - required
-     for self-modifying code.*/
-  SCB_CleanDCache();
+     for self-modifying code.
+     The D-cache content is undefined after power-up and until invalidated,
+     cleaning it in that state would write random lines to random addresses.
+     It is only known to be valid if enabled, which is not the case if
+     __cpu_init() has been overridden or if CRT0_INIT_CORE is FALSE.*/
+  if ((SCB->CCR & SCB_CCR_DC_Msk) != 0U) {
+    SCB_CleanDCache();
+  }
   SCB_InvalidateICache();
 #endif
 #endif
