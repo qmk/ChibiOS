@@ -47,6 +47,8 @@
  */
 #define LINE_UART0_RX               PAL_LINE(GPIOB, 4U)
 #define LINE_UART0_TX               PAL_LINE(GPIOB, 7U)
+#define LINE_USB_DM                 PAL_LINE(GPIOB, 10U)
+#define LINE_USB_DP                 PAL_LINE(GPIOB, 11U)
 
 /*===========================================================================*/
 /* External declarations.                                                    */

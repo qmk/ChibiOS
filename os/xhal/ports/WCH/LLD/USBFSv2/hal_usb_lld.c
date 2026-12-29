@@ -16,19 +16,19 @@
 
 /**
  * @file    USBFSv2/hal_usb_lld.c
- * @brief   WCH USBFS (CH32X035 variant) USB subsystem low level driver
+ * @brief   WCH USBFS (CH32X035 and CH592) USB subsystem low level driver
  *          source.
  * @details The controller reports one transaction at a time: the transfer
  *          flag, the endpoint and the token in @p INT_ST and the received
  *          size in @p RX_LEN all describe the last one, and with
  *          @p INT_BUSY set it answers NAK to the host until the flag has
- *          been cleared, reference manual section 18.2.1.1. The interrupt
- *          handler serves the transaction and clears the flag last. A
- *          SETUP packet is not answered NAK: it is received in the endpoint
- *          zero buffer while the flag is set and is reported once the flag
- *          has been cleared. The manual does not say when
- *          @p INT_ST.SETUP_ACT is set; on CH32X035 at 24 and 48 MHz it was
- *          seen set before the SIE was free again.
+ *          been cleared (CH32X035 section 18.2.1.1, CH592 section 17.2.1).
+ *          The interrupt handler serves the transaction and clears the
+ *          flag last. A SETUP packet is not answered NAK: it is received
+ *          in the endpoint zero buffer while the flag is set and is
+ *          reported once the flag has been cleared. On CH32X035 at 24
+ *          and 48 MHz @p INT_ST.SETUP_ACT was seen set before the SIE was
+ *          free again.
  *
  * @addtogroup USB
  * @{
@@ -84,6 +84,7 @@
 #define USBFS_EP_R_TOG_PID(pid)                                             \
   (((pid) != 0U) ? USBFS_EP_R_TOG : 0U)
 
+#if WCH_USBFS_CH5 == FALSE
 /**
  * @brief   Pull-up mode of the D+ line when attached, AFIO_CTLR.UDP_PUE.
  */
@@ -91,6 +92,7 @@
 #define USBFS_PUE_ATTACHED                  2U
 #else
 #define USBFS_PUE_ATTACHED                  3U
+#endif
 #endif
 
 /**
@@ -104,7 +106,7 @@
  * @details Longer than the 16 bit times, 1.33us at full speed, of the
  *          longest gap between two packets of a transaction.
  */
-#define USB_SIE_FREE_TIME                   US2RTC(CH32_HCLK, 2U)
+#define USB_SIE_FREE_TIME                   US2RTC(WCH_USBFS_HCLK, 2U)
 
 /**
  * @brief   Longest wait for the SIE to be idle.
@@ -112,7 +114,7 @@
  *          SIE for up to 54us: a wait that runs out finds the SIE busy with
  *          a transaction started after the caller's change.
  */
-#define USB_SIE_WAIT_TIME                   US2RTC(CH32_HCLK, 100U)
+#define USB_SIE_WAIT_TIME                   US2RTC(WCH_USBFS_HCLK, 100U)
 
 /**
  * @brief   Data lines, PC16 is D- and PC17 is D+.
@@ -141,7 +143,7 @@
 /**
  * @brief   USB1 driver identifier.
  */
-#if (CH32_USB_USE_USBFS == TRUE) || defined(__DOXYGEN__)
+#if (WCH_USBFS_USE == TRUE) || defined(__DOXYGEN__)
 hal_usb_driver_c USBD1;
 
 static const hal_usb_config_t default_usb_config = {
@@ -196,7 +198,7 @@ static uint32_t ep0_buffer[(3U * USBFS_BUFFER_SIZE) / 4U];
  * @brief   Buffers pool of the other endpoints.
  * @note    The controller requires buffers aligned to four bytes.
  */
-static uint32_t ep_buffers[CH32_USB_USBFS_BUFFERS_SIZE / 4U];
+static uint32_t ep_buffers[WCH_USBFS_BUFFERS_SIZE / 4U];
 
 /**
  * @brief   Bits of the endpoint mode registers.
@@ -238,6 +240,42 @@ static uint8_t *usb_buffer_alloc(hal_usb_driver_c *usbp, size_t size) {
 
   return p;
 }
+
+/**
+ * @brief   Sets the buffer address of an endpoint.
+ * @details CH5 maps a 16-bit DMA offset into the SRAM window at 0x20000000.
+ *          Only the two aligned staging arrays are passed to the controller.
+ *
+ * @param[out] slot     pointer to the DMA address register
+ * @param[in] buffer    pointer to the buffer
+ */
+static inline void usb_set_dma(wch_usbfs_dma_t *slot, const void *buffer) {
+
+#if WCH_USBFS_CH5 == TRUE
+  slot->ADDR = (uint16_t)((uintptr_t)buffer - 0x20000000U);
+#else
+  *slot = (uint32_t)buffer;
+#endif
+}
+
+#if WCH_USBFS_CH5 == TRUE
+/**
+ * @brief   Checks if a buffer can be used by the controller DMA.
+ *
+ * @param[in] buffer    pointer to the buffer
+ * @param[in] size      buffer size in bytes
+ * @return              The check result.
+ * @retval false        if the buffer is misaligned or not entirely in SRAM.
+ * @retval true         if the buffer can be used.
+ */
+static bool usb_dma_valid(const void *buffer, size_t size) {
+  uintptr_t start = (uintptr_t)buffer;
+
+  return ((start & 3U) == 0U) && (start >= 0x20000000U) &&
+         (size <= WCH_USBFS_SRAM_SIZE) &&
+         ((start - 0x20000000U) <= (WCH_USBFS_SRAM_SIZE - size));
+}
+#endif
 
 /**
  * @brief   Registers of an endpoint.
@@ -315,6 +353,22 @@ static bool usb_is_pending(hal_usb_driver_c *usbp, uint32_t st) {
 }
 
 /**
+ * @brief   Checks if a transaction status is the one of a SETUP packet.
+ *
+ * @param[in] st        value of @p INT_ST
+ * @return              The check result.
+ */
+static inline bool usb_is_setup(uint8_t st) {
+
+#if WCH_USBFS_CH5 == TRUE
+  return (st & (USBFS_INT_ST_TOKEN_MASK | USBFS_INT_ST_SETUP_ACT)) ==
+         (USBFS_INT_ST_TOKEN_SETUP | USBFS_INT_ST_SETUP_ACT);
+#else
+  return (st & USBFS_INT_ST_TOKEN_MASK) == USBFS_INT_ST_TOKEN_SETUP;
+#endif
+}
+
+/**
  * @brief   Checks if a SETUP packet is waiting to be served.
  * @details The packet is in the endpoint zero buffer, until the interrupt
  *          handler has taken it the buffer must not be written.
@@ -325,13 +379,131 @@ static bool usb_is_pending(hal_usb_driver_c *usbp, uint32_t st) {
 static inline bool usb_setup_is_pending(hal_usb_driver_c *usbp) {
   wch_usbfs_t *u = usbp->usbfs;
 
-  /* The endpoint field is not updated by a SETUP transaction, it keeps the
-     endpoint of the previous one: the token alone identifies it.*/
+  /* SETUP can retain the preceding endpoint number. On CH5 it can
+     also coexist with an earlier token until that token is acknowledged.*/
   return (bool)(!usbp->serving &&
                 ((u->INT_FG & USBFS_INT_TRANSFER) != 0U) &&
-                ((u->INT_ST & USBFS_INT_ST_TOKEN_MASK) ==
-                 USBFS_INT_ST_TOKEN_SETUP));
+                usb_is_setup(u->INT_ST));
 }
+
+#if WCH_USBFS_CH5 == TRUE
+/**
+ * @brief   Discards the transfer latched at a bus boundary.
+ * @details CH592 section 17.2.1. If SETUP arrived on top of another
+ *          token, the first acknowledgement exposes that SETUP with
+ *          the idle token. Only discard this particular successor.
+ *
+ * @param[in] u         pointer to the registers block
+ * @param[in] flags     other interrupt flags to clear
+ */
+static void usb_discard_transfer(wch_usbfs_t *u, uint8_t flags) {
+  bool pair = false;
+
+  if ((u->INT_FG & USBFS_INT_TRANSFER) != 0U) {
+    uint8_t st = u->INT_ST;
+
+    pair = ((st & USBFS_INT_ST_SETUP_ACT) != 0U) && !usb_is_setup(st);
+    flags |= USBFS_INT_TRANSFER;
+  }
+  u->INT_FG = flags;
+  if (pair && ((u->INT_FG & USBFS_INT_TRANSFER) != 0U) &&
+      usb_is_setup(u->INT_ST)) {
+    u->INT_FG = (uint8_t)USBFS_INT_TRANSFER;
+  }
+}
+
+/**
+ * @brief   Cancels local resume including any delayed status check.
+ *
+ * @param[in] usbp      pointer to the @p hal_usb_driver_c object
+ *
+ * @iclass
+ */
+static void usb_cancel_wake_i(hal_usb_driver_c *usbp) {
+
+  chVTResetI(&usbp->wake_vt);
+  if (usbp->wake_phase == WCH_USBFS_WAKE_DRIVE) {
+    usbp->usbfs->UDEV_CTRL &= ~USBFS_UDEV_CTRL_LOW_SPEED;
+  }
+  usbp->wake_phase = WCH_USBFS_WAKE_IDLE;
+}
+
+/**
+ * @brief   Checks the permission and the live bus immediately before K.
+ *
+ * @param[in] usbp      pointer to the @p hal_usb_driver_c object
+ * @return              The check result.
+ */
+static bool usb_can_wake(hal_usb_driver_c *usbp) {
+  wch_usbfs_t *u = usbp->usbfs;
+
+  return (bool)((usbp->state == USB_SUSPENDED) && usbp->suspended &&
+                ((usbp->status & 2U) != 0U) &&
+                ((u->BASE_CTRL & USBFS_BASE_CTRL_DEV_PU_EN) != 0U) &&
+                ((u->MIS_ST &
+                  (USBFS_MIS_ST_SUSPEND | USBFS_MIS_ST_BUS_RST)) ==
+                 USBFS_MIS_ST_SUSPEND) &&
+                ((u->INT_FG & (USBFS_INT_BUS_RST | USBFS_INT_SUSPEND |
+                               USBFS_INT_TRANSFER)) == 0U));
+}
+
+/**
+ * @brief   Drives and releases K at timer expiry, independently of the
+ *          requesting thread. Only the USB IRQ notifies the binder.
+ *
+ * @param[in] vtp       pointer to the virtual timer
+ * @param[in] p         pointer to the @p hal_usb_driver_c object
+ */
+static void usb_wake_tick(virtual_timer_t *vtp, void *p) {
+  hal_usb_driver_c *usbp = (hal_usb_driver_c *)p;
+  wch_usbfs_t *u = usbp->usbfs;
+  rtcnt_t elapsed;
+
+  chSysLockFromISR();
+  /* QingKe replays missed ticks in one IRQ. Use the free-running HCLK
+     counter to keep such ticks from shortening a physical interval.*/
+  elapsed = (rtcnt_t)(chSysGetRealtimeCounterX() - usbp->wake_since);
+  switch (usbp->wake_phase) {
+  case WCH_USBFS_WAKE_GUARD:
+    if (!usb_can_wake(usbp)) {
+      usbp->wake_phase = WCH_USBFS_WAKE_IDLE;
+    }
+    else if (elapsed < MS2RTC(WCH_USBFS_HCLK, 2U)) {
+      chVTDoSetI(vtp, 1U, usb_wake_tick, usbp);
+    }
+    else {
+      usbp->wake_phase = WCH_USBFS_WAKE_DRIVE;
+      u->UDEV_CTRL |= USBFS_UDEV_CTRL_LOW_SPEED;
+      usbp->wake_since = chSysGetRealtimeCounterX();
+      chVTDoSetI(vtp, WCH_USBFS_WAKE_TICKS, usb_wake_tick, usbp);
+    }
+    break;
+  case WCH_USBFS_WAKE_DRIVE:
+    if (elapsed < MS2RTC(WCH_USBFS_HCLK, 1U)) {
+      chVTDoSetI(vtp, 1U, usb_wake_tick, usbp);
+      break;
+    }
+    u->UDEV_CTRL &= ~USBFS_UDEV_CTRL_LOW_SPEED;
+    /* The controller detects the device's own line transitions. Give
+       it time to report idle again if the host ignored the request.*/
+    usbp->wake_phase = WCH_USBFS_WAKE_SETTLE;
+    usbp->wake_since = chSysGetRealtimeCounterX();
+    chVTDoSetI(vtp, TIME_MS2I(6), usb_wake_tick, usbp);
+    break;
+  case WCH_USBFS_WAKE_SETTLE:
+    if (elapsed < MS2RTC(WCH_USBFS_HCLK, 5U)) {
+      chVTDoSetI(vtp, 1U, usb_wake_tick, usbp);
+      break;
+    }
+    usbp->wake_phase = WCH_USBFS_WAKE_CHECK;
+    pficSetPending(WCH_USBFS_IRQ);
+    break;
+  default:
+    break;
+  }
+  chSysUnlockFromISR();
+}
+#endif
 
 /**
  * @brief   Waits until the SIE has finished the transaction in progress.
@@ -394,6 +566,7 @@ static inline uint32_t usb_idle_rx(const wch_usbfs_ep_side_t *sidep) {
   return sidep->halted ? USBFS_EP_R_RES_STALL : USBFS_EP_R_RES_NAK;
 }
 
+#if WCH_USBFS_CH5 == FALSE
 /**
  * @brief   Sets the pull-up mode of the data lines.
  *
@@ -427,6 +600,8 @@ static void usb_set_pads(uint32_t dm, uint32_t dp, bool dm_up, bool dp_up) {
                                    (0xFU << (USBFS_DP_PAD * 4U)))) |
                  (dm << (USBFS_DM_PAD * 4U)) | (dp << (USBFS_DP_PAD * 4U));
 }
+
+#endif
 
 /**
  * @brief   Guarded copy of the first two words of an endpoint zero packet.
@@ -473,8 +648,9 @@ static void usb_set_pads(uint32_t dm, uint32_t dp, bool dm_up, bool dp_up) {
  *          host, but a SETUP is still received: its data lands while the
  *          SIE is busy, and @p INT_ST.SETUP_ACT was seen set a few
  *          microseconds later, before the SIE was free.
- * @note    Intended for CH32X035 at 24 and 48 MHz. In advanced mode a fast
- *          interrupt must not stretch the interval.
+ * @note    CH32X035 uses 24 or 48 MHz and CH5 uses PLL clocks of 48 MHz
+ *          or more. In advanced mode a fast interrupt must not stretch the
+ *          interval.
  *
  * @param[in] u         pointer to the USBFS registers block
  * @param[in] src       first byte of the packet
@@ -517,7 +693,7 @@ static bool usb_ep0_try_in(wch_usbfs_t *u, const uint8_t *src, size_t n,
   return false;
 }
 
-#if (CH32_USB_USBFS_SOF_NOTIFY == FALSE) || defined(__DOXYGEN__)
+#if (WCH_USBFS_SOF_NOTIFY == FALSE) || defined(__DOXYGEN__)
 /**
  * @brief   Retry timer callback.
  * @details Makes the retry of a deferred endpoint zero IN packet due, the
@@ -533,7 +709,7 @@ static void usb_ep0_tick(virtual_timer_t *vtp, void *p) {
 
   if (usbp->ep0_in_pending) {
     usbp->ep0_in_due = true;
-    pficSetPending(CH32_USBFS_NUMBER);
+    pficSetPending(WCH_USBFS_IRQ);
   }
 }
 #endif
@@ -568,10 +744,10 @@ static void usb_ep0_defer(hal_usb_driver_c *usbp) {
   if (usbp->ep0_in_retries < USBFS_EP0_IN_RETRIES) {
     usbp->ep0_in_retries++;
     usbp->ep0_in_due = true;
-    pficSetPending(CH32_USBFS_NUMBER);
+    pficSetPending(WCH_USBFS_IRQ);
   }
   else {
-#if CH32_USB_USBFS_SOF_NOTIFY == FALSE
+#if WCH_USBFS_SOF_NOTIFY == FALSE
     syssts_t sts;
 
     /* Thread code reaches here I-locked, the interrupt handler unlocked.*/
@@ -925,6 +1101,24 @@ static void usb_withdraw_packets(hal_usb_driver_c *usbp) {
   }
 }
 
+#if (WCH_USBFS_CH5 == TRUE) || defined(__DOXYGEN__)
+/**
+ * @brief   Drops a transaction still pending when the bus became idle.
+ * @pre     The packets have been withdrawn, that needs the token.
+ *
+ * @param[in] usbp      pointer to the @p hal_usb_driver_c object
+ */
+static void usb_drop_pending(hal_usb_driver_c *usbp) {
+  wch_usbfs_t *u = usbp->usbfs;
+
+  /* The withdrawal leaves the OUT direction alone if a SETUP is pending.*/
+  usbp->epd[0].out.armed = false;
+  usb_write_rx(u, 0U, USBFS_EP_R_TOG_PID(usbp->epd[0].out.next_pid) |
+                      usb_idle_rx(&usbp->epd[0].out));
+  usb_discard_transfer(u, 0U);
+}
+#endif
+
 /**
  * @brief   Takes the device off the bus.
  * @details The D+ pull-up is removed and the device is disabled, the
@@ -937,7 +1131,11 @@ static void usb_leave_bus(hal_usb_driver_c *usbp) {
   wch_usbfs_t *u = usbp->usbfs;
 
   u->BASE_CTRL = (uint8_t)(u->BASE_CTRL & ~USBFS_BASE_CTRL_DEV_PU_EN);
+#if WCH_USBFS_CH5 == TRUE
+  usb_cancel_wake_i(usbp);
+#else
   usb_set_pullups(0U, 0U);
+#endif
   usb_withdraw_packets(usbp);
   usbp->epd[0].out.armed = false;
   usb_write_rx(u, 0U, USBFS_EP_R_TOG_PID(usbp->epd[0].out.next_pid) |
@@ -948,12 +1146,22 @@ static void usb_leave_bus(hal_usb_driver_c *usbp) {
      to the session that is gone, it is discarded with the suspend event.
      The one being served by the interrupt handler is its own business.*/
   usb_wait_sie_free(u);
+#if WCH_USBFS_CH5 == TRUE
+  if (usbp->serving) {
+    usbp->discard_after_token = true;
+    u->INT_FG = (uint8_t)USBFS_INT_SUSPEND;
+  }
+  else {
+    usb_discard_transfer(u, USBFS_INT_SUSPEND);
+  }
+#else
   u->INT_FG = (uint8_t)(usbp->serving ? USBFS_INT_SUSPEND :
                                         (USBFS_INT_SUSPEND |
                                          USBFS_INT_TRANSFER));
+#endif
 }
 
-#if (CH32_USB_USBFS_SOF_NOTIFY == TRUE) || defined(__DOXYGEN__)
+#if (WCH_USBFS_SOF_NOTIFY == TRUE) || defined(__DOXYGEN__)
 /**
  * @brief   Checks whether the device can receive a frame notification.
  *
@@ -986,7 +1194,7 @@ static void usb_sof_tick(virtual_timer_t *vtp, void *p) {
     usbp->ep0_in_due = true;
   }
   if (usbp->sof_due || usbp->ep0_in_due) {
-    pficSetPending(CH32_USBFS_NUMBER);
+    pficSetPending(WCH_USBFS_IRQ);
   }
 }
 #endif
@@ -995,13 +1203,13 @@ static void usb_sof_tick(virtual_timer_t *vtp, void *p) {
 /* Driver interrupt handlers.                                                */
 /*===========================================================================*/
 
-#if (CH32_USB_USE_USBFS == TRUE) || defined(__DOXYGEN__)
+#if (WCH_USBFS_USE == TRUE) || defined(__DOXYGEN__)
 /**
  * @brief   USBFS interrupt handler.
  *
  * @isr
  */
-CH_IRQ_HANDLER(CH32_USBFS_HANDLER) {
+CH_IRQ_HANDLER(WCH_USBFS_HANDLER) {
 
   CH_IRQ_PROLOGUE();
 
@@ -1009,7 +1217,7 @@ CH_IRQ_HANDLER(CH32_USBFS_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
-#endif /* CH32_USB_USE_USBFS == TRUE */
+#endif /* WCH_USBFS_USE == TRUE */
 
 /*===========================================================================*/
 /* Driver exported functions.                                                */
@@ -1022,7 +1230,7 @@ CH_IRQ_HANDLER(CH32_USBFS_HANDLER) {
  */
 void usb_lld_init(void) {
 
-#if CH32_USB_USE_USBFS == TRUE
+#if WCH_USBFS_USE == TRUE
   /* Driver initialization.*/
   usbObjectInit(&USBD1);
   USBD1.usbfs   = (wch_usbfs_t *)USBFS_BASE;
@@ -1034,6 +1242,10 @@ void usb_lld_init(void) {
 /**
  * @brief   Configures and activates the USB peripheral.
  * @note    The device is not attached to the bus, see @p usbConnectBus().
+ * @pre     On CH5 devices the linker script places the endpoint buffers in
+ *          the SRAM window that the 16-bit DMA offsets reach. A placement
+ *          outside it is a build error, caught by an assertion in a build
+ *          with @p CH_DBG_ENABLE_ASSERTS.
  *
  * @param[in] usbp      pointer to the @p hal_usb_driver_c object
  * @return              The operation status.
@@ -1050,9 +1262,19 @@ msg_t usb_lld_start(hal_usb_driver_c *usbp) {
 
   if (false) {
   }
-#if CH32_USB_USE_USBFS == TRUE
+#if WCH_USBFS_USE == TRUE
   else if (&USBD1 == usbp) {
 
+#if WCH_USBFS_CH5 == TRUE
+    /* The PLL is powered by the clock setup.
+       The SIE controls the D+ pull-up, including during detach.*/
+    chDbgAssert(usb_dma_valid(ep0_buffer, sizeof ep0_buffer) &&
+                usb_dma_valid(ep_buffers, sizeof ep_buffers),
+                "endpoint buffers outside the DMA window");
+    sts = chSysGetStatusAndLockX();
+    CH5_PIN_ANALOG_IE = (CH5_PIN_ANALOG_IE & ~CH5_UDP_PU_EN) | CH5_PIN_USB_IE;
+    chSysRestoreStatusX(sts);
+#else
     /* The controller is clocked by the HSI, always on.*/
     rccEnableUSBFS(true);
     rccResetUSBFS();
@@ -1075,6 +1297,7 @@ msg_t usb_lld_start(hal_usb_driver_c *usbp) {
     usb_set_pads(USBFS_PAD_FLOATING, USBFS_PAD_PULL, false, true);
     chSysRestoreStatusX(sts);
 
+#endif
     /* The SIE is reset, everything is masked and cleared.*/
     u->BASE_CTRL  = (uint8_t)(USBFS_BASE_CTRL_RST_SIE |
                               USBFS_BASE_CTRL_CLR_ALL);
@@ -1097,17 +1320,26 @@ msg_t usb_lld_start(hal_usb_driver_c *usbp) {
     u->UDEV_CTRL = (uint8_t)(USBFS_UDEV_CTRL_PD_DIS |
                              USBFS_UDEV_CTRL_PORT_EN);
 
+#if WCH_USBFS_CH5 == TRUE
+    /* No remote wake-up in progress, set before the interrupt handler,
+       which can cancel one, is enabled.*/
+    chVTObjectInit(&usbp->wake_vt);
+    usbp->wake_since          = (rtcnt_t)0;
+    usbp->wake_phase          = WCH_USBFS_WAKE_IDLE;
+    usbp->discard_after_token = false;
+#endif
+
     /* Interrupt sources.*/
     u->INT_FG  = 0xFFU;
     u->INT_EN |= (uint8_t)USBFS_INT_DEFAULT;
-    pficEnableVector(CH32_USBFS_NUMBER, CH32_IRQ_USBFS_PRIORITY);
+    pficEnableVector(WCH_USBFS_IRQ, WCH_USBFS_PRIORITY);
 
-    /* Start of frame notifications, see CH32_USB_USBFS_SOF_NOTIFY. Without
+    /* Start of frame notifications, see WCH_USBFS_SOF_NOTIFY. Without
        them the timer paces the retries of endpoint zero, see
        usb_ep0_defer().*/
     usbp->sof_due = false;
     chVTObjectInit(&usbp->sof_vt);
-#if CH32_USB_USBFS_SOF_NOTIFY == TRUE
+#if WCH_USBFS_SOF_NOTIFY == TRUE
     sts = chSysGetStatusAndLockX();
     chVTDoSetContinuousI(&usbp->sof_vt, TIME_MS2I(1), usb_sof_tick, usbp);
     chSysRestoreStatusX(sts);
@@ -1133,18 +1365,27 @@ void usb_lld_stop(hal_usb_driver_c *usbp) {
   wch_usbfs_t *u = usbp->usbfs;
   syssts_t sts;
 
-#if CH32_USB_USE_USBFS == TRUE
+#if WCH_USBFS_USE == TRUE
   if (&USBD1 == usbp) {
     sts = chSysGetStatusAndLockX();
     chVTResetI(&usbp->sof_vt);
+#if WCH_USBFS_CH5 == TRUE
+    usb_cancel_wake_i(usbp);
+    usbp->discard_after_token = false;
+#endif
     chSysRestoreStatusX(sts);
     u->INT_EN = 0U;
-    pficDisableVector(CH32_USBFS_NUMBER);
+    pficDisableVector(WCH_USBFS_IRQ);
     u->INT_FG    = 0xFFU;
     u->UDEV_CTRL = 0U;
     u->BASE_CTRL = (uint8_t)(USBFS_BASE_CTRL_RST_SIE |
                              USBFS_BASE_CTRL_CLR_ALL);
 
+#if WCH_USBFS_CH5 == TRUE
+    sts = chSysGetStatusAndLockX();
+    CH5_PIN_ANALOG_IE &= ~(CH5_PIN_USB_IE | CH5_UDP_PU_EN);
+    chSysRestoreStatusX(sts);
+#else
     /* The pads are given back as GPIO in their reset state: floating
        inputs, the pull-up selectors at their reset value 01b (AFIO_CTLR
        resets to 0x45), which a later GPIO pull-up relies on,
@@ -1159,6 +1400,7 @@ void usb_lld_stop(hal_usb_driver_c *usbp) {
     chSysRestoreStatusX(sts);
 
     rccDisableUSBFS();
+#endif
     usbp->suspended = false;
     usbp->serving   = false;
     usb_ep0_end_deferral(usbp);
@@ -1254,7 +1496,7 @@ void usb_lld_set_address(hal_usb_driver_c *usbp) {
  * @pre     For an endpoint other than zero: not an isochronous or control
  *          endpoint, a direction with a state has a packet size of one to
  *          64 bytes, and the buffers fit in the pool, see
- *          @p CH32_USB_USBFS_BUFFERS_SIZE. These are programming errors,
+ *          @p WCH_USBFS_BUFFERS_SIZE. These are programming errors,
  *          caught by assertions in a build with @p CH_DBG_ENABLE_ASSERTS.
  *
  * @param[in] usbp      pointer to the @p hal_usb_driver_c object
@@ -1285,7 +1527,7 @@ void usb_lld_init_endpoint(hal_usb_driver_c *usbp, usbep_t ep) {
     usb_ep0_end_deferral(usbp);
     epdp->in.buf   = (uint8_t *)ep0_buffer;
     epdp->out.buf  = (uint8_t *)ep0_buffer;
-    u->UEP_DMA[0]  = (uint32_t)ep0_buffer;
+    usb_set_dma(&u->UEP_DMA[0], ep0_buffer);
     r->TX_LEN      = 0U;
     r->CTRL        = (uint16_t)(USBFS_EP_T_RES_NAK | USBFS_EP_R_RES_NAK);
     return;
@@ -1326,10 +1568,10 @@ void usb_lld_init_endpoint(hal_usb_driver_c *usbp, usbep_t ep) {
   r->TX_LEN = 0U;
   r->CTRL   = (uint16_t)(USBFS_EP_T_RES_NAK | USBFS_EP_R_RES_NAK);
   if (ep < 4U) {
-    u->UEP_DMA[ep] = (uint32_t)base;
+    usb_set_dma(&u->UEP_DMA[ep], base);
   }
   else if (ep > 4U) {
-    u->UEP_DMA_H[ep - 5U] = (uint32_t)base;
+    usb_set_dma(&u->UEP_DMA_H[ep - 5U], base);
   }
   else {
     /* Endpoint four follows endpoint zero.*/
@@ -1637,7 +1879,10 @@ void usb_lld_connect_bus(hal_usb_driver_c *usbp) {
 
   sts = chSysGetStatusAndLockX();
   if (usb_bus_is_switchable(usbp)) {
+#if WCH_USBFS_CH5 == FALSE
     usb_set_pullups(USBFS_PUE_ATTACHED, 0U);
+#endif
+
     u->BASE_CTRL = (uint8_t)(u->BASE_CTRL | USBFS_BASE_CTRL_DEV_PU_EN);
   }
   chSysRestoreStatusX(sts);
@@ -1673,8 +1918,11 @@ void usb_lld_disconnect_bus(hal_usb_driver_c *usbp) {
  * @details The controller has no resume signalling of its own in device
  *          mode: the data lines are driven to the K state through their
  *          pull-ups, D- up and D+ down, for
- *          @p CH32_USB_USBFS_WAKEUP_DURATION milliseconds, as WCH's own
+ *          @p WCH_USBFS_WAKEUP_DURATION milliseconds, as WCH's own
  *          code does.
+ * @note    On CH592 the request is asynchronous. Keep timer callback
+ *          latency, including preceding callbacks, below 1ms so K is
+ *          released within 15ms even at the longest supported setting.
  * @note    Nothing is done unless the bus is suspended: a detached device
  *          is not, whatever the state of the upper layer, and the host can
  *          have resumed the bus in the meanwhile.
@@ -1684,6 +1932,19 @@ void usb_lld_disconnect_bus(hal_usb_driver_c *usbp) {
  * @notapi
  */
 void usb_lld_wakeup_host(hal_usb_driver_c *usbp) {
+#if WCH_USBFS_CH5 == TRUE
+
+  /* Start both edges from timer interrupts. One extra tick covers the
+     phase of the request, even if suspend happened just before a tick.
+     Each intervening bus transition cancels this one-shot request.*/
+  chSysLock();
+  if ((usbp->wake_phase == WCH_USBFS_WAKE_IDLE) && usb_can_wake(usbp)) {
+    usbp->wake_phase = WCH_USBFS_WAKE_GUARD;
+    usbp->wake_since = chSysGetRealtimeCounterX();
+    chVTDoSetI(&usbp->wake_vt, USB_WAKEUP_IDLE_TIME + 1U, usb_wake_tick, usbp);
+  }
+  chSysUnlock();
+#else
   wch_usbfs_t *u = usbp->usbfs;
   sysinterval_t elapsed;
 
@@ -1707,7 +1968,7 @@ void usb_lld_wakeup_host(hal_usb_driver_c *usbp) {
   usb_set_pullups(0U, USBFS_PUE_ATTACHED);
   chSysUnlock();
 
-  chThdSleepMilliseconds(CH32_USB_USBFS_WAKEUP_DURATION);
+  chThdSleepMilliseconds(WCH_USBFS_WAKEUP_DURATION);
 
   /* The device may have been detached or the driver stopped during the
      sleep: the D+ pull-up comes back only if the device is still
@@ -1725,6 +1986,7 @@ void usb_lld_wakeup_host(hal_usb_driver_c *usbp) {
     usb_set_pads(USBFS_PAD_FLOATING, USBFS_PAD_PULL, false, true);
   }
   chSysUnlock();
+#endif
 }
 
 /**
@@ -1740,7 +2002,7 @@ void usb_lld_wakeup_host(hal_usb_driver_c *usbp) {
  */
 void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
   wch_usbfs_t *u = usbp->usbfs;
-  uint8_t flags, st;
+  uint8_t flags, st, mis;
   usbep_t ep;
   bool suspended, retry;
 
@@ -1761,10 +2023,31 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
      flags of this snapshot are equally stale, anything still pending
      enters the interrupt again.*/
   if ((flags & USBFS_INT_BUS_RST) != 0U) {
+#if WCH_USBFS_CH5 == TRUE
+    chSysLockFromISR();
+    usb_cancel_wake_i(usbp);
+    chSysUnlockFromISR();
+    usbp->discard_after_token = false;
+    usb_discard_transfer(u, USBFS_INT_BUS_RST);
+#else
     u->INT_FG = (uint8_t)(USBFS_INT_BUS_RST | USBFS_INT_TRANSFER);
+#endif
     _usb_reset(usbp);
     return;
   }
+
+#if WCH_USBFS_CH5 == TRUE
+  /* A real transaction proves host activity, even during the settling
+     interval. Restore the endpoints before passing it to the binder.*/
+  if (usbp->suspended && ((flags & USBFS_INT_TRANSFER) != 0U) &&
+      ((u->BASE_CTRL & USBFS_BASE_CTRL_DEV_PU_EN) != 0U)) {
+    chSysLockFromISR();
+    usb_cancel_wake_i(usbp);
+    chSysUnlockFromISR();
+    usbp->suspended = false;
+    _usb_wakeup(usbp);
+  }
+#endif
 
   /* One transaction. The controller answers NAK to everything but a SETUP
      until the flag is cleared, so the token, the received size and the
@@ -1777,20 +2060,36 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
     /* Endpoint zero transactions resolve a deferred packet themselves:
        a SETUP cancels it, an OUT ends its transfer.*/
     retry = usbp->ep0_in_pending && (ep != 0U) &&
-            ((st & USBFS_INT_ST_TOKEN_MASK) != USBFS_INT_ST_TOKEN_SETUP);
+            !usb_is_setup(st);
     usbp->serving = true;
-    if ((st & USBFS_INT_ST_TOKEN_MASK) == USBFS_INT_ST_TOKEN_SETUP) {
+    if (usb_is_setup(st)) {
       /* Endpoint zero whatever the endpoint field says, the field is not
          updated by a SETUP transaction. The same test as in
          usb_setup_is_pending().*/
       usb_serve_setup(usbp);
     }
     else if (ep <= (usbep_t)USB_MAX_ENDPOINTS) {
+      /* CH5 leaves a completed token in place if SETUP_ACT arrives
+         concurrently. Acknowledge this token first. The interrupt then
+         repeats with the idle token and SETUP_ACT (CH592 17.2.1).*/
       switch (st & USBFS_INT_ST_TOKEN_MASK) {
       case USBFS_INT_ST_TOKEN_IN:
         usb_serve_in(usbp, ep);
         break;
       case USBFS_INT_ST_TOKEN_OUT:
+#if WCH_USBFS_CH5 == TRUE
+        /* SETUP overwrites EP0 data, but preserves RX_LEN and TOG_OK.
+           A matching status OUT has no payload to lose, the data of one
+           that is not empty is ignored without a SETUP as well.
+           Complete it before the next SETUP can reset the waiter.*/
+        if ((ep == 0U) && ((st & USBFS_INT_ST_SETUP_ACT) != 0U) &&
+            (((st & USBFS_INT_ST_TOG_OK) == 0U) ||
+             ((u->RX_LEN != 0U) &&
+              (usbp->ep0state != USB_EP0_OUT_WAITING_STS)) ||
+             (usbp->ep0state == USB_EP0_OUT_RX))) {
+          break;
+        }
+#endif
         usb_serve_out(usbp, ep, st);
         break;
       default:
@@ -1808,16 +2107,53 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
       usb_ep0_retry(usbp);
     }
     usbp->serving = false;
-    u->INT_FG = (uint8_t)USBFS_INT_TRANSFER;
+#if WCH_USBFS_CH5 == TRUE
+    if (usbp->discard_after_token) {
+      usbp->discard_after_token = false;
+      usb_discard_transfer(u, 0U);
+    }
+    else
+#endif
+    {
+      u->INT_FG = (uint8_t)USBFS_INT_TRANSFER;
+    }
   }
 
   /* Suspend and resume share one flag and the flag does not say which: the
      state is read from MIS_ST and only its changes are notified. WCH's code
      reads it 10 microseconds after clearing the flag.*/
+#if WCH_USBFS_CH5 == TRUE
   if ((flags & USBFS_INT_SUSPEND) != 0U) {
     u->INT_FG = (uint8_t)USBFS_INT_SUSPEND;
-    chSysPolledDelayX(US2RTC(CH32_HCLK, 10U));
-    suspended = (bool)((u->MIS_ST & USBFS_MIS_ST_SUSPEND) != 0U);
+    if (usbp->wake_phase == WCH_USBFS_WAKE_GUARD) {
+      chSysLockFromISR();
+      usb_cancel_wake_i(usbp);
+      chSysUnlockFromISR();
+    }
+  }
+  /* Do not expose the PHY's own K pulse or its release to services.
+     A software pend samples the live status even if no edge follows.*/
+  if ((((flags & USBFS_INT_SUSPEND) != 0U) ||
+       (usbp->wake_phase == WCH_USBFS_WAKE_CHECK)) &&
+      (usbp->wake_phase != WCH_USBFS_WAKE_DRIVE) &&
+      (usbp->wake_phase != WCH_USBFS_WAKE_SETTLE) &&
+      ((u->BASE_CTRL & USBFS_BASE_CTRL_DEV_PU_EN) != 0U)) {
+    usbp->wake_phase = WCH_USBFS_WAKE_IDLE;
+#else
+  if ((flags & USBFS_INT_SUSPEND) != 0U) {
+    u->INT_FG = (uint8_t)USBFS_INT_SUSPEND;
+#endif
+    chSysPolledDelayX(US2RTC(WCH_USBFS_HCLK, 10U));
+    mis = u->MIS_ST;
+#if WCH_USBFS_CH5 == TRUE
+    /* A reset starting during the delay can look like a resume. Leave
+       its flag pending for the reset path at the next IRQ entry.*/
+    if (((mis & USBFS_MIS_ST_BUS_RST) != 0U) ||
+        ((u->INT_FG & USBFS_INT_BUS_RST) != 0U)) {
+      return;
+    }
+#endif
+    suspended = (bool)((mis & USBFS_MIS_ST_SUSPEND) != 0U);
     if (suspended != usbp->suspended) {
       usbp->suspended = suspended;
       if (suspended) {
@@ -1826,6 +2162,15 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
         /* The upper layer cancels the transfers, nothing must be left
            waiting in the controller on their behalf.*/
         usb_withdraw_packets(usbp);
+#if WCH_USBFS_CH5 == TRUE
+        /* The bus has been idle for 3ms. A SETUP exposed by the
+           acknowledgement above is older than that, its request is
+           cancelled too. Left pending it would look like host activity
+           and wake up the device.*/
+        if ((u->INT_FG & USBFS_INT_TRANSFER) != 0U) {
+          usb_drop_pending(usbp);
+        }
+#endif
         _usb_suspend(usbp);
       }
       else {
@@ -1847,7 +2192,7 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
       usb_ep0_retry(usbp);
     }
     else {
-      pficSetPending(CH32_USBFS_NUMBER);
+      pficSetPending(WCH_USBFS_IRQ);
     }
   }
 
@@ -1857,7 +2202,7 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
     u->INT_FG = flags;
   }
 
-#if CH32_USB_USBFS_SOF_NOTIFY == TRUE
+#if WCH_USBFS_SOF_NOTIFY == TRUE
   /* Start of frame notification made due by the timer, sent only while the
      device is configured, attached and the bus is not suspended.*/
   if (usbp->sof_due) {

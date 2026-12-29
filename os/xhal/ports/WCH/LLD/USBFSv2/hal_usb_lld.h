@@ -16,11 +16,17 @@
 
 /**
  * @file    USBFSv2/hal_usb_lld.h
- * @brief   WCH USBFS (CH32X035 variant) USB subsystem low level driver
+ * @brief   WCH USBFS (CH32X035 and CH592) USB subsystem low level driver
  *          header.
- * @details Starting USB takes over PC16 (D-) and PC17 (D+) and sets the
- *          transceiver supply and pull-up in AFIO. Stopping leaves both
- *          pads as floating inputs. Reconfigure them before reuse.
+ * @details On CH32X035 starting USB takes over PC16 (D-) and PC17 (D+) and
+ *          sets the transceiver supply and pull-up in AFIO. Stopping
+ *          leaves both pads as floating inputs. Reconfigure them before
+ *          reuse.
+ * @details On CH592 starting USB gives PB10 (D-) and PB11 (D+) to the
+ *          transceiver, bit @p CH5_PIN_USB_IE of @p CH5_PIN_ANALOG_IE,
+ *          and clears @p CH5_UDP_PU_EN in the same register so that the
+ *          controller alone switches the D+ pull-up. Stopping clears both
+ *          bits. The GPIO configuration of the two pads is not touched.
  * @note    Isochronous endpoints are unsupported. Check packet sizes and
  *          the endpoint buffer budget with assertions enabled.
  *
@@ -63,6 +69,30 @@
 /* Driver pre-compile time settings.                                         */
 /*===========================================================================*/
 
+#if (WCH_USBFS_CH5 == TRUE) && !defined(__DOXYGEN__)
+/* CH592 USB is clocked from the 480MHz PLL. Limit the EP0 guarded
+   stores to the two tested PLL profiles.*/
+#if !CH5_HAS_USBFS || !CH5_USB_USE_USBFS
+#error "USB driver activated without CH592 USBFS"
+#endif
+#if (CH5_HCLK != 48000000U) && (CH5_HCLK != 60000000U)
+#error "CH592 USBFS requires a 48MHz or 60MHz PLL profile"
+#endif
+#if !defined(WCH_USBFS_SRAM_SIZE)
+#error "WCH_USBFS_SRAM_SIZE not defined in registry"
+#endif
+#if !defined(CH5_IRQ_USBFS_PRIORITY)
+#error "CH5_IRQ_USBFS_PRIORITY not defined"
+#endif
+#define WCH_USBFS_USE                       CH5_USB_USE_USBFS
+#define WCH_USBFS_HCLK                      CH5_HCLK
+#define WCH_USBFS_IRQ                       CH5_USBFS_NUMBER
+#define WCH_USBFS_HANDLER                   CH5_USBFS_HANDLER
+#define WCH_USBFS_PRIORITY                  CH5_IRQ_USBFS_PRIORITY
+#define WCH_USBFS_SOF_NOTIFY                CH5_USB_USBFS_SOF_NOTIFY
+#define WCH_USBFS_BUFFERS_SIZE              CH5_USB_USBFS_BUFFERS_SIZE
+#define WCH_USBFS_WAKEUP_DURATION           CH5_USB_USBFS_WAKEUP_DURATION
+#else
 /**
  * @name    CH32 configuration options
  * @{
@@ -160,26 +190,49 @@
 #error "CH32_IRQ_USBFS_PRIORITY not defined in xmcuconf.h"
 #endif
 
-#if CH32_USB_USE_USBFS &&                                                   \
-    !CH_IRQ_IS_VALID_KERNEL_PRIORITY(CH32_IRQ_USBFS_PRIORITY)
-#error "Invalid IRQ priority assigned to USBFS"
-#endif
-
-#if (CH32_USB_USBFS_BUFFERS_SIZE % 64U) != 0U
-#error "CH32_USB_USBFS_BUFFERS_SIZE must be a multiple of 64"
-#endif
-
-#if (CH32_USB_USBFS_WAKEUP_DURATION < 1U) ||                                \
-    (CH32_USB_USBFS_WAKEUP_DURATION > 15U)
-#error "CH32_USB_USBFS_WAKEUP_DURATION must be 1 to 15 milliseconds"
-#endif
-
 /* An endpoint zero IN packet is written in the buffer shortly after the
    check that no SETUP packet is being received, see usb_ep0_try_in(), and
    the time between the two grows as HCLK falls. The guard was measured on
    the CH32X035 at 24MHz and 48MHz only.*/
 #if CH32_USB_USE_USBFS && (CH32_HCLK < 24000000U)
 #error "USBFS requires CH32_HCLK of at least 24MHz"
+#endif
+
+#define WCH_USBFS_USE                       CH32_USB_USE_USBFS
+#define WCH_USBFS_HCLK                      CH32_HCLK
+#define WCH_USBFS_IRQ                       CH32_USBFS_NUMBER
+#define WCH_USBFS_HANDLER                   CH32_USBFS_HANDLER
+#define WCH_USBFS_PRIORITY                  CH32_IRQ_USBFS_PRIORITY
+#define WCH_USBFS_SOF_NOTIFY                CH32_USB_USBFS_SOF_NOTIFY
+#define WCH_USBFS_BUFFERS_SIZE              CH32_USB_USBFS_BUFFERS_SIZE
+#define WCH_USBFS_WAKEUP_DURATION           CH32_USB_USBFS_WAKEUP_DURATION
+#endif
+
+#if !CH_IRQ_IS_VALID_KERNEL_PRIORITY(WCH_USBFS_PRIORITY)
+#error "Invalid IRQ priority assigned to USBFS"
+#endif
+
+#if WCH_USBFS_CH5 == TRUE
+#if (WCH_USBFS_BUFFERS_SIZE == 0U) || ((WCH_USBFS_BUFFERS_SIZE % 64U) != 0U)
+#error "USBFS buffer size must be a positive multiple of 64"
+#endif
+#elif (WCH_USBFS_BUFFERS_SIZE % 64U) != 0U
+#error "CH32_USB_USBFS_BUFFERS_SIZE must be a multiple of 64"
+#endif
+
+#if (WCH_USBFS_WAKEUP_DURATION < 1U) || (WCH_USBFS_WAKEUP_DURATION > 15U)
+#error "USBFS wakeup duration must be 1 to 15 milliseconds"
+#endif
+
+#if WCH_USBFS_CH5 == TRUE
+/* Both edges run on timer expiry. Reserve 1ms for interrupt latency at
+   each end of the USB 1..15ms range, including rounding to whole ticks.*/
+#define WCH_USBFS_WAKE_TICKS                                               \
+  ((WCH_USBFS_WAKEUP_DURATION * CH_CFG_ST_FREQUENCY + 999U) / 1000U)
+#if (WCH_USBFS_WAKE_TICKS * 1000U < 2U * CH_CFG_ST_FREQUENCY) ||           \
+    (WCH_USBFS_WAKE_TICKS * 1000U > 14U * CH_CFG_ST_FREQUENCY)
+#error "CH592 USBFS wakeup must round to 2..14ms at the system tick rate"
+#endif
 #endif
 
 /*===========================================================================*/
@@ -232,6 +285,19 @@ typedef struct {
   wch_usbfs_ep_side_t           out;
 } wch_usbfs_ep_context_t;
 
+#if (WCH_USBFS_CH5 == TRUE) || defined(__DOXYGEN__)
+/**
+ * @brief   Type of the phase of a remote wake-up request, CH5 only.
+ */
+typedef enum {
+  WCH_USBFS_WAKE_IDLE = 0,          /**< No request in progress.            */
+  WCH_USBFS_WAKE_GUARD = 1,         /**< Waiting for the bus idle time.     */
+  WCH_USBFS_WAKE_DRIVE = 2,         /**< Driving the K state.               */
+  WCH_USBFS_WAKE_SETTLE = 3,        /**< K released, bus state not valid.   */
+  WCH_USBFS_WAKE_CHECK = 4          /**< Bus state check due in the handler.*/
+} wch_usbfs_wake_phase_t;
+#endif
+
 /*===========================================================================*/
 /* Driver macros.                                                            */
 /*===========================================================================*/
@@ -240,6 +306,25 @@ typedef struct {
  * @brief   Low level fields of the USB configuration structure.
  */
 #define usb_lld_config_fields
+
+/**
+ * @brief   Low level fields of the USB driver structure, CH5 only.
+ */
+#if (WCH_USBFS_CH5 == TRUE) || defined(__DOXYGEN__)
+#define usb_lld_driver_ch5_fields                                           \
+  /* Remote wake-up timer. The start of frame timer can be in use for a     \
+     deferred endpoint zero packet.*/                                       \
+  virtual_timer_t               wake_vt;                                    \
+  /* Realtime counter at the start of the current wake-up phase.*/          \
+  rtcnt_t                       wake_since;                                 \
+  /* Phase of the remote wake-up request.*/                                 \
+  volatile wch_usbfs_wake_phase_t wake_phase;                               \
+  /* The device was detached while the interrupt handler was serving a      \
+     transaction, a SETUP packet behind it is discarded with it.*/          \
+  bool                          discard_after_token;
+#else
+#define usb_lld_driver_ch5_fields
+#endif
 
 /**
  * @brief   Low level fields of the USB driver structure.
@@ -272,6 +357,7 @@ typedef struct {
   /* A retry of the deferred packet is due, set by the timer after the      \
      immediate retries.*/                                                   \
   volatile bool                 ep0_in_due;                                 \
+  usb_lld_driver_ch5_fields                                                 \
   /* Endpoints hardware contexts, index zero is endpoint zero.*/            \
   wch_usbfs_ep_context_t        epd[USB_MAX_ENDPOINTS + 1U]
 
@@ -308,7 +394,7 @@ typedef struct {
 /* External declarations.                                                    */
 /*===========================================================================*/
 
-#if (CH32_USB_USE_USBFS == TRUE) && !defined(__DOXYGEN__)
+#if (WCH_USBFS_USE == TRUE) && !defined(__DOXYGEN__)
 extern hal_usb_driver_c USBD1;
 #endif
 

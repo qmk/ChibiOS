@@ -16,11 +16,10 @@
 
 /**
  * @file    USBFSv2/wch_usbfs.h
- * @brief   WCH USBFS (CH32X035 variant) registers layout header.
+ * @brief   WCH USBFS registers layout header.
  * @details Device mode registers of the full speed USB controller of the
- *          CH32X035 and CH32X033, as described in their reference manual,
- *          chapter 18. The endpoints 5 to 7 have their registers in a
- *          second bank, after a gap.
+ *          CH32X035 and CH32X033 (chapter 18) and CH592 (chapter 17).
+ *          Endpoints 5 to 7 have their registers in a second bank.
  * @note    This is not the USBFS controller of CH32V20x and CH32V205, whose
  *          endpoint registers are laid out differently.
  *
@@ -30,6 +29,11 @@
 
 #ifndef WCH_USBFS_H
 #define WCH_USBFS_H
+
+/* Registry checks for robustness.*/
+#if !defined(WCH_USBFS_CH5)
+#error "WCH_USBFS_CH5 not defined in registry"
+#endif
 
 /**
  * @brief   Number of the available endpoints.
@@ -44,12 +48,33 @@ typedef struct {
   /**
    * @brief   Size of the packet to be transmitted.
    */
+#if WCH_USBFS_CH5 == TRUE
+  volatile uint8_t          TX_LEN;
+  uint8_t                   RESERVED01;
+#else
   volatile uint16_t         TX_LEN;
+#endif
   /**
    * @brief   Endpoint control, both directions.
    */
+#if WCH_USBFS_CH5 == TRUE
+  volatile uint8_t          CTRL;
+  uint8_t                   RESERVED03;
+#else
   volatile uint16_t         CTRL;
+#endif
 } wch_usbfs_ep_t;
+
+/* DMA registers have a four-byte stride on both variants. CH5 uses
+   a halfword SRAM offset and reserves the high halfword of each slot.*/
+#if WCH_USBFS_CH5 == TRUE
+typedef struct {
+  volatile uint16_t         ADDR;
+  uint16_t                  RESERVED02;
+} wch_usbfs_dma_t;
+#else
+typedef volatile uint32_t wch_usbfs_dma_t;
+#endif
 
 /**
  * @brief   Type of the WCH USBFS registers block, device mode.
@@ -63,20 +88,42 @@ typedef struct {
   volatile uint8_t          MIS_ST;             /* 0x05 */
   volatile uint8_t          INT_FG;             /* 0x06 */
   volatile uint8_t          INT_ST;             /* 0x07 */
+#if WCH_USBFS_CH5 == TRUE
+  volatile uint8_t          RX_LEN;             /* 0x08 */
+  uint8_t                   RESERVED09;         /* 0x09 */
+#else
   volatile uint16_t         RX_LEN;             /* 0x08 */
+#endif
   volatile uint16_t         RESERVED0A;         /* 0x0A */
   volatile uint8_t          UEP4_1_MOD;         /* 0x0C */
   volatile uint8_t          UEP2_3_MOD;         /* 0x0D */
   volatile uint8_t          UEP567_MOD;         /* 0x0E */
   volatile uint8_t          RESERVED0F;         /* 0x0F */
-  volatile uint32_t         UEP_DMA[4];         /* 0x10, EP0...EP3 */
+  wch_usbfs_dma_t           UEP_DMA[4];         /* 0x10, EP0...EP3 */
   wch_usbfs_ep_t            UEP[5];             /* 0x20, EP0...EP4 */
   volatile uint32_t         RESERVED34[8];      /* 0x34 */
-  volatile uint32_t         UEP_DMA_H[3];       /* 0x54, EP5...EP7 */
+  wch_usbfs_dma_t           UEP_DMA_H[3];       /* 0x54, EP5...EP7 */
   volatile uint32_t         RESERVED60;         /* 0x60 */
   wch_usbfs_ep_t            UEP_H[3];           /* 0x64, EP5...EP7 */
   volatile uint32_t         UEPX_MOD;           /* 0x70 */
 } wch_usbfs_t;
+
+#if WCH_USBFS_CH5 == TRUE
+#if defined(__cplusplus)
+#define WCH_USBFS_ASSERT(c)             static_assert(c, #c)
+#else
+#define WCH_USBFS_ASSERT(c)             _Static_assert(c, #c)
+#endif
+WCH_USBFS_ASSERT(sizeof(wch_usbfs_ep_t) == 4U);
+WCH_USBFS_ASSERT(sizeof(wch_usbfs_dma_t) == 4U);
+WCH_USBFS_ASSERT(offsetof(wch_usbfs_t, RX_LEN) == 0x08U);
+WCH_USBFS_ASSERT(offsetof(wch_usbfs_t, UEP_DMA[3].ADDR) == 0x1CU);
+WCH_USBFS_ASSERT(offsetof(wch_usbfs_t, UEP[4].CTRL) == 0x32U);
+WCH_USBFS_ASSERT(offsetof(wch_usbfs_t, UEP_DMA_H[2].ADDR) == 0x5CU);
+WCH_USBFS_ASSERT(offsetof(wch_usbfs_t, UEP_H[2].CTRL) == 0x6EU);
+WCH_USBFS_ASSERT(offsetof(wch_usbfs_t, UEPX_MOD) == 0x70U);
+#undef WCH_USBFS_ASSERT
+#endif
 
 /**
  * @name    BASE_CTRL register bits definitions

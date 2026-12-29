@@ -98,6 +98,10 @@ print('''
 #define CH5_CLK_PLL_PWR     (1U << 20)
 #define CH5_CLK_PLL_SEL     (1U << 6)
 #define CH5_CLK_SYS_MASK    0xDFU
+#define CH5_PIN_ANALOG_IE   (*(volatile uint16_t *)0x4000101AU)
+#define CH5_PIN_USB_IE      (1U << 7)
+#define CH5_UDP_PU_EN       (1U << 6)
+#define USBFS_BASE          0x40008000U
 #define CH5_PIN_UART0       (1U << 4)
 #define CH5_UART_MCR_INT_OE (1U << 3)
 #define CH5_UART_MCR_LOOP   (1U << 4)

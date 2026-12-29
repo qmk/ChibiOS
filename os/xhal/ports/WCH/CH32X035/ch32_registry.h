@@ -54,8 +54,10 @@
 #define CH32_HAS_USART8                     FALSE
 
 /* USB attributes. The full speed controller, device mode, on PC16 (D-)
-   and PC17 (D+), reference manual chapter 18.*/
+   and PC17 (D+), reference manual chapter 18. WCH_USBFS_CH5 selects the
+   CH5 variant of the USBFSv2 driver.*/
 #define CH32_HAS_USBFS                      TRUE
+#define WCH_USBFS_CH5                       FALSE
 /** @} */
 
 #endif /* CH32_REGISTRY_H */

@@ -305,17 +305,32 @@
  *   64 bytes, the entire `CH32_USB_USBFS_BUFFERS_SIZE` in this demo.
  *   Its millisecond SOF notification comes from a virtual timer. Use IN
  *   completions to measure report spacing.
+ * - **CH592F HID1K** uses the same driver on PB11 (D+) and PB10 (D-).
+ *   USB runs from the 480 MHz PLL. Set `CH5_SYSCLK` to 48 or 60 MHz, any
+ *   other clock stops the build. Stopping USB returns both pads to their
+ *   GPIO configuration. The endpoint budget follows the X035 rules and
+ *   `CH5_USB_USBFS_BUFFERS_SIZE` is 64 bytes in this demo, all of it
+ *   taken by EP1 IN. SOF notifications again come from a virtual timer.
+ *   `usbWakeupHost()` only starts a remote wakeup and returns. A virtual
+ *   timer waits for the bus idle time, then drives and releases the
+ *   resume signal. `CH5_USB_USBFS_WAKEUP_DURATION`, rounded up to whole
+ *   system ticks, must come to 2 to 14 ms or the build stops. Keep the
+ *   latency of timer callbacks below 1 ms so that the signal ends within
+ *   the 15 ms that USB allows.
  *
- * For a USB serial console, build either CDC test below and look for
- * `XHAL USB CDC test` on the host serial port. Both run at full speed.
+ * For a USB serial console, build one of the CDC tests below and look for
+ * `XHAL USB CDC test` on the host serial port. All run at full speed.
  * In `source/usbcfg.c`, EP1 carries 64-byte packets in each direction
  * and EP2 IN carries 8-byte notifications. The V205 allocates 64 + 64 + 8
- * = 136 bytes. X035 allocates three fixed 64-byte buffers, or 192 bytes.
- * The board-specific `portab.c` files check these budgets at build time.
+ * = 136 bytes. X035 and CH592F allocate three fixed 64-byte buffers, or
+ * 192 bytes. The board-specific `portab.c` files check these budgets at
+ * build time. The CH592F one also requires `CH5_USB_USBFS_SOF_NOTIFY`,
+ * because the serial driver flushes short replies from that notification.
  *
  * @code{.sh}
  * make -C testxhal/USB_CDC -f make/ch32v205r_evt.make
  * make -C testxhal/USB_CDC -f make/ch32x035f8u6.make
+ * make -C testxhal/USB_CDC -f make/weact_ch592f.make
  * @endcode
  *
  * @section wch_refs Hardware references
@@ -328,6 +343,6 @@
  * |-----------------|---------------|
  * | [CH32V205 reference manual](https://github.com/ch32-riscv-ug/CH32V205) | Clocks 3, PFIC 9, GPIO 10, USART 17, USBHS 22 |
  * | [CH32X035 reference manual](https://github.com/openwch/ch32x035) | Clocks 3, PFIC 7, GPIO 8, USART 14, USBFS 18 |
- * | [CH592](https://github.com/openwch/ch592) and [CH572/CH570](https://github.com/openwch/ch570) datasheets | Interrupts 3, safe access 4.2, GPIO 7, UART 9 |
+ * | [CH592](https://github.com/openwch/ch592) and [CH572/CH570](https://github.com/openwch/ch570) datasheets | Interrupts 3, safe access 4.2, GPIO 7, UART 9, USBFS 17 (CH592) |
  * | [CH585](https://github.com/openwch/ch585) datasheet | Interrupts 3, safe access 4.2, clocks 6, GPIO 7, UART 9 |
  */

@@ -37,6 +37,13 @@
    zero keeps all of it in SRAM.*/
 #define CH5_SIO_COMPACT_FROM                0U
 
+/* USBFS device mode. EP0 and EP4 share a dedicated allocation.*/
+#define CH5_USB_USE_USBFS                   FALSE
+#define CH5_USB_USBFS_SOF_NOTIFY            TRUE
+#define CH5_USB_USBFS_BUFFERS_SIZE          768U
+#define CH5_USB_USBFS_WAKEUP_DURATION       8U
+
+#define CH5_IRQ_USBFS_PRIORITY              5
 #define CH5_IRQ_UART_PRIORITY               5
 #define CH5_IRQ_GPIO_PRIORITY               6
 #define QINGKE_ST_IRQ_PRIORITY              4
