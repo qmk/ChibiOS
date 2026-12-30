@@ -168,13 +168,6 @@
 #endif
 
 /**
- * @brief   Enables the use of the WFI instruction in the idle thread loop.
- */
-#if !defined(CORTEX_ENABLE_WFI_IDLE)
-#define CORTEX_ENABLE_WFI_IDLE          FALSE
-#endif
-
-/**
  * @brief   Alternate preemption method.
  * @details Activating this option will make the Kernel use the PendSV
  *          handler for preemption instead of the NMI handler.
@@ -224,6 +217,14 @@
 #endif
 #else /* CH_CFG_SMP_MODE != TRUE */
 #endif /* CH_CFG_SMP_MODE != TRUE */
+
+/**
+ * @brief   Enables the use of the WFI instruction in the idle thread loop.
+ * @note    The SMP support, included above, can have a different default.
+ */
+#if !defined(CORTEX_ENABLE_WFI_IDLE)
+#define CORTEX_ENABLE_WFI_IDLE          FALSE
+#endif
 
 /**
  * @name    Architecture
