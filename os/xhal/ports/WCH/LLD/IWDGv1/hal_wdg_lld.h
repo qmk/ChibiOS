@@ -15,7 +15,7 @@
 */
 
 /**
- * @file    xWDGv1/hal_wdg_lld.h
+ * @file    IWDGv1/hal_wdg_lld.h
  * @brief   CH32 WDG subsystem low level driver header.
  *
  * @addtogroup WDG
