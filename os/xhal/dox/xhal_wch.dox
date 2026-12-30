@@ -436,10 +436,20 @@
  * | ----- | ------- | ---------------- | --- |
  * | PAL | Ports A to E, EXTI lines | GPIOv1 | - |
  * | SIO | SIOD1 to SIOD10 | USARTv1 | - |
+ * | WDG | WDGD1 | IWDGv1 | - |
+ *
+ * Points to check in an application:
+ *
+ * - **WDG** cannot be stopped once it is started.
  *
  * The low power modes, the window watchdog, the backup registers, the
  * I3C, FSMC, LTDC and DVP units, the operational amplifiers and the USB host
  * have no XHAL class. The registers are in the device header.
+ *
+ * Test applications for the CH32V407V EVT board are in the
+ * `cfg/ch32v407v_evt` directories of `testxhal`, the pins are set in each
+ * `portab.c`. The board has no user button, connect PB1 to 3.3V where a test
+ * waits for one.
  *
  * @section wch_refs Hardware references
  *

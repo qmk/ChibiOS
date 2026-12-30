@@ -105,4 +105,9 @@
 #define CH32_SIO_USE_USART9                 ${doc.CH32_SIO_USE_USART9!"FALSE"}
 #define CH32_SIO_USE_USART10                ${doc.CH32_SIO_USE_USART10!"FALSE"}
 
+/*
+ * WDG driver system settings.
+ */
+#define CH32_WDG_USE_IWDG                   ${doc.CH32_WDG_USE_IWDG!"FALSE"}
+
 #endif /* XMCUCONF_H */
