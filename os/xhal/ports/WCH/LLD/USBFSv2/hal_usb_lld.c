@@ -388,10 +388,93 @@ static inline bool usb_setup_is_pending(hal_usb_driver_c *usbp) {
 
 #if WCH_USBFS_CH5 == TRUE
 /**
+ * @brief   Starts driving the K state.
+ *
+ * @param[in] usbp      pointer to the @p hal_usb_driver_c object
+ */
+static void usb_drive_resume(hal_usb_driver_c *usbp) {
+
+  usbp->usbfs->UDEV_CTRL |= USBFS_UDEV_CTRL_LOW_SPEED;
+}
+
+/**
+ * @brief   Stops driving the K state.
+ *
+ * @param[in] usbp      pointer to the @p hal_usb_driver_c object
+ */
+static void usb_release_resume(hal_usb_driver_c *usbp) {
+
+  usbp->usbfs->UDEV_CTRL &= ~USBFS_UDEV_CTRL_LOW_SPEED;
+}
+#else
+/**
+ * @brief   Sets the pull-up mode of the data lines.
+ *
+ * @param[in] dp        D+ pull-up mode, AFIO_CTLR.UDP_PUE
+ * @param[in] dm        D- pull-up mode, AFIO_CTLR.UDM_PUE
+ */
+static void usb_set_pullups(uint32_t dp, uint32_t dm) {
+
+  AFIO->CTLR = (AFIO->CTLR & ~(AFIO_CTLR_UDP_PUE | AFIO_CTLR_UDM_PUE)) |
+               (dp << AFIO_CTLR_UDP_PUE_Pos) | (dm << AFIO_CTLR_UDM_PUE_Pos);
+}
+
+/**
+ * @brief   Sets the mode of the data line pads.
+ * @details @p dm and @p dp are the mode fields of the two pads. A pad with
+ *          a pull is pulled up if its @p up argument is set.
+ *
+ * @param[in] dm        D- pad mode field
+ * @param[in] dp        D+ pad mode field
+ * @param[in] dm_up     D- pulled up
+ * @param[in] dp_up     D+ pulled up
+ */
+static void usb_set_pads(uint32_t dm, uint32_t dp, bool dm_up, bool dp_up) {
+  uint32_t set, clr;
+
+  set = (dm_up ? (1U << USBFS_DM_PAD) : 0U) |
+        (dp_up ? (1U << USBFS_DP_PAD) : 0U);
+  clr = ((1U << USBFS_DM_PAD) | (1U << USBFS_DP_PAD)) & ~set;
+  GPIOC->BSXR  = set | (clr << 16);
+  GPIOC->CFGXR = (GPIOC->CFGXR & ~((0xFU << (USBFS_DM_PAD * 4U)) |
+                                   (0xFU << (USBFS_DP_PAD * 4U)))) |
+                 (dm << (USBFS_DM_PAD * 4U)) | (dp << (USBFS_DP_PAD * 4U));
+}
+
+/**
+ * @brief   Starts driving the K state.
+ *
+ * @param[in] usbp      pointer to the @p hal_usb_driver_c object
+ */
+static void usb_drive_resume(hal_usb_driver_c *usbp) {
+
+  (void)usbp;
+  usb_set_pads(USBFS_PAD_PULL, USBFS_PAD_PULL, true, false);
+  usb_set_pullups(0U, USBFS_PUE_ATTACHED);
+}
+
+/**
+ * @brief   Stops driving the K state.
+ * @note    The D+ pull-up comes back only if the device is still attached.
+ *
+ * @param[in] usbp      pointer to the @p hal_usb_driver_c object
+ */
+static void usb_release_resume(hal_usb_driver_c *usbp) {
+  uint8_t ctrl = usbp->usbfs->BASE_CTRL;
+
+  usb_set_pullups(((ctrl & USBFS_BASE_CTRL_DEV_PU_EN) != 0U) ?
+                  USBFS_PUE_ATTACHED : 0U, 0U);
+  usb_set_pads(USBFS_PAD_FLOATING, USBFS_PAD_PULL, false, true);
+}
+#endif
+
+/**
  * @brief   Discards the transfer latched at a bus boundary.
  * @details CH592 section 17.2.1. If SETUP arrived on top of another
  *          token, the first acknowledgement exposes that SETUP with
  *          the idle token. Only discard this particular successor.
+ *          The CH32X035 was measured to do the same, there the exposed
+ *          SETUP has its own token (section 18.2.1.6).
  *
  * @param[in] u         pointer to the registers block
  * @param[in] flags     other interrupt flags to clear
@@ -423,7 +506,7 @@ static void usb_cancel_wake_i(hal_usb_driver_c *usbp) {
 
   chVTResetI(&usbp->wake_vt);
   if (usbp->wake_phase == WCH_USBFS_WAKE_DRIVE) {
-    usbp->usbfs->UDEV_CTRL &= ~USBFS_UDEV_CTRL_LOW_SPEED;
+    usb_release_resume(usbp);
   }
   usbp->wake_phase = WCH_USBFS_WAKE_IDLE;
 }
@@ -456,7 +539,6 @@ static bool usb_can_wake(hal_usb_driver_c *usbp) {
  */
 static void usb_wake_tick(virtual_timer_t *vtp, void *p) {
   hal_usb_driver_c *usbp = (hal_usb_driver_c *)p;
-  wch_usbfs_t *u = usbp->usbfs;
   rtcnt_t elapsed;
 
   chSysLockFromISR();
@@ -473,7 +555,7 @@ static void usb_wake_tick(virtual_timer_t *vtp, void *p) {
     }
     else {
       usbp->wake_phase = WCH_USBFS_WAKE_DRIVE;
-      u->UDEV_CTRL |= USBFS_UDEV_CTRL_LOW_SPEED;
+      usb_drive_resume(usbp);
       usbp->wake_since = chSysGetRealtimeCounterX();
       chVTDoSetI(vtp, WCH_USBFS_WAKE_TICKS, usb_wake_tick, usbp);
     }
@@ -483,7 +565,7 @@ static void usb_wake_tick(virtual_timer_t *vtp, void *p) {
       chVTDoSetI(vtp, 1U, usb_wake_tick, usbp);
       break;
     }
-    u->UDEV_CTRL &= ~USBFS_UDEV_CTRL_LOW_SPEED;
+    usb_release_resume(usbp);
     /* The controller detects the device's own line transitions. Give
        it time to report idle again if the host ignored the request.*/
     usbp->wake_phase = WCH_USBFS_WAKE_SETTLE;
@@ -503,7 +585,6 @@ static void usb_wake_tick(virtual_timer_t *vtp, void *p) {
   }
   chSysUnlockFromISR();
 }
-#endif
 
 /**
  * @brief   Waits until the SIE has finished the transaction in progress.
@@ -565,43 +646,6 @@ static inline uint32_t usb_idle_rx(const wch_usbfs_ep_side_t *sidep) {
 
   return sidep->halted ? USBFS_EP_R_RES_STALL : USBFS_EP_R_RES_NAK;
 }
-
-#if WCH_USBFS_CH5 == FALSE
-/**
- * @brief   Sets the pull-up mode of the data lines.
- *
- * @param[in] dp        D+ pull-up mode, AFIO_CTLR.UDP_PUE
- * @param[in] dm        D- pull-up mode, AFIO_CTLR.UDM_PUE
- */
-static void usb_set_pullups(uint32_t dp, uint32_t dm) {
-
-  AFIO->CTLR = (AFIO->CTLR & ~(AFIO_CTLR_UDP_PUE | AFIO_CTLR_UDM_PUE)) |
-               (dp << AFIO_CTLR_UDP_PUE_Pos) | (dm << AFIO_CTLR_UDM_PUE_Pos);
-}
-
-/**
- * @brief   Sets the mode of the data line pads.
- * @details @p dm and @p dp are the mode fields of the two pads. A pad with
- *          a pull is pulled up if its @p up argument is set.
- *
- * @param[in] dm        D- pad mode field
- * @param[in] dp        D+ pad mode field
- * @param[in] dm_up     D- pulled up
- * @param[in] dp_up     D+ pulled up
- */
-static void usb_set_pads(uint32_t dm, uint32_t dp, bool dm_up, bool dp_up) {
-  uint32_t set, clr;
-
-  set = (dm_up ? (1U << USBFS_DM_PAD) : 0U) |
-        (dp_up ? (1U << USBFS_DP_PAD) : 0U);
-  clr = ((1U << USBFS_DM_PAD) | (1U << USBFS_DP_PAD)) & ~set;
-  GPIOC->BSXR  = set | (clr << 16);
-  GPIOC->CFGXR = (GPIOC->CFGXR & ~((0xFU << (USBFS_DM_PAD * 4U)) |
-                                   (0xFU << (USBFS_DP_PAD * 4U)))) |
-                 (dm << (USBFS_DM_PAD * 4U)) | (dp << (USBFS_DP_PAD * 4U));
-}
-
-#endif
 
 /**
  * @brief   Guarded copy of the first two words of an endpoint zero packet.
@@ -1101,7 +1145,6 @@ static void usb_withdraw_packets(hal_usb_driver_c *usbp) {
   }
 }
 
-#if (WCH_USBFS_CH5 == TRUE) || defined(__DOXYGEN__)
 /**
  * @brief   Drops a transaction still pending when the bus became idle.
  * @pre     The packets have been withdrawn, that needs the token.
@@ -1117,7 +1160,6 @@ static void usb_drop_pending(hal_usb_driver_c *usbp) {
                       usb_idle_rx(&usbp->epd[0].out));
   usb_discard_transfer(u, 0U);
 }
-#endif
 
 /**
  * @brief   Takes the device off the bus.
@@ -1131,9 +1173,8 @@ static void usb_leave_bus(hal_usb_driver_c *usbp) {
   wch_usbfs_t *u = usbp->usbfs;
 
   u->BASE_CTRL = (uint8_t)(u->BASE_CTRL & ~USBFS_BASE_CTRL_DEV_PU_EN);
-#if WCH_USBFS_CH5 == TRUE
   usb_cancel_wake_i(usbp);
-#else
+#if WCH_USBFS_CH5 == FALSE
   usb_set_pullups(0U, 0U);
 #endif
   usb_withdraw_packets(usbp);
@@ -1320,12 +1361,12 @@ msg_t usb_lld_start(hal_usb_driver_c *usbp) {
     u->UDEV_CTRL = (uint8_t)(USBFS_UDEV_CTRL_PD_DIS |
                              USBFS_UDEV_CTRL_PORT_EN);
 
-#if WCH_USBFS_CH5 == TRUE
     /* No remote wake-up in progress, set before the interrupt handler,
        which can cancel one, is enabled.*/
     chVTObjectInit(&usbp->wake_vt);
-    usbp->wake_since          = (rtcnt_t)0;
-    usbp->wake_phase          = WCH_USBFS_WAKE_IDLE;
+    usbp->wake_since = (rtcnt_t)0;
+    usbp->wake_phase = WCH_USBFS_WAKE_IDLE;
+#if WCH_USBFS_CH5 == TRUE
     usbp->discard_after_token = false;
 #endif
 
@@ -1369,8 +1410,8 @@ void usb_lld_stop(hal_usb_driver_c *usbp) {
   if (&USBD1 == usbp) {
     sts = chSysGetStatusAndLockX();
     chVTResetI(&usbp->sof_vt);
-#if WCH_USBFS_CH5 == TRUE
     usb_cancel_wake_i(usbp);
+#if WCH_USBFS_CH5 == TRUE
     usbp->discard_after_token = false;
 #endif
     chSysRestoreStatusX(sts);
@@ -1867,7 +1908,8 @@ static bool usb_bus_is_switchable(hal_usb_driver_c *usbp) {
 /**
  * @brief   Connects the USB device.
  * @note    The device attaches to the bus when the D+ pull-up is enabled.
- * @note    Nothing is done while the driver is stopped.
+ * @note    Nothing is done while the driver is stopped or if the device is
+ *          attached already: its pull-ups can be driving a remote wake-up.
  *
  * @param[in] usbp      pointer to the @p hal_usb_driver_c object
  *
@@ -1878,7 +1920,8 @@ void usb_lld_connect_bus(hal_usb_driver_c *usbp) {
   syssts_t sts;
 
   sts = chSysGetStatusAndLockX();
-  if (usb_bus_is_switchable(usbp)) {
+  if (usb_bus_is_switchable(usbp) &&
+      ((u->BASE_CTRL & USBFS_BASE_CTRL_DEV_PU_EN) == 0U)) {
 #if WCH_USBFS_CH5 == FALSE
     usb_set_pullups(USBFS_PUE_ATTACHED, 0U);
 #endif
@@ -1919,10 +1962,14 @@ void usb_lld_disconnect_bus(hal_usb_driver_c *usbp) {
  *          mode: the data lines are driven to the K state through their
  *          pull-ups, D- up and D+ down, for
  *          @p WCH_USBFS_WAKEUP_DURATION milliseconds, as WCH's own
- *          code does.
- * @note    On CH592 the request is asynchronous. Keep timer callback
+ *          code does. The upper layer is told that the bus has resumed
+ *          only if the host answers.
+ * @note    The request is asynchronous. Keep timer callback
  *          latency, including preceding callbacks, below 1ms so K is
  *          released within 15ms even at the longest supported setting.
+ * @note    On CH32X035 the timer callback writes AFIO_CTLR and the modes of
+ *          the pads 16 to 23 of GPIOC: a thread changing them must hold
+ *          the kernel lock, for example around @p palSetPadMode().
  * @note    Nothing is done unless the bus is suspended: a detached device
  *          is not, whatever the state of the upper layer, and the host can
  *          have resumed the bus in the meanwhile.
@@ -1932,7 +1979,6 @@ void usb_lld_disconnect_bus(hal_usb_driver_c *usbp) {
  * @notapi
  */
 void usb_lld_wakeup_host(hal_usb_driver_c *usbp) {
-#if WCH_USBFS_CH5 == TRUE
 
   /* Start both edges from timer interrupts. One extra tick covers the
      phase of the request, even if suspend happened just before a tick.
@@ -1944,49 +1990,6 @@ void usb_lld_wakeup_host(hal_usb_driver_c *usbp) {
     chVTDoSetI(&usbp->wake_vt, USB_WAKEUP_IDLE_TIME + 1U, usb_wake_tick, usbp);
   }
   chSysUnlock();
-#else
-  wch_usbfs_t *u = usbp->usbfs;
-  sysinterval_t elapsed;
-
-  chSysLock();
-  if (!usbp->suspended || ((u->MIS_ST & USBFS_MIS_ST_SUSPEND) == 0U)) {
-    chSysUnlock();
-    return;
-  }
-
-  /* The bus must have been idle for 5ms before the resume signalling, the
-     suspend is found after 3ms of it: the rest is waited for.*/
-  elapsed = chVTTimeElapsedSinceX(usbp->suspend_time);
-  if (elapsed < USB_WAKEUP_IDLE_TIME) {
-    chThdSleepS(USB_WAKEUP_IDLE_TIME - elapsed + (sysinterval_t)1);
-    if (!usbp->suspended || ((u->MIS_ST & USBFS_MIS_ST_SUSPEND) == 0U)) {
-      chSysUnlock();
-      return;
-    }
-  }
-  usb_set_pads(USBFS_PAD_PULL, USBFS_PAD_PULL, true, false);
-  usb_set_pullups(0U, USBFS_PUE_ATTACHED);
-  chSysUnlock();
-
-  chThdSleepMilliseconds(WCH_USBFS_WAKEUP_DURATION);
-
-  /* The device may have been detached or the driver stopped during the
-     sleep: the D+ pull-up comes back only if the device is still
-     attached.*/
-  chSysLock();
-  if ((usbp->state != HAL_DRV_STATE_STOP) &&
-      (usbp->state != HAL_DRV_STATE_STOPPING)) {
-    if (usb_bus_is_switchable(usbp) &&
-        ((u->BASE_CTRL & USBFS_BASE_CTRL_DEV_PU_EN) != 0U)) {
-      usb_set_pullups(USBFS_PUE_ATTACHED, 0U);
-    }
-    else {
-      usb_set_pullups(0U, 0U);
-    }
-    usb_set_pads(USBFS_PAD_FLOATING, USBFS_PAD_PULL, false, true);
-  }
-  chSysUnlock();
-#endif
 }
 
 /**
@@ -2023,10 +2026,10 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
      flags of this snapshot are equally stale, anything still pending
      enters the interrupt again.*/
   if ((flags & USBFS_INT_BUS_RST) != 0U) {
-#if WCH_USBFS_CH5 == TRUE
     chSysLockFromISR();
     usb_cancel_wake_i(usbp);
     chSysUnlockFromISR();
+#if WCH_USBFS_CH5 == TRUE
     usbp->discard_after_token = false;
     usb_discard_transfer(u, USBFS_INT_BUS_RST);
 #else
@@ -2036,7 +2039,6 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
     return;
   }
 
-#if WCH_USBFS_CH5 == TRUE
   /* A real transaction proves host activity, even during the settling
      interval. Restore the endpoints before passing it to the binder.*/
   if (usbp->suspended && ((flags & USBFS_INT_TRANSFER) != 0U) &&
@@ -2047,7 +2049,6 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
     usbp->suspended = false;
     _usb_wakeup(usbp);
   }
-#endif
 
   /* One transaction. The controller answers NAK to everything but a SETUP
      until the flag is cleared, so the token, the received size and the
@@ -2122,7 +2123,6 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
   /* Suspend and resume share one flag and the flag does not say which: the
      state is read from MIS_ST and only its changes are notified. WCH's code
      reads it 10 microseconds after clearing the flag.*/
-#if WCH_USBFS_CH5 == TRUE
   if ((flags & USBFS_INT_SUSPEND) != 0U) {
     u->INT_FG = (uint8_t)USBFS_INT_SUSPEND;
     if (usbp->wake_phase == WCH_USBFS_WAKE_GUARD) {
@@ -2139,30 +2139,21 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
       (usbp->wake_phase != WCH_USBFS_WAKE_SETTLE) &&
       ((u->BASE_CTRL & USBFS_BASE_CTRL_DEV_PU_EN) != 0U)) {
     usbp->wake_phase = WCH_USBFS_WAKE_IDLE;
-#else
-  if ((flags & USBFS_INT_SUSPEND) != 0U) {
-    u->INT_FG = (uint8_t)USBFS_INT_SUSPEND;
-#endif
     chSysPolledDelayX(US2RTC(WCH_USBFS_HCLK, 10U));
     mis = u->MIS_ST;
-#if WCH_USBFS_CH5 == TRUE
     /* A reset starting during the delay can look like a resume. Leave
        its flag pending for the reset path at the next IRQ entry.*/
     if (((mis & USBFS_MIS_ST_BUS_RST) != 0U) ||
         ((u->INT_FG & USBFS_INT_BUS_RST) != 0U)) {
       return;
     }
-#endif
     suspended = (bool)((mis & USBFS_MIS_ST_SUSPEND) != 0U);
     if (suspended != usbp->suspended) {
       usbp->suspended = suspended;
       if (suspended) {
-        usbp->suspend_time = chVTGetSystemTimeX();
-
         /* The upper layer cancels the transfers, nothing must be left
            waiting in the controller on their behalf.*/
         usb_withdraw_packets(usbp);
-#if WCH_USBFS_CH5 == TRUE
         /* The bus has been idle for 3ms. A SETUP exposed by the
            acknowledgement above is older than that, its request is
            cancelled too. Left pending it would look like host activity
@@ -2170,7 +2161,6 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
         if ((u->INT_FG & USBFS_INT_TRANSFER) != 0U) {
           usb_drop_pending(usbp);
         }
-#endif
         _usb_suspend(usbp);
       }
       else {

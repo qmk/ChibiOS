@@ -115,9 +115,10 @@
  *          transceiver is supplied directly by VDD and the D+ pull-up is the
  *          1.5k one: the setting for a VDD of 3.3V. Reference manual
  *          section 8.3.2.4, AFIO_CTLR.
- * @note    The default is @p TRUE. Only the 5V setting has been run on a
- *          board; at 5V the 3.3V setting would drive the data lines at
- *          VDD.
+ * @note    The default is @p TRUE. At 5V the 3.3V setting would drive the
+ *          data lines at VDD. At 3.3V the 5V setting works until the bus is
+ *          suspended: the device was seen to stop answering after the
+ *          resume.
  */
 #if !defined(CH32_USB_USBFS_VDD_5V) || defined(__DOXYGEN__)
 #define CH32_USB_USBFS_VDD_5V               TRUE
@@ -159,7 +160,9 @@
 /**
  * @brief   Duration of the resume signalling sent to the host, in
  *          milliseconds.
- * @note    The USB specification requires 1 to 15 milliseconds.
+ * @note    The USB specification requires 1 to 15 milliseconds. The value
+ *          rounded up to whole system ticks must be 2 to 14 milliseconds,
+ *          a margin for the latency of the timer.
  */
 #if !defined(CH32_USB_USBFS_WAKEUP_DURATION) || defined(__DOXYGEN__)
 #define CH32_USB_USBFS_WAKEUP_DURATION      8U
@@ -220,19 +223,13 @@
 #error "CH32_USB_USBFS_BUFFERS_SIZE must be a multiple of 64"
 #endif
 
-#if (WCH_USBFS_WAKEUP_DURATION < 1U) || (WCH_USBFS_WAKEUP_DURATION > 15U)
-#error "USBFS wakeup duration must be 1 to 15 milliseconds"
-#endif
-
-#if WCH_USBFS_CH5 == TRUE
 /* Both edges run on timer expiry. Reserve 1ms for interrupt latency at
    each end of the USB 1..15ms range, including rounding to whole ticks.*/
 #define WCH_USBFS_WAKE_TICKS                                               \
-  ((WCH_USBFS_WAKEUP_DURATION * CH_CFG_ST_FREQUENCY + 999U) / 1000U)
-#if (WCH_USBFS_WAKE_TICKS * 1000U < 2U * CH_CFG_ST_FREQUENCY) ||           \
-    (WCH_USBFS_WAKE_TICKS * 1000U > 14U * CH_CFG_ST_FREQUENCY)
-#error "CH592 USBFS wakeup must round to 2..14ms at the system tick rate"
-#endif
+  (((WCH_USBFS_WAKEUP_DURATION) * (CH_CFG_ST_FREQUENCY) + 999U) / 1000U)
+#if (WCH_USBFS_WAKE_TICKS * 1000U < 2U * (CH_CFG_ST_FREQUENCY)) ||         \
+    (WCH_USBFS_WAKE_TICKS * 1000U > 14U * (CH_CFG_ST_FREQUENCY))
+#error "USBFS wakeup must round to 2..14ms at the system tick rate"
 #endif
 
 /*===========================================================================*/
@@ -285,9 +282,8 @@ typedef struct {
   wch_usbfs_ep_side_t           out;
 } wch_usbfs_ep_context_t;
 
-#if (WCH_USBFS_CH5 == TRUE) || defined(__DOXYGEN__)
 /**
- * @brief   Type of the phase of a remote wake-up request, CH5 only.
+ * @brief   Type of the phase of a remote wake-up request.
  */
 typedef enum {
   WCH_USBFS_WAKE_IDLE = 0,          /**< No request in progress.            */
@@ -296,7 +292,6 @@ typedef enum {
   WCH_USBFS_WAKE_SETTLE = 3,        /**< K released, bus state not valid.   */
   WCH_USBFS_WAKE_CHECK = 4          /**< Bus state check due in the handler.*/
 } wch_usbfs_wake_phase_t;
-#endif
 
 /*===========================================================================*/
 /* Driver macros.                                                            */
@@ -312,13 +307,6 @@ typedef enum {
  */
 #if (WCH_USBFS_CH5 == TRUE) || defined(__DOXYGEN__)
 #define usb_lld_driver_ch5_fields                                           \
-  /* Remote wake-up timer. The start of frame timer can be in use for a     \
-     deferred endpoint zero packet.*/                                       \
-  virtual_timer_t               wake_vt;                                    \
-  /* Realtime counter at the start of the current wake-up phase.*/          \
-  rtcnt_t                       wake_since;                                 \
-  /* Phase of the remote wake-up request.*/                                 \
-  volatile wch_usbfs_wake_phase_t wake_phase;                               \
   /* The device was detached while the interrupt handler was serving a      \
      transaction, a SETUP packet behind it is discarded with it.*/          \
   bool                          discard_after_token;
@@ -335,10 +323,16 @@ typedef enum {
   /* Next allocation offset in the endpoint buffers pool.*/                 \
   uint16_t                      noffset;                                    \
   /* The bus is in suspend state: MIS_ST as read at the last suspend        \
-     interrupt, cleared by a bus reset and when the device is detached.*/   \
+     interrupt or after a remote wake-up, cleared by a transaction, a bus   \
+     reset and when the device is detached.*/                               \
   bool                          suspended;                                  \
-  /* System time of the last suspend found by the interrupt handler.*/      \
-  systime_t                     suspend_time;                               \
+  /* Remote wake-up timer. The start of frame timer can be in use for a     \
+     deferred endpoint zero packet.*/                                       \
+  virtual_timer_t               wake_vt;                                    \
+  /* Realtime counter at the start of the current wake-up phase.*/          \
+  rtcnt_t                       wake_since;                                 \
+  /* Phase of the remote wake-up request.*/                                 \
+  volatile wch_usbfs_wake_phase_t wake_phase;                               \
   /* The transaction flagged in INT_ST is being served by the interrupt     \
      handler, it is not a new one.*/                                        \
   bool                          serving;                                    \
