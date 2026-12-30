@@ -42,6 +42,87 @@
 #include "hal.h"
 
 /*===========================================================================*/
+/* Driver local definitions.                                                 */
+/*===========================================================================*/
+
+/* Longest single wait with a finite timeout. A time interval can be longer
+   than the period of the system time, the elapsed time can only be measured
+   if each wait is shorter than that period.*/
+#define QUEUES_MAX_WAIT                                                     \
+  ((sysinterval_t)(TIME_MAX_SYSTIME / (systime_t)2))
+
+/*===========================================================================*/
+/* Driver local functions.                                                   */
+/*===========================================================================*/
+
+/**
+ * @brief   Waits for a queue event.
+ * @details The calling thread is suspended until it is woken by the other
+ *          side of the queue, the queue is reset or the timeout expires.
+ *          After a wakeup another thread could have been faster, so the
+ *          caller has to check the queue again and repeat the wait if
+ *          required. The elapsed time is moved from the timeout to the start
+ *          time, a repeated wait only lasts for what is left.
+ * @note    @p MSG_OK can also be returned without a wakeup, a long timeout
+ *          is split in more than one wait.
+ *
+ * @param[in] qp        pointer to an @p io_queue_t structure
+ * @param[in,out] startp pointer to the start time of the operation
+ * @param[in,out] timeoutp pointer to the timeout of the operation, counted
+ *                      from the start time
+ * @return              The wait status.
+ * @retval MSG_OK       if the queue has to be checked again.
+ * @retval MSG_TIMEOUT  if the timeout expired.
+ * @retval MSG_RESET    if the queue has been reset.
+ *
+ * @sclass
+ */
+static msg_t ioq_wait_s(io_queue_t *qp, systime_t *startp,
+                        sysinterval_t *timeoutp) {
+  uint32_t resets = qp->q_resets;
+  sysinterval_t timeout = *timeoutp;
+  sysinterval_t wait = timeout;
+  msg_t msg;
+
+  if (timeout == TIME_IMMEDIATE) {
+    return MSG_TIMEOUT;
+  }
+
+  if ((timeout != TIME_INFINITE) && (timeout > QUEUES_MAX_WAIT)) {
+    wait = QUEUES_MAX_WAIT;
+  }
+
+  msg = chThdEnqueueTimeoutS(&qp->q_waiting, wait);
+
+  /* A thread that has been woken is no longer in the waiting queue, a reset
+     that comes before it runs again can only be seen from the counter.*/
+  if ((msg == MSG_RESET) || (qp->q_resets != resets)) {
+    return MSG_RESET;
+  }
+
+  if (timeout != TIME_INFINITE) {
+    sysinterval_t elapsed;
+
+    if ((msg == MSG_TIMEOUT) && (wait == timeout)) {
+      return MSG_TIMEOUT;
+    }
+
+    /* A wakeup is valid even at the deadline, the caller checks the queue
+       a last time.*/
+    elapsed = chVTTimeElapsedSinceX(*startp);
+    if (elapsed >= timeout) {
+      *timeoutp = TIME_IMMEDIATE;
+    }
+    else {
+      *startp   = chTimeAddX(*startp, elapsed);
+      *timeoutp = timeout - elapsed;
+    }
+  }
+
+  return MSG_OK;
+}
+
+/*===========================================================================*/
 /* Driver exported functions.                                                */
 /*===========================================================================*/
 
@@ -257,6 +338,7 @@ void iqObjectInit(input_queue_t *iqp, uint8_t *bp, size_t size,
 
   qObjectInit(&iqp->q_queue, bp, size);
   chThdQueueObjectInit(&iqp->q_waiting);
+  iqp->q_resets = 0U;
   iqp->q_notify = infy;
   iqp->q_link   = link;
 }
@@ -277,6 +359,7 @@ void iqResetI(input_queue_t *iqp) {
   chDbgCheckClassI();
 
   qResetI(&iqp->q_queue);
+  iqp->q_resets++;
   chThdDequeueAllI(&iqp->q_waiting, MSG_RESET);
 }
 
@@ -340,7 +423,7 @@ msg_t iqGetI(input_queue_t *iqp) {
  * @brief   Input queue read with timeout.
  * @details This function reads a byte value from an input queue. If the queue
  *          is empty then the calling thread is suspended until a byte arrives
- *          in the queue or a timeout occurs.
+ *          in the queue, the queue is reset or a timeout occurs.
  * @note    The callback is invoked after removing a character from the
  *          queue.
  *
@@ -357,14 +440,17 @@ msg_t iqGetI(input_queue_t *iqp) {
  * @api
  */
 msg_t iqGetTimeout(input_queue_t *iqp, sysinterval_t timeout) {
+  systime_t start;
   msg_t msg;
 
   chSysLock();
 
+  start = chVTGetSystemTimeX();
+
   /* Waiting until there is a character available or a timeout occurs.*/
   while (iqIsEmptyI(iqp)) {
-    msg = chThdEnqueueTimeoutS(&iqp->q_waiting, timeout);
-    if (msg < MSG_OK) {
+    msg = ioq_wait_s(iqp, &start, &timeout);
+    if (msg != MSG_OK) {
       chSysUnlock();
       return msg;
     }
@@ -420,7 +506,11 @@ size_t iqReadI(input_queue_t *iqp, uint8_t *bp, size_t n) {
  *          specified amount is returned without waiting. If the queue is
  *          empty then the calling thread is suspended until at least one byte
  *          arrives or the queue is reset or the timeout expires, then a chunk
- *          up to the specified amount is returned.
+ *          up to the specified amount is returned. If the data is taken
+ *          again by another reader before the transfer, the thread suspends
+ *          again for what is left of the timeout; the function returns zero
+ *          only if the timeout expires or the queue is reset before a
+ *          transfer can be made.
  * @note    The function is not atomic, if you need atomicity it is suggested
  *          to use a semaphore or a mutex for mutual exclusion.
  * @note    The callback is invoked after removing a chunk from the queue.
@@ -441,19 +531,22 @@ size_t iqReadI(input_queue_t *iqp, uint8_t *bp, size_t n) {
 size_t iqReadTimeout(input_queue_t *iqp, uint8_t *bp,
                      size_t n, sysinterval_t timeout) {
   qnotify_t nfy = iqp->q_notify;
+  systime_t start;
   size_t done;
 
   chDbgCheck(n > 0U);
 
   chSysLock();
 
+  start = chVTGetSystemTimeX();
   done = qReadI(&iqp->q_queue, bp, n);
-  if (done == (size_t)0) {
-    msg_t msg = chThdEnqueueTimeoutS(&iqp->q_waiting, timeout);
 
-    if (msg == MSG_OK) {
-      done = qReadI(&iqp->q_queue, bp, n);
-    }
+  /* The data can be taken again by another reader before this thread runs
+     after a wakeup, so the read is retried until it succeeds or the
+     operation is aborted by a timeout or a reset.*/
+  while ((done == (size_t)0) &&
+         (ioq_wait_s(iqp, &start, &timeout) == MSG_OK)) {
+    done = qReadI(&iqp->q_queue, bp, n);
   }
 
   /* Inform the low side that the queue has at least one empty slot
@@ -486,6 +579,7 @@ void oqObjectInit(output_queue_t *oqp, uint8_t *bp, size_t size,
 
   qObjectInit(&oqp->q_queue, bp, size);
   chThdQueueObjectInit(&oqp->q_waiting);
+  oqp->q_resets = 0U;
   oqp->q_notify = onfy;
   oqp->q_link   = link;
 }
@@ -506,6 +600,7 @@ void oqResetI(output_queue_t *oqp) {
   chDbgCheckClassI();
 
   qResetI(&oqp->q_queue);
+  oqp->q_resets++;
   chThdDequeueAllI(&oqp->q_waiting, MSG_RESET);
 }
 
@@ -543,7 +638,7 @@ msg_t oqPutI(output_queue_t *oqp, uint8_t b) {
  * @brief   Output queue write with timeout.
  * @details This function writes a byte value to an output queue. If the queue
  *          is full then the calling thread is suspended until there is space
- *          in the queue or a timeout occurs.
+ *          in the queue, the queue is reset or a timeout occurs.
  * @note    The callback is invoked after putting the character into the
  *          queue.
  *
@@ -562,14 +657,17 @@ msg_t oqPutI(output_queue_t *oqp, uint8_t b) {
  * @api
  */
 msg_t oqPutTimeout(output_queue_t *oqp, uint8_t b, sysinterval_t timeout) {
+  systime_t start;
   msg_t msg;
 
   chSysLock();
 
+  start = chVTGetSystemTimeX();
+
   /* Waiting until there is a slot available or a timeout occurs.*/
   while (oqIsFullI(oqp)) {
-    msg = chThdEnqueueTimeoutS(&oqp->q_waiting, timeout);
-    if (msg < MSG_OK) {
+    msg = ioq_wait_s(oqp, &start, &timeout);
+    if (msg != MSG_OK) {
       chSysUnlock();
       return msg;
     }
@@ -650,6 +748,10 @@ size_t oqWriteI(output_queue_t *oqp, const uint8_t *bp, size_t n) {
  *          full then the calling thread is suspended until at least one byte
  *          of space is available or the queue is reset or the timeout
  *          expires, then a chunk up to the specified amount is transferred.
+ *          If the space is taken again by another writer before the
+ *          transfer, the thread suspends again for what is left of the
+ *          timeout; the function returns zero only if the timeout expires
+ *          or the queue is reset before a transfer can be made.
  * @note    The function is not atomic, if you need atomicity it is suggested
  *          to use a semaphore or a mutex for mutual exclusion.
  * @note    The callback is invoked after putting a chunk into the queue.
@@ -670,19 +772,22 @@ size_t oqWriteI(output_queue_t *oqp, const uint8_t *bp, size_t n) {
 size_t oqWriteTimeout(output_queue_t *oqp, const uint8_t *bp,
                       size_t n, sysinterval_t timeout) {
   qnotify_t nfy = oqp->q_notify;
+  systime_t start;
   size_t done;
 
   chDbgCheck(n > 0U);
 
   chSysLock();
 
+  start = chVTGetSystemTimeX();
   done = qWriteI(&oqp->q_queue, bp, n);
-  if (done == (size_t)0) {
-    msg_t msg = chThdEnqueueTimeoutS(&oqp->q_waiting, timeout);
 
-    if (msg == MSG_OK) {
-      done = qWriteI(&oqp->q_queue, bp, n);
-    }
+  /* The space can be taken again by another writer before this thread runs
+     after a wakeup, so the write is retried until it succeeds or the
+     operation is aborted by a timeout or a reset.*/
+  while ((done == (size_t)0) &&
+         (ioq_wait_s(oqp, &start, &timeout) == MSG_OK)) {
+    done = qWriteI(&oqp->q_queue, bp, n);
   }
 
   /* Inform the low side that the queue has at least one character

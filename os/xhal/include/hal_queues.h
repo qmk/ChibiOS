@@ -94,6 +94,7 @@ struct plain_queue {
 struct io_queue {
   plain_queue_t         q_queue;    /**< @brief Embedded byte queue.        */
   threads_queue_t       q_waiting;  /**< @brief Queue of waiting threads.   */
+  uint32_t              q_resets;   /**< @brief Resets counter.             */
   qnotify_t             q_notify;   /**< @brief Data notification callback. */
   void                  *q_link;    /**< @brief Application defined field.  */
 };
