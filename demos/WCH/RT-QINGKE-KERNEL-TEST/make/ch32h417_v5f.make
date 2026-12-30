@@ -90,7 +90,8 @@ PROJECT = ch
 # measured, and so are the floating point ones, the port does not save the
 # floating point registers.
 # The branch predictor needs a build without compressed instructions, see
-# RISCV_QINGKE_BRANCH_PREDICTOR in rvparams.h.
+# RISCV_QINGKE_BRANCH_PREDICTOR in rvparams.h, and a C library without them:
+# it does not link with the MounRiver GCC.
 ifeq ($(USE_BRANCH_PREDICTOR),yes)
   MCU  = rv32im_zba_zbb_zbc_zbs
 else

@@ -130,6 +130,12 @@
                                          INTSYSCR_INESTEN |                   \
                                          INTSYSCR_PREEMPT_1BIT)
 
+/* The port does not save the floating point registers and leaves the FPU
+   off: an instruction of the F extension is an exception.*/
+#if defined(__riscv_flen)
+#error "the F extension is not supported on the CH32H417, remove it from MCU"
+#endif
+
 /**
  * @brief   Default value written in the core configuration CSR at reset.
  * @note    Value of the startup code of the vendor. The upper half holds the

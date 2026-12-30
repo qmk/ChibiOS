@@ -158,7 +158,9 @@
  *          with <tt>USE_BRANCH_PREDICTOR = yes</tt> in the makefile and an
  *          architecture without the C extension, <tt>rv32im...</tt>. The
  *          build stops when the compiler or the linked image use compressed
- *          instructions.
+ *          instructions. The C library must have a variant without them: the
+ *          xPack GCC has it, the MounRiver GCC 12 and 15 do not and their
+ *          build stops at the check of the linked image.
  *          The gain depends on the code. Measured at 400MHz against the
  *          default build: a loop of taken jumps runs 3 times faster, the RT
  *          benchmarks 0% to 4.5% faster. The images of the RT and NIL kernel
@@ -169,6 +171,12 @@
  */
 #if !defined(RISCV_QINGKE_BRANCH_PREDICTOR) || defined(__DOXYGEN__)
 #define RISCV_QINGKE_BRANCH_PREDICTOR   0
+#endif
+
+/* The port does not save the floating point registers and leaves the FPU
+   off: an instruction of the F extension is an exception.*/
+#if defined(__riscv_flen)
+#error "the F extension is not supported on the CH32H417, remove it from MCU"
 #endif
 
 /**
