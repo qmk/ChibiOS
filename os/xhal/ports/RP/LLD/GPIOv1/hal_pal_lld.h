@@ -398,10 +398,11 @@ typedef uint32_t iopadid_t;
  * @note    The latch read and XOR write are not one atomic step: a
  *          full-port write must be serialized by the application against
  *          ALL concurrent output updates to the SAME port - including
- *          line/group set, clear and toggle - because an update landing
- *          between the read and the XOR write is folded into a value
- *          neither writer requested. The set, clear and toggle APIs are
- *          only atomic among themselves. Different ports are independent.
+ *          line/group write, set, clear and toggle - because an update
+ *          landing between the read and the XOR write is folded into a
+ *          value neither writer requested. The set, clear, toggle and pad
+ *          write APIs are only atomic among themselves. Different ports
+ *          are independent.
  */
 #define pal_lld_writeport(port, bits)                                       \
   do {                                                                      \
@@ -462,6 +463,56 @@ typedef uint32_t iopadid_t;
     chDbgAssert(((uint32_t)(bits) & ~(uint32_t)RP_PAL_VALID_MASK(port))     \
                 == 0U, "invalid port bits");                                \
     RP_PAL_SIO_REG(GPIO_OUT_XOR, (port)) = (uint32_t)(bits);               \
+  } while (false)
+
+/**
+ * @brief   Writes a group of bits.
+ * @details Only the lines of the group are updated, a concurrent update of
+ *          the other lines of the port is preserved.
+ * @note    The latch read and the XOR write are not one atomic step, updates
+ *          of lines of the same group must be serialized by the application.
+ *
+ * @param[in] port      port identifier
+ * @param[in] mask      group mask
+ * @param[in] offset    group bit offset within the port
+ * @param[in] bits      bits to be written. Values exceeding the group
+ *                      width are masked.
+ *
+ * @notapi
+ */
+#define pal_lld_writegroup(port, mask, offset, bits)                        \
+  do {                                                                      \
+    RP_PAL_SIO_REG(GPIO_OUT_XOR, (port)) =                                  \
+      (RP_PAL_SIO_REG(GPIO_OUT, (port)) ^ ((uint32_t)(bits) << (offset))) & \
+      ((uint32_t)(mask) << (offset)) &                                      \
+      (uint32_t)RP_PAL_VALID_MASK(port);                                    \
+  } while (false)
+
+/**
+ * @brief   Writes a logic state on an output pad.
+ * @details The state is written using a single access to the GPIO_OUT_SET or
+ *          GPIO_OUT_CLR alias. It is atomic, also between the cores, and does
+ *          not affect the other lines of the port.
+ * @note    A port write, or the write of a group including this line, is not
+ *          atomic and can undo a concurrent write of the line.
+ *
+ * @param[in] port      port identifier
+ * @param[in] pad       pad number within the port
+ * @param[in] bit       logic value, the value must be @p PAL_LOW or
+ *                      @p PAL_HIGH
+ *
+ * @notapi
+ */
+#define pal_lld_writepad(port, pad, bit)                                    \
+  do {                                                                      \
+    if (((bit) & 1U) != 0U) {                                               \
+      RP_PAL_SIO_REG(GPIO_OUT_SET, (port)) =                                \
+        (uint32_t)PAL_PORT_BIT(pad) & (uint32_t)RP_PAL_VALID_MASK(port);    \
+    }                                                                       \
+    else {                                                                  \
+      RP_PAL_SIO_REG(GPIO_OUT_CLR, (port)) =                                \
+        (uint32_t)PAL_PORT_BIT(pad) & (uint32_t)RP_PAL_VALID_MASK(port);    \
+    }                                                                       \
   } while (false)
 
 /**
