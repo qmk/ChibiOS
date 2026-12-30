@@ -1020,6 +1020,13 @@
 #define rccDisableUSBHS() rccDisableHB(RCC_HBPCENR_USBHS1EN)
 
 /**
+ * @brief   Resets the USBHS1 controller.
+ *
+ * @api
+ */
+#define rccResetUSBHS() rccResetHB(RCC_HBRSTR_USBHS1RST)
+
+/**
  * @brief   Enables the clock of the USBHS2 controller.
  * @note    The controller also needs its 480MHz PLL, see
  *          @p ch32_usbhs_pll_enable().
@@ -1036,6 +1043,13 @@
  * @api
  */
 #define rccDisableUSBHS2() rccDisableHB(RCC_HBPCENR_USBHS2EN)
+
+/**
+ * @brief   Resets the USBHS2 controller.
+ *
+ * @api
+ */
+#define rccResetUSBHS2() rccResetHB(RCC_HBRSTR_USBHS2RST)
 /** @} */
 
 /*===========================================================================*/

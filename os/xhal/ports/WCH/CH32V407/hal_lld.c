@@ -489,6 +489,8 @@ void ch32_usbhs_pll_disable(void) {
  * @brief   Starts the PLL of the Ethernet unit.
  * @details The PLL multiplies the HSE clock by 20, the PHY requires an HSE
  *          clock of 25MHz.
+ * @note    The HSE frequency is not checked here, a driver has to check
+ *          @p CH32_ETHPLL_AVAILABLE at build time.
  * @note    The Ethernet driver is the only user of this PLL.
  *
  * @return              The operation status.

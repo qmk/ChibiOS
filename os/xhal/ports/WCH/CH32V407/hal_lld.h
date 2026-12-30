@@ -565,6 +565,19 @@
 #define CH32_USBHSPLL_AVAILABLE             FALSE
 #endif
 
+/**
+ * @brief   ETH PLL availability.
+ * @note    The PLL multiplies the HSE clock by 20 and the PHY requires an HSE
+ *          clock of 25MHz. The error is raised by the driver that needs the
+ *          PLL.
+ */
+#if ((CH32_HSE_ENABLED == TRUE) && (CH32_HSECLK == 25000000U)) ||           \
+    defined(__DOXYGEN__)
+#define CH32_ETHPLL_AVAILABLE               TRUE
+#else
+#define CH32_ETHPLL_AVAILABLE               FALSE
+#endif
+
 /*===========================================================================*/
 /* Driver data structures and types.                                         */
 /*===========================================================================*/
