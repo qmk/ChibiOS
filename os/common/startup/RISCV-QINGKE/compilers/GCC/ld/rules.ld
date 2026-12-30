@@ -165,7 +165,10 @@ SECTIONS
            "RAM code is not contiguous with the initialized data")
 
     /* The linker places the initialized sections not listed in this script
-       here, after __data_end__, where CRT0 does not copy them.*/
+       after .data. Without RAM code that is after __data_end__, where CRT0
+       does not copy them. With RAM code they are inside the copied block.
+       A NOLOAD section inserted after .data is refused as well, insert it
+       after .ramtext.*/
     ASSERT(. == __data_end__,
            "initialized data in a section that is not listed in rules.ld")
 
