@@ -37,8 +37,9 @@
  *          integer vector unit with 64 bits registers (Zve64x), there is
  *          no FPU. The port is built for the RV32IMC subset.
  * @note    The vector state is not part of the context of a thread. The
- *          startup code leaves the VS field of @p mstatus at zero, a vector
- *          instruction traps instead of losing data at a context switch.
+ *          startup code leaves the VS field of @p mstatus at zero, which
+ *          disables the vector instructions. The application must not change
+ *          it, the interrupts and the context switch would lose data.
  */
 #define RISCV_ARCH                  rv32imc
 
