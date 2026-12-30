@@ -178,12 +178,13 @@ void st_lld_serve_interrupt(void) {
     uint32_t hi, lo;
     uint64_t lag;
 
-    /* An interrupt late by 2^31 cycles or more, after a debug halt with
-       the counter running for example, finds a 32 bits deadline that looks
-       ahead of the counter, and the 64 bits compare left behind it would
-       not match again: the lag is measured on 64 bits against the armed
-       compare and, beyond the bound, one tick is served and the grid
-       restarts one period after the counter. The missed ticks are lost.*/
+    /* An interrupt late by nearly a whole wrap of the lower word, or by
+       some of them, after a debug halt with the counter running for
+       example, can find a 32 bits deadline that looks ahead of the
+       counter, and the 64 bits compare left behind it would not match
+       again: the lag is measured on 64 bits against the armed compare and,
+       beyond the bound, one tick is served and the grid restarts one
+       period after the counter. The missed ticks are lost.*/
     do {
       hi = QINGKE_STK(QINGKE_STK_CNTH);
       lo = QINGKE_STK(QINGKE_STK_CNT);
