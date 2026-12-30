@@ -151,10 +151,39 @@
 
 /**
  * @brief   Value written in the cache strategy CSR at reset.
- * @note    The instruction cache is off after a reset. It is enabled here,
- *          with the reset value of the cacheable regions: all of them.
+ * @note    Instruction cache on, all the regions cacheable. The reset value is
+ *          0x0F000003, cache off.
+ * @note    The content of the cache survives a reset and a change of the flash,
+ *          it must be invalidated before enabling it.
  */
+#if !defined(RISCV_QINGKE_CACHE_STRATEGY) || defined(__DOXYGEN__)
 #define RISCV_QINGKE_CACHE_STRATEGY     0x0F000001
+#endif
+
+/**
+ * @brief   Size of the instruction cache.
+ */
+#define RISCV_QINGKE_CACHE_SIZE         32768
+
+/**
+ * @brief   Step of the cache invalidation loop, the address field of the
+ *          cache operation CSR starts from bit 5.
+ */
+#define RISCV_QINGKE_CACHE_LINE_SIZE    32
+
+/**
+ * @brief   Bits to be added to an index in order to invalidate it.
+ * @note    Measured: with the bit 2 (Idx_mode) set the loop over the size of the
+ *          cache invalidates all of it, with the bit clear nothing is
+ *          invalidated. The reference manual (4.2.3.15) describes the bit the
+ *          other way round.
+ */
+#define RISCV_QINGKE_CACHE_INVALIDATE   4
+
+/**
+ * @brief   The core has an instruction RAM, the startup code fills it.
+ */
+#define RISCV_QINGKE_HAS_ITCM           1
 
 /**
  * @brief   QingKe custom CSR addresses.
@@ -167,6 +196,7 @@
 #define CSR_CORECFGR                0xBC0   /* Core configuration           */
 #define CSR_INESTCR                 0xBC1   /* Interrupt nesting control    */
 #define CSR_CACHE_STRTG             0xBC2   /* Cache strategy control       */
+#define CSR_OPCACHE                 0xBD0   /* Cache operation              */
 
 /**
  * @brief   INTSYSCR bit definitions.

@@ -219,7 +219,16 @@ _crt0_entry:
 #endif
 
 #if defined(RISCV_QINGKE_CACHE_STRATEGY)
-                /* Instruction cache, off after a reset. */
+                /* Instruction cache strategy. The reset does not
+                   invalidate it: the lines of the image that was running
+                   before are still there and would be executed. */
+                li      t0, RISCV_QINGKE_CACHE_SIZE
+1:
+                addi    t0, t0, -RISCV_QINGKE_CACHE_LINE_SIZE
+                ori     t1, t0, RISCV_QINGKE_CACHE_INVALIDATE
+                csrw    CSR_OPCACHE, t1
+                bnez    t0, 1b
+                fence.i
                 li      t0, RISCV_QINGKE_CACHE_STRATEGY
                 csrw    CSR_CACHE_STRTG, t0
                 fence.i
@@ -299,6 +308,23 @@ _crt0_entry:
                 addi    t0, t0, 4
                 addi    t2, t2, -1
                 bnez    t2, .Lprioloop
+
+#if defined(RISCV_QINGKE_HAS_ITCM) && (RISCV_QINGKE_HAS_ITCM == 1)
+                /* Code of the instruction RAM, copied before any function is
+                   called: all of them can be there. */
+                la      t0, __textitcm_base__
+                la      t1, __itcm_base__
+                la      t2, __itcm_end__
+.Litcmloop:
+                bgeu    t1, t2, .Litcmloop_done
+                lw      t3, 0(t0)
+                sw      t3, 0(t1)
+                addi    t0, t0, 4
+                addi    t1, t1, 4
+                j       .Litcmloop
+.Litcmloop_done:
+                fence.i
+#endif
 
 #if CRT0_INIT_CORE == TRUE
                 /* Architecture-dependent core initialization. */
@@ -410,7 +436,11 @@ _crt0_entry:
 #endif /* CRT0_CALL_DESTRUCTORS == TRUE */
 
                 /* Exit handler */
+#if defined(RISCV_QINGKE_HAS_ITCM) && (RISCV_QINGKE_HAS_ITCM == 1)
+                tail    __default_exit          /* Can be far, in the ITCM */
+#else
                 j       __default_exit
+#endif
 
                 .size   _crt0_entry, . - _crt0_entry
 

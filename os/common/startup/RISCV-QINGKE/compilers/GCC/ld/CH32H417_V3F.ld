@@ -19,7 +19,8 @@
  * mapped at address zero, where this core starts after a reset, images are
  * linked there and programmed at 0x08000000. The flash from 64k up is left
  * to the image of the V5F, see CH32H417_V5F.ld.
- * The data is in the shared SRAM.
+ * The data is in the lower half of the shared SRAM, the upper one is for the
+ * V5F.
  */
 
 MEMORY
@@ -32,7 +33,7 @@ MEMORY
     flash5 (rx) : org = 0x00000000, len = 0
     flash6 (rx) : org = 0x00000000, len = 0
     flash7 (rx) : org = 0x00000000, len = 0
-    ram0   (wx) : org = 0x20100000, len = 512k  /* Shared SRAM           */
+    ram0   (wx) : org = 0x20100000, len = 256k  /* Shared SRAM, lower half */
     ram1   (wx) : org = 0x00000000, len = 0
     ram2   (wx) : org = 0x00000000, len = 0
     ram3   (wx) : org = 0x00000000, len = 0
