@@ -96,8 +96,9 @@
  * @brief   A @p fence.i follows every global interrupt mask through
  *          @p mstatus.
  * @note    Measured unnecessary on the CH32V407 (a pending interrupt is
- *          never taken after the @p csrci or the @p csrrci), the masks
- *          through the PFIC are always followed by one.
+ *          never taken after the @p csrci or the @p csrrci).
+ *          @p qingke_irq_disable() always executes one, the kernel lock of
+ *          the advanced mode, which is the PFIC threshold, does not.
  */
 #define RISCV_QINGKE_MASK_FENCE     0
 
