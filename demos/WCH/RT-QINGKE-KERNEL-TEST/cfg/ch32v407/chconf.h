@@ -962,7 +962,8 @@
 /*===========================================================================*/
 
 /* The fast interrupt handler of this test runs on the stack of the
-   interrupted thread and takes 48 bytes at -O0.*/
+   interrupted thread and takes 48 bytes at -O0. The first term is the
+   default of chcore.h and has to follow it.*/
 #if defined(RISCV_QINGKE_SIMPLIFIED_PRIORITY) &&                            \
     (RISCV_QINGKE_SIMPLIFIED_PRIORITY == FALSE)
 #define PORT_INT_REQUIRED_STACK             (160 + 48)
