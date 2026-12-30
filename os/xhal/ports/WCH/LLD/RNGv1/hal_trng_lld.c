@@ -116,6 +116,15 @@ msg_t trng_lld_start(TRNGDriver *trngp) {
 
 #if CH32_TRNG_USE_RNG1
   if (&TRNGD1 == trngp) {
+    syssts_t sts;
+
+    /* SYSCLK as clock of the generator, it is always running. The other
+       source is one of the USBHS and Ethernet PLLs, which this driver does
+       not start. The register is shared with other clock settings.*/
+    sts = chSysGetStatusAndLockX();
+    RCC->CFGR2 &= ~RCC_CFGR2_RNGSRC;
+    chSysRestoreStatusX(sts);
+
     rccEnableRNG1(false);
   }
 #endif
