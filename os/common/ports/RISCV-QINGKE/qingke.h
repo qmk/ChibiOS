@@ -181,6 +181,23 @@
  * @param[in] offset    offset of the register
  */
 #define QINGKE_STK(offset)          QINGKE_REG32(QINGKE_STK_BASE, offset)
+
+/**
+ * @brief   Clears the SysTick compare match flag.
+ * @note    On the dual core devices the flags of the two counters share the
+ *          status register. Measured on the CH32H417: a flag is cleared by
+ *          writing zero and is not changed by writing one, so a single write
+ *          clears the flag of this core and cannot lose the other one. A
+ *          read followed by a write could.
+ */
+#if defined(RISCV_QINGKE_STK_INDEX) || defined(__DOXYGEN__)
+#define QINGKE_STK_CLEAR_CNTIF()                                            \
+  (QINGKE_STK(QINGKE_STK_SR) = 0x03U & ~(uint32_t)QINGKE_STK_SR_CNTIF)
+#else
+#define QINGKE_STK_CLEAR_CNTIF()                                            \
+  (QINGKE_STK(QINGKE_STK_SR) = QINGKE_STK(QINGKE_STK_SR) &                  \
+                               ~QINGKE_STK_SR_CNTIF)
+#endif
 /** @} */
 
 /**

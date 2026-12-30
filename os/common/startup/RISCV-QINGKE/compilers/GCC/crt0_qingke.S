@@ -119,6 +119,17 @@
 #define CRT0_PFIC_MASK5                     ((1 << (RISCV_NUM_INTERRUPTS - 128)) - 1)
 #endif
 
+/* On the second core of a dual core device the interrupts from number 32 on
+   can already be in use by the first core, which has initialized them: their
+   enable, pending and priority registers are shared and are left alone.*/
+#if defined(RISCV_QINGKE_SHARED_PFIC) && (RISCV_QINGKE_SHARED_PFIC == 1)
+#define CRT0_SHARED_PFIC                    TRUE
+#define CRT0_PFIC_PRIO_WORDS                8
+#else
+#define CRT0_SHARED_PFIC                    FALSE
+#define CRT0_PFIC_PRIO_WORDS                ((RISCV_NUM_INTERRUPTS + 3) / 4)
+#endif
+
 /* The lowest priority level, in every byte of a word.*/
 #define CRT0_PFIC_LOWEST                                                    \
   ((0xFF & ~(0xFF >> RISCV_PFIC_PRIORITY_BITS)) * 0x01010101)
@@ -250,6 +261,7 @@ _crt0_entry:
                 li      t1, CRT0_PFIC_MASK1     /* Numbers 12 to 31 */
                 sw      t1, 0x180(t0)           /* IRER1 */
                 sw      t1, 0x280(t0)           /* IPRR1 */
+#if CRT0_SHARED_PFIC == FALSE
                 li      t1, CRT0_PFIC_MASK2     /* Numbers 32 to 63 */
                 sw      t1, 0x184(t0)           /* IRER2 */
                 sw      t1, 0x284(t0)           /* IPRR2 */
@@ -268,6 +280,7 @@ _crt0_entry:
                 sw      t1, 0x190(t0)           /* IRER5 */
                 sw      t1, 0x290(t0)           /* IPRR5 */
 #endif
+#endif /* CRT0_SHARED_PFIC == FALSE */
                 sw      zero, 0x060(t0)         /* VTFADDRR0 */
                 sw      zero, 0x064(t0)         /* VTFADDRR1 */
                 sw      zero, 0x068(t0)         /* VTFADDRR2 */
@@ -280,7 +293,7 @@ _crt0_entry:
                    2, 3, 5, 8 and 9 as fixed. */
                 li      t0, 0xE000E400          /* PFIC priority bytes */
                 li      t1, CRT0_PFIC_LOWEST
-                li      t2, (RISCV_NUM_INTERRUPTS + 3) / 4
+                li      t2, CRT0_PFIC_PRIO_WORDS
 .Lprioloop:
                 sw      t1, 0(t0)
                 addi    t0, t0, 4

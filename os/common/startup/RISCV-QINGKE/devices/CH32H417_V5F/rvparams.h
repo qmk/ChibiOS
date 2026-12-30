@@ -99,6 +99,15 @@
 #define RISCV_QINGKE_STK_INDEX      1
 
 /**
+ * @brief   The interrupts from number 32 on are left alone at reset.
+ * @note    Measured: the numbers below 32 are private to each core, the
+ *          enables and the priorities of the others are shared, disabling
+ *          one of them here disables it for the V3F too. The V3F starts
+ *          first and its startup code initializes them.
+ */
+#define RISCV_QINGKE_SHARED_PFIC    1
+
+/**
  * @brief   A @p fence.i follows every global interrupt mask through
  *          @p mstatus.
  * @note    Not measured on this core, the fence asked for by the reference
@@ -132,8 +141,11 @@
 
 /**
  * @brief   Default value written in the core configuration CSR at reset.
- * @note    Value of the startup code of the vendor. The upper half holds the
- *          reset values of the floating point clock dividers.
+ * @note    Value of the startup code of the vendor with bit 15 cleared: the
+ *          next-line predictor it enables can execute the upper half of a
+ *          32 bits instruction as a jump (community errata, not confirmed by
+ *          the vendor). The upper half holds the reset values of the
+ *          floating point clock dividers.
  */
 #define RISCV_QINGKE_CORECFGR_DEFAULT   0x123733E0
 

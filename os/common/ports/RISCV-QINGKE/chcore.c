@@ -202,8 +202,7 @@ void port_init(os_instance_t *oip) {
 #if defined(RISCV_QINGKE_STK_INDEX)
     /* Dual core device, the register also holds the flag of the SysTick
        used by the other core.*/
-    QINGKE_STK(QINGKE_STK_SR)   = QINGKE_STK(QINGKE_STK_SR) &
-                                  ~QINGKE_STK_SR_CNTIF;
+    QINGKE_STK_CLEAR_CNTIF();
 #else
     QINGKE_STK(QINGKE_STK_SR)   = 0U;
 #endif

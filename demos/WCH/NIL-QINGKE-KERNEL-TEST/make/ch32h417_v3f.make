@@ -67,6 +67,14 @@ ifeq ($(USE_EXCEPTIONS_STACKSIZE),)
   USE_EXCEPTIONS_STACKSIZE = 0x400
 endif
 
+# The two cores have separate images. This one starts after a reset. With an
+# address here it also starts the V5F, whose image must be programmed: 0x10000
+# is the address of the linker scripts CH32H417_V5F*.ld, use it with the
+# ch32h417_v5f target of this directory or of RT-QINGKE-KERNEL-TEST.
+ifeq ($(USE_V5F_IMAGE),)
+  USE_V5F_IMAGE =
+endif
+
 # Toolchain, riscv-none-elf (upstream GCC, xPack) or riscv32-wch-elf
 # (MounRiver GCC).
 ifeq ($(TOOLCHAIN),)
@@ -152,6 +160,9 @@ CPPWARN = -Wall -Wextra -Wundef
 #       the debug options, go in both UDEFS and UADEFS. The advanced
 #       mode is -DRISCV_QINGKE_SIMPLIFIED_PRIORITY=FALSE in both.
 UDEFS =
+ifneq ($(USE_V5F_IMAGE),)
+  UDEFS += -DTEST_WAKE_V5F=$(USE_V5F_IMAGE)U
+endif
 
 # Define ASM defines here
 UADEFS =
