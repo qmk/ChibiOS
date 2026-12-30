@@ -63,7 +63,11 @@
 
 /**
  * @brief   Default handler for unhandled interrupts.
- * @note    It is weak, an application can define its own.
+ * @note    It is weak, an application can define its own. It has to be a plain
+ *          C function, as those written with @p CH_IRQ_HANDLER(), without an
+ *          interrupt attribute: the common interrupt entry calls it on the
+ *          interrupt stack. It can return, @p mcause holds the number of the
+ *          interrupt.
  */
 __attribute__((weak))
 void _unhandled_irq(void) {
