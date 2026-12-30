@@ -60,6 +60,8 @@
 #define CH32_USART7_CLOCK                   CH32_PCLK1
 #define CH32_HAS_USART8                     TRUE
 #define CH32_USART8_CLOCK                   CH32_PCLK1
+#define CH32_HAS_USART9                     FALSE
+#define CH32_HAS_USART10                    FALSE
 
 /* USB attributes. The high speed controller, which also operates at full
    speed, is on PB6 (D+) and PB7 (D-).*/
