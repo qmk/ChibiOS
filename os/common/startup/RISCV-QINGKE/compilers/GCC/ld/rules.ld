@@ -150,6 +150,7 @@ SECTIONS
     .ramtext : ALIGN_WITH_INPUT
     {
         *(.ramtext)
+        *(.ramtext.*)
         . = ALIGN(4);
     } > DATA_RAM AT > DATA_RAM_LMA
 
@@ -162,6 +163,11 @@ SECTIONS
     ASSERT(!SIZEOF(.ramtext) ||
            (LOADADDR(.ramtext) - LOADADDR(.sdata)) == (ADDR(.ramtext) - ADDR(.sdata)),
            "RAM code is not contiguous with the initialized data")
+
+    /* The linker places the initialized sections not listed in this script
+       here, after __data_end__, where CRT0 does not copy them.*/
+    ASSERT(. == __data_end__,
+           "initialized data in a section that is not listed in rules.ld")
 
     /* BSS has no flash image. Give it its own RAM load address so ld
        cannot merge it with preceding executable .ramtext in a RWX segment.
