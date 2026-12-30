@@ -91,15 +91,14 @@
  * Port A setup.
  * Everything input except:
  * PA0  - Push pull output, high       (LED1, off).
- * PA3  - Input with pull-up           (USART2 RX, not used by the board).
  * PA9  - Alternate push pull output   (USART1 TX).
  * PA10 - Input with pull-up           (USART1 RX).
  * PA13 - Input with pull-up           (SWDIO).
  * PA14 - Input with pull-down         (SWCLK).
  */
-#define VAL_GPIOA_CFGLR             0x44448443U     /*  PA7...PA0 */
+#define VAL_GPIOA_CFGLR             0x44444443U     /*  PA7...PA0 */
 #define VAL_GPIOA_CFGHR             0x488448B4U     /* PA15...PA8 */
-#define VAL_GPIOA_OUTDR             0x00002409U
+#define VAL_GPIOA_OUTDR             0x00002401U
 
 /*
  * Port B setup.
