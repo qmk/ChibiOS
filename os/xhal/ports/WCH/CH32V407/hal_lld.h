@@ -656,6 +656,7 @@ typedef uint32_t halcnt_t;
 #include "pfic.h"
 #include "ch32_isr.h"
 #include "ch32_rcc.h"
+#include "ch32_tim.h"
 
 #ifdef __cplusplus
 extern "C" {

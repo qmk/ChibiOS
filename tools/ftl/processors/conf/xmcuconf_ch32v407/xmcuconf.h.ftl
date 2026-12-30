@@ -75,6 +75,28 @@
 #define CH32_IRQ_EXTI4_PRIORITY             ${doc.CH32_IRQ_EXTI4_PRIORITY!"6"}
 #define CH32_IRQ_EXTI5_9_PRIORITY           ${doc.CH32_IRQ_EXTI5_9_PRIORITY!"6"}
 #define CH32_IRQ_EXTI10_15_PRIORITY         ${doc.CH32_IRQ_EXTI10_15_PRIORITY!"6"}
+#define CH32_IRQ_TIM1_UP_PRIORITY           ${doc.CH32_IRQ_TIM1_UP_PRIORITY!"6"}
+#define CH32_IRQ_TIM1_CC_PRIORITY           ${doc.CH32_IRQ_TIM1_CC_PRIORITY!"6"}
+#define CH32_IRQ_TIM2_PRIORITY              ${doc.CH32_IRQ_TIM2_PRIORITY!"6"}
+#define CH32_IRQ_TIM3_PRIORITY              ${doc.CH32_IRQ_TIM3_PRIORITY!"6"}
+#define CH32_IRQ_TIM4_PRIORITY              ${doc.CH32_IRQ_TIM4_PRIORITY!"6"}
+#define CH32_IRQ_TIM5_PRIORITY              ${doc.CH32_IRQ_TIM5_PRIORITY!"6"}
+#define CH32_IRQ_TIM6_PRIORITY              ${doc.CH32_IRQ_TIM6_PRIORITY!"6"}
+#define CH32_IRQ_TIM7_PRIORITY              ${doc.CH32_IRQ_TIM7_PRIORITY!"6"}
+#define CH32_IRQ_TIM8_UP_PRIORITY           ${doc.CH32_IRQ_TIM8_UP_PRIORITY!"6"}
+#define CH32_IRQ_TIM8_CC_PRIORITY           ${doc.CH32_IRQ_TIM8_CC_PRIORITY!"6"}
+
+/*
+ * GPT driver system settings.
+ */
+#define CH32_GPT_USE_TIM1                   ${doc.CH32_GPT_USE_TIM1!"FALSE"}
+#define CH32_GPT_USE_TIM2                   ${doc.CH32_GPT_USE_TIM2!"FALSE"}
+#define CH32_GPT_USE_TIM3                   ${doc.CH32_GPT_USE_TIM3!"FALSE"}
+#define CH32_GPT_USE_TIM4                   ${doc.CH32_GPT_USE_TIM4!"FALSE"}
+#define CH32_GPT_USE_TIM5                   ${doc.CH32_GPT_USE_TIM5!"FALSE"}
+#define CH32_GPT_USE_TIM6                   ${doc.CH32_GPT_USE_TIM6!"FALSE"}
+#define CH32_GPT_USE_TIM7                   ${doc.CH32_GPT_USE_TIM7!"FALSE"}
+#define CH32_GPT_USE_TIM8                   ${doc.CH32_GPT_USE_TIM8!"FALSE"}
 
 /*
  * ST driver system settings.
