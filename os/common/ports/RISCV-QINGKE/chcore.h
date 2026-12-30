@@ -19,8 +19,8 @@
 /**
  * @file    RISCV-QINGKE/chcore.h
  * @brief   RISC-V QingKe port macros and structures.
- * @details Port for the WCH QingKe V3B, V3C, V4A and V4C cores and their
- *          PFIC interrupt controller. The core parameters come from the
+ * @details Port for the WCH QingKe V3B, V3C, V3V, V4A and V4C cores and
+ *          their PFIC interrupt controller. The core parameters come from the
  *          @p rvparams.h of the device.
  *          The port has two modes, see @p RISCV_QINGKE_SIMPLIFIED_PRIORITY.
  *          In the compact mode hardware stacking and interrupts nesting are
@@ -351,7 +351,7 @@
 
 /**
  * @brief   Lowest priority, default of the interrupts after startup.
- * @note    0xC0 with two priority bits, 0xE0 with three.
+ * @note    0xC0 with two priority bits, 0xE0 with three, 0xF0 with four.
  */
 #define RISCV_QINGKE_LOWEST_PRIORITY    RISCV_QINGKE_PRIORITY_MASK
 
@@ -715,9 +715,10 @@ static inline bool port_is_isr_context(void) {
  *          the fast class stays enabled.
  * @note    Compact mode: the reference manual asks for a @p fence.i after
  *          masking the interrupts through a CSR. It is used on the cores
- *          that set @p RISCV_QINGKE_MASK_FENCE. On the CH32V205 it is not:
- *          measured with an interrupt swept in single cycle steps across
- *          the instruction, from RAM and from flash, at 8 and at 192MHz, no
+ *          that set @p RISCV_QINGKE_MASK_FENCE. On the CH32V205 and on the
+ *          CH32V407 it is not: measured with an interrupt swept in single
+ *          cycle steps across the instruction, from RAM and from flash, at
+ *          8 and at 192MHz on the first and at 200MHz on the second, no
  *          interrupt is taken after it.
  */
 static inline void port_lock(void) {
@@ -728,9 +729,12 @@ static inline void port_lock(void) {
   /* Measured on a CH32V205: a pending interrupt of the kernel class can
      still be taken during the two instruction slots that follow the
      threshold write, the padding makes that equivalent to an interrupt
-     arrived just before the lock. Handlers never change the threshold and
-     the reschedule code saves and restores the one of the preempted
-     thread, which is already raised in that case.*/
+     arrived just before the lock. The same on a CH32V407 at 200MHz, from
+     RAM and from flash: one instruction at most is executed between the
+     write and the interrupt, two if peripheral accesses precede the write.
+     Handlers never change the threshold and the reschedule code saves and
+     restores the one of the preempted thread, which is already raised in
+     that case.*/
   QINGKE_PFIC(QINGKE_PFIC_ITHRESDR) = RISCV_QINGKE_KERNEL_THRESHOLD;
   __asm__ volatile ("nop\n\tnop" : : : "memory");
 #endif
