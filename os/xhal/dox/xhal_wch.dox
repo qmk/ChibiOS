@@ -286,10 +286,10 @@
  *   signal level, read the pad.
  * - **UARTv1 on CH572 and CH570** drives the only UART, as SIOD1. `IER` has
  *   no reset bit. The datasheet reserves the FIFO clear bits, but they
- *   clear both FIFOs on the CH572 used for testing. A CH570 was not
- *   tested. On start, stop and reconfiguration the driver writes them and
- *   also reads out the receive FIFO and the stale status, so that
- *   reception does not rely on them. Wait for the end of a transmission
+ *   clear both FIFOs on the CH572 and the CH570 used for testing. On
+ *   start, stop and reconfiguration the driver writes them and also reads
+ *   out the receive FIFO and the stale status, so that reception does not
+ *   rely on them. Wait for the end of a transmission
  *   before stopping or reconfiguring. `MCR` has no loopback, so a receive
  *   test needs a wire or a host.
  * - **SRAM use on CH5xx** follows `CH5_SIO_COMPACT_FROM` in
