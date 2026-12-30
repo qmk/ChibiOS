@@ -498,11 +498,14 @@ static void usb_serve_in(hal_usb_driver_c *usbp, usbep_t ep) {
   wch_usbhs_ep_side_t *sidep = &usbp->epd[ep].in;
   USBInEndpointState *iesp;
 
-  /* The event is acknowledged and the endpoint answers NAK until the next
-     packet is ready. The PID of that packet is written now: the controller
-     does not take the PID and the response at the same time, a PID changed
-     together with the response can be too late for the IN token being
-     answered and the host discards the packet as a repetition.*/
+  /* The event is acknowledged and the endpoint answers NAK, or STALL when
+     halted, until the next packet is ready. The PID of that packet is
+     written now, ahead of the response. Written together with the ACK
+     response, packets were lost in pairs at high speed on a CH32V407 and
+     a CH32V467: a packet armed as DATA1 was dropped by the host as a
+     repetition, as if the controller took the PID too late for the IN
+     token being answered. That is inferred, the reference manual does not
+     describe it, and the CH32V205 did not show the loss.*/
   sidep->armed = false;
   u->UEP[ep].TX_CTRL = (uint8_t)(USBHS_EP_TOG(sidep->next_pid) |
                                  usb_idle_response(sidep));
@@ -1381,18 +1384,22 @@ void usb_lld_clear_out(hal_usb_driver_c *usbp, usbep_t ep) {
                                  (u->UEP[ep].RX_CTRL & USBHS_EP_TOG_DATA1) |
                                  USBHS_EP_RES_NAK);
   ctrl = u->UEP[ep].RX_CTRL;
+
+  /* The PID of the new sequence is written ahead of the response, as in
+     usb_serve_in().*/
+  u->UEP[ep].RX_CTRL = (uint8_t)(USBHS_EP_KEEP_FLAGS |
+                                 USBHS_EP_TOG_DATA0 | USBHS_EP_RES_NAK);
   if ((ctrl & USBHS_EP_DONE) != 0U) {
     /* A packet of the old sequence is waiting to be served: the new
        sequence starts after it, whatever its service does.*/
     sidep->restart = true;
-    u->UEP[ep].RX_CTRL = (uint8_t)(USBHS_EP_KEEP_FLAGS |
-                                   USBHS_EP_TOG_DATA0 | USBHS_EP_RES_NAK);
   }
   else {
     sidep->next_pid = 0U;
-    u->UEP[ep].RX_CTRL = (uint8_t)(USBHS_EP_KEEP_FLAGS | USBHS_EP_TOG_DATA0 |
-                                   (sidep->armed ? USBHS_EP_RES_ACK :
-                                                   USBHS_EP_RES_NAK));
+    if (sidep->armed) {
+      u->UEP[ep].RX_CTRL = (uint8_t)(USBHS_EP_KEEP_FLAGS |
+                                     USBHS_EP_TOG_DATA0 | USBHS_EP_RES_ACK);
+    }
   }
 }
 
@@ -1424,6 +1431,11 @@ void usb_lld_clear_in(hal_usb_driver_c *usbp, usbep_t ep) {
                                  (u->UEP[ep].TX_CTRL & USBHS_EP_TOG_DATA1) |
                                  USBHS_EP_RES_NAK);
   ctrl = u->UEP[ep].TX_CTRL;
+
+  /* The PID of the new sequence is written ahead of the response, as in
+     usb_serve_in().*/
+  u->UEP[ep].TX_CTRL = (uint8_t)(USBHS_EP_KEEP_FLAGS |
+                                 USBHS_EP_TOG_DATA0 | USBHS_EP_RES_NAK);
   if (sidep->armed && ((ctrl & USBHS_EP_DONE) == 0U)) {
     /* The waiting packet is sent as DATA0.*/
     sidep->next_pid = 1U;
@@ -1432,8 +1444,6 @@ void usb_lld_clear_in(hal_usb_driver_c *usbp, usbep_t ep) {
   }
   else {
     sidep->next_pid = 0U;
-    u->UEP[ep].TX_CTRL = (uint8_t)(USBHS_EP_KEEP_FLAGS |
-                                   USBHS_EP_TOG_DATA0 | USBHS_EP_RES_NAK);
   }
 }
 
