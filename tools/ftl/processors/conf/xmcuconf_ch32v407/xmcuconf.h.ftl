@@ -32,7 +32,9 @@
  * driver is enabled in xhalconf.h.
  *
  * IRQ priorities:
- * 15...0       Lowest...Highest.
+ * 7...0        Lowest...Highest.
+ * In the advanced kernel mode levels 0 to 3 are the fast interrupts class,
+ * the drivers must use levels 4 to 7.
  */
 
 #ifndef XMCUCONF_H
