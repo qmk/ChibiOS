@@ -1434,6 +1434,7 @@ static THD_FUNCTION(registry_thread, p) {
 
 #if (CH_CFG_USE_MUTEXES == TRUE) || defined(__DOXYGEN__)
 static CH_MEM_GLOBAL_COHERENT_DATA MUTEX_DECL(priority_mtx);
+static tprio_t tester_prio;
 
 static THD_FUNCTION(priority_thread, p) {
 
@@ -1770,10 +1771,14 @@ test_assert(chThdGetPriorityX() == prio, "unexpected priority level");]]></value
           </condition>
           <various_code>
             <setup_code>
-              <value><![CDATA[chMtxObjectInit(&priority_mtx);]]></value>
+              <value><![CDATA[chMtxObjectInit(&priority_mtx);
+tester_prio = chThdGetPriorityX();]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[test_wait_threads();
+              <value><![CDATA[/* A failed assertion can leave the mutex locked and the priority changed.*/
+chMtxUnlockAll();
+chThdSetPriority(tester_prio);
+test_wait_threads();
 chMtxObjectDispose(&priority_mtx);]]></value>
             </teardown_code>
             <local_variables>
@@ -3589,6 +3594,13 @@ static THD_FUNCTION(thread11M, p) {
   test_emit_token(*(char *)p);
 }
 
+static THD_FUNCTION(thread11E, p) {
+
+  (void)p;
+}
+
+static tprio_t tester_prio;
+
 static CH_MEM_GLOBAL_COHERENT_BSS thread_reference_t priority_chain_ref;
 
 static THD_FUNCTION(thread13L, p) {
@@ -3916,7 +3928,9 @@ test_assert_sequence("ABCDE", "invalid sequence");]]></value>
 chMtxObjectInit(&m2);]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[test_wait_threads();
+              <value><![CDATA[/* A failed assertion can leave the mutexes locked.*/
+chMtxUnlockAll();
+test_wait_threads();
 chMtxObjectDispose(&m1);
 chMtxObjectDispose(&m2);]]></value>
             </teardown_code>
@@ -4023,6 +4037,7 @@ test_assert(chThdGetPriorityX() == pb, "wrong priority level");]]></value>
               </tags>
               <code>
                 <value><![CDATA[chMtxUnlock(&m2);
+test_assert(m2.owner == NULL, "still owned");
 test_assert(chThdGetPriorityX() == pa, "wrong priority level");]]></value>
               </code>
             </step>
@@ -4036,6 +4051,7 @@ test_assert(chThdGetPriorityX() == pa, "wrong priority level");]]></value>
               </tags>
               <code>
                 <value><![CDATA[chMtxUnlock(&m1);
+test_assert(m1.owner == NULL, "still owned");
 test_assert(chThdGetPriorityX() == p, "wrong priority level");]]></value>
               </code>
             </step>
@@ -4060,7 +4076,9 @@ test_assert(chThdGetPriorityX() == p, "wrong priority level");]]></value>
 chMtxObjectInit(&m2);]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[test_wait_threads();
+              <value><![CDATA[/* A failed assertion can leave the mutexes locked.*/
+chMtxUnlockAll();
+test_wait_threads();
 chMtxObjectDispose(&m1);
 chMtxObjectDispose(&m2);]]></value>
             </teardown_code>
@@ -4195,7 +4213,12 @@ test_assert_sequence("DE", "invalid sequence");]]></value>
               <value><![CDATA[chMtxObjectInit(&m1);]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[chMtxObjectDispose(&m1);]]></value>
+              <value><![CDATA[/* A failed assertion can leave the mutex locked, chMtxUnlockAll() is not
+   used because a mutex wrongly locked twice makes its list endless.*/
+if (m1.owner == chThdGetSelfX()) {
+  chMtxUnlock(&m1);
+}
+chMtxObjectDispose(&m1);]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[bool b;
@@ -4315,7 +4338,9 @@ test_assert(ch_queue_isempty(&m1.queue), "queue not empty");]]></value>
               <value><![CDATA[chMtxObjectInit(&m1);]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[chMtxObjectDispose(&m1);]]></value>
+              <value><![CDATA[/* A failed assertion can leave the mutex locked.*/
+chMtxUnlockAll();
+chMtxObjectDispose(&m1);]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[bool b;
@@ -4555,7 +4580,13 @@ test_assert_sequence("ABCDE", "invalid sequence");]]></value>
 chMtxObjectInit(&m1);]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[chCondObjectDispose(&c1);
+              <value><![CDATA[/* A failed assertion can leave threads waiting or not joined, the function
+   under test is not used to wake them.*/
+while (ch_queue_notempty(&c1.queue)) {
+  chCondSignal(&c1);
+}
+test_wait_threads();
+chCondObjectDispose(&c1);
 chMtxObjectDispose(&m1);]]></value>
             </teardown_code>
             <local_variables>
@@ -4747,10 +4778,14 @@ test_assert_sequence("ABC", "invalid sequence");]]></value>
           </condition>
           <various_code>
             <setup_code>
-              <value><![CDATA[chMtxObjectInit(&m1);]]></value>
+              <value><![CDATA[chMtxObjectInit(&m1);
+tester_prio = chThdGetPriorityX();]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[test_wait_threads();
+              <value><![CDATA[/* A failed assertion can leave the mutex locked and the priority changed.*/
+chMtxUnlockAll();
+chThdSetPriority(tester_prio);
+test_wait_threads();
 chMtxObjectDispose(&m1);]]></value>
             </teardown_code>
             <local_variables>
@@ -4782,7 +4817,11 @@ chMtxLock(&m1);]]></value>
               </tags>
               <code>
                 <value><![CDATA[threads[0] = chThdCreateStatic(wa[0], WA_SIZE, prio - 1, thread1, "A");
-chThdSleep(1);
+/* The next thread can only run, and end, when the donor is blocked.*/
+threads[1] = chThdCreateStatic(wa[1], WA_SIZE, prio - 2,
+                               thread11E, NULL);
+chThdWait(threads[1]);
+threads[1] = NULL;
 chSysLock();
 queued = chMtxQueueNotEmptyS(&m1);
 chSysUnlock();
@@ -4857,7 +4896,9 @@ test_assert(chThdGetPriorityX() == prio, "priority not restored");]]></value>
 chMtxObjectInit(&m1);]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[test_wait_threads();
+              <value><![CDATA[/* A failed assertion can leave the mutex locked.*/
+chMtxUnlockAll();
+test_wait_threads();
 chCondObjectDispose(&c1);
 chMtxObjectDispose(&m1);]]></value>
             </teardown_code>
@@ -4907,6 +4948,7 @@ test_assert(chThdGetPriorityX() == prio + 1, "signaller not queued");]]></value>
                 <value><![CDATA[test_assert(msg == MSG_OK, "condition signal lost");
 test_assert(m1.owner == chThdGetSelfX(), "mutex not reacquired");
 chMtxUnlock(&m1);
+test_assert(m1.owner == NULL, "still owned");
 test_wait_threads();]]></value>
               </code>
             </step>
@@ -8632,7 +8674,9 @@ chThdObjectDispose(TEST_THREAD_OBJECT(0));]]></value>
               <value><![CDATA[chMtxObjectInit(&m1);]]></value>
             </setup_code>
             <teardown_code>
-              <value><![CDATA[chMtxObjectDispose(&m1);]]></value>
+              <value><![CDATA[/* A failed assertion can leave the mutex locked.*/
+chMtxUnlockAll();
+chMtxObjectDispose(&m1);]]></value>
             </teardown_code>
             <local_variables>
               <value><![CDATA[bool b;]]></value>
@@ -8653,7 +8697,9 @@ m1.cnt = MUTEX_MAX_RECURSION - (cnt_t)1;
 chMtxLock(&m1);
 test_assert(m1.cnt == MUTEX_MAX_RECURSION,
             "wrong recursion counter");
-chMtxUnlockAll();]]></value>
+chMtxUnlockAll();
+test_assert(m1.owner == NULL, "still owned");
+test_assert(m1.cnt == 0, "invalid recursion counter");]]></value>
               </code>
             </step>
             <step>
@@ -8672,7 +8718,9 @@ b = chMtxTryLock(&m1);
 test_assert(b, "recursive lock failed");
 test_assert(m1.cnt == MUTEX_MAX_RECURSION,
             "wrong recursion counter");
-chMtxUnlockAll();]]></value>
+chMtxUnlockAll();
+test_assert(m1.owner == NULL, "still owned");
+test_assert(m1.cnt == 0, "invalid recursion counter");]]></value>
               </code>
             </step>
           </steps>

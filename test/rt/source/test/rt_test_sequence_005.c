@@ -61,6 +61,7 @@ static THD_FUNCTION(registry_thread, p) {
 
 #if (CH_CFG_USE_MUTEXES == TRUE) || defined(__DOXYGEN__)
 static CH_MEM_GLOBAL_COHERENT_DATA MUTEX_DECL(priority_mtx);
+static tprio_t tester_prio;
 
 static THD_FUNCTION(priority_thread, p) {
 
@@ -374,9 +375,13 @@ static const testcase_t rt_test_005_003 = {
 
 static void rt_test_005_004_setup(void) {
   chMtxObjectInit(&priority_mtx);
+  tester_prio = chThdGetPriorityX();
 }
 
 static void rt_test_005_004_teardown(void) {
+  /* A failed assertion can leave the mutex locked and the priority changed.*/
+  chMtxUnlockAll();
+  chThdSetPriority(tester_prio);
   test_wait_threads();
   chMtxObjectDispose(&priority_mtx);
 }
