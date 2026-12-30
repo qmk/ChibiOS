@@ -89,7 +89,9 @@
  * @note    Regular interrupt handlers run on a dedicated stack, a thread
  *          only has to hold the interrupt frame, which is accounted
  *          separately, and the calls made while rescheduling after an
- *          interrupt.
+ *          interrupt. The deepest chain takes 208 bytes at @p -O0 with the
+ *          debug options enabled, it has this value and the
+ *          @p PORT_INTCTX_SIZE bytes of the switch context for it.
  * @note    In the advanced mode the handlers of the fast class run on the
  *          stack that is current when they are taken, which can be any
  *          thread stack or the interrupt stack. Their registers are saved
@@ -98,7 +100,7 @@
  *          size.
  */
 #if !defined(PORT_INT_REQUIRED_STACK) || defined(__DOXYGEN__)
-#define PORT_INT_REQUIRED_STACK         128
+#define PORT_INT_REQUIRED_STACK         160
 #endif
 
 /**

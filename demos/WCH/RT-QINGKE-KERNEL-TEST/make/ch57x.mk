@@ -62,9 +62,10 @@ ifeq ($(USE_PROCESS_STACKSIZE),)
 endif
 
 # The PLL setup runs from SRAM. Reserve room for the dynamic receiver in
-# RT 9.5 on these 12 KiB parts. The debug IRQ stack peaked at 152 bytes.
+# RT 9.5 on these 12 KiB parts. The debug IRQ stack peaked at 152 bytes,
+# the deepest handler takes 432 bytes at -O0 with the debug options.
 ifeq ($(USE_EXCEPTIONS_STACKSIZE),)
-  USE_EXCEPTIONS_STACKSIZE = 0x300
+  USE_EXCEPTIONS_STACKSIZE = 0x200
 endif
 
 # Toolchain, riscv-none-elf (upstream GCC, xPack) or riscv32-wch-elf
