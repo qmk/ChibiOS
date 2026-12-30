@@ -154,8 +154,10 @@ typedef struct {
   __IO uint32_t  DMAINTENR;  /* 0x0C DMA/Interrupt enable register. */
   __IO uint32_t  INTFR;  /* 0x10 status register. */
   __IO uint32_t  SWEVGR;  /* 0x14 event generation register. */
-  __IO uint32_t  CHCTLR_Input[2];  /* 0x18 capture/compare mode register 1 (input mode). */
-  /* CHCTLR_Output overlaps the previous register (offset 0x18). */
+  union {
+    __IO uint32_t  CHCTLR_Input[2];  /* 0x18 capture/compare mode register 1 (input mode). */
+    __IO uint32_t  CHCTLR_Output[2];  /* 0x18 capture/compare mode register 1 (output mode). */
+  };
   __IO uint32_t  CCER;  /* 0x20 capture/compare enable register. */
   __IO uint16_t  CNT;  /* 0x24 counter. */
        uint16_t  RESERVED0;
@@ -441,8 +443,10 @@ typedef struct {
   __IO uint32_t  DMAINTENR;  /* 0x0C DMA/Interrupt enable register. */
   __IO uint32_t  INTFR;  /* 0x10 status register. */
   __IO uint32_t  SWEVGR;  /* 0x14 event generation register. */
-  __IO uint32_t  CHCTLR_Input[2];  /* 0x18 capture/compare mode register 1 (input mode). */
-  /* CHCTLR_Output overlaps the previous register (offset 0x18). */
+  union {
+    __IO uint32_t  CHCTLR_Input[2];  /* 0x18 capture/compare mode register 1 (input mode). */
+    __IO uint32_t  CHCTLR_Output[2];  /* 0x18 capture/compare mode register (output mode). */
+  };
   __IO uint32_t  CCER;  /* 0x20 capture/compare enable register. */
   __IO uint16_t  CNT;  /* 0x24 counter. */
        uint16_t  RESERVED0;
@@ -1510,7 +1514,7 @@ typedef struct {
 
 /* ARGB_DAT_CYC */
 #define ARGB_DAT_CYC_DAT_CYC_Pos                0U
-#define ARGB_DAT_CYC_DAT_CYC_Msk                (0xFU << ARGB_DAT_CYC_DAT_CYC_Pos)
+#define ARGB_DAT_CYC_DAT_CYC_Msk                (0xFFFFU << ARGB_DAT_CYC_DAT_CYC_Pos)
 #define ARGB_DAT_CYC_DAT_CYC                    ARGB_DAT_CYC_DAT_CYC_Msk
 
 /* ARGB_DATAR */
@@ -1537,16 +1541,19 @@ typedef struct {
 #define ARGB_STATR_TXEIF_Pos                    5U
 #define ARGB_STATR_TXEIF_Msk                    (0x1U << ARGB_STATR_TXEIF_Pos)
 #define ARGB_STATR_TXEIF                        ARGB_STATR_TXEIF_Msk
+#define ARGB_STATR_STATE_Pos                    6U
+#define ARGB_STATR_STATE_Msk                    (0x3U << ARGB_STATR_STATE_Pos)
+#define ARGB_STATR_STATE                        ARGB_STATR_STATE_Msk
 #define ARGB_STATR_BIT_CNT_Pos                  8U
 #define ARGB_STATR_BIT_CNT_Msk                  (0x7U << ARGB_STATR_BIT_CNT_Pos)
 #define ARGB_STATR_BIT_CNT                      ARGB_STATR_BIT_CNT_Msk
-#define ARGB_STATR_BYTE_CNT_Pos                 11U
-#define ARGB_STATR_BYTE_CNT_Msk                 (0x1FU << ARGB_STATR_BYTE_CNT_Pos)
+#define ARGB_STATR_BYTE_CNT_Pos                 16U
+#define ARGB_STATR_BYTE_CNT_Msk                 (0xFFFFU << ARGB_STATR_BYTE_CNT_Pos)
 #define ARGB_STATR_BYTE_CNT                     ARGB_STATR_BYTE_CNT_Msk
 
 /* ARGB_CNTR */
 #define ARGB_CNTR_CNT_Pos                       0U
-#define ARGB_CNTR_CNT_Msk                       (0xFFFFU << ARGB_CNTR_CNT_Pos)
+#define ARGB_CNTR_CNT_Msk                       (0x1FFFFU << ARGB_CNTR_CNT_Pos)
 #define ARGB_CNTR_CNT                           ARGB_CNTR_CNT_Msk
 
 /*===========================================================================*/
@@ -1840,6 +1847,9 @@ typedef struct {
 #define CAN_TXMDHR_DATA_Msk(n)                  (0xFFU << CAN_TXMDHR_DATA_Pos(n))
 
 /* CAN_RXMIR */
+#define CAN_RXMIR_FDF_Pos                       0U
+#define CAN_RXMIR_FDF_Msk                       (0x1U << CAN_RXMIR_FDF_Pos)
+#define CAN_RXMIR_FDF                           CAN_RXMIR_FDF_Msk
 #define CAN_RXMIR_RTR_Pos                       1U
 #define CAN_RXMIR_RTR_Msk                       (0x1U << CAN_RXMIR_RTR_Pos)
 #define CAN_RXMIR_RTR                           CAN_RXMIR_RTR_Msk
@@ -1857,6 +1867,15 @@ typedef struct {
 #define CAN_RXMDTR_DLC_Pos                      0U
 #define CAN_RXMDTR_DLC_Msk                      (0xFU << CAN_RXMDTR_DLC_Pos)
 #define CAN_RXMDTR_DLC                          CAN_RXMDTR_DLC_Msk
+#define CAN_RXMDTR_BRS_Pos                      4U
+#define CAN_RXMDTR_BRS_Msk                      (0x1U << CAN_RXMDTR_BRS_Pos)
+#define CAN_RXMDTR_BRS                          CAN_RXMDTR_BRS_Msk
+#define CAN_RXMDTR_ESI_Pos                      5U
+#define CAN_RXMDTR_ESI_Msk                      (0x1U << CAN_RXMDTR_ESI_Pos)
+#define CAN_RXMDTR_ESI                          CAN_RXMDTR_ESI_Msk
+#define CAN_RXMDTR_RES_Pos                      6U
+#define CAN_RXMDTR_RES_Msk                      (0x1U << CAN_RXMDTR_RES_Pos)
+#define CAN_RXMDTR_RES                          CAN_RXMDTR_RES_Msk
 #define CAN_RXMDTR_FMI_Pos                      8U
 #define CAN_RXMDTR_FMI_Msk                      (0xFFU << CAN_RXMDTR_FMI_Pos)
 #define CAN_RXMDTR_FMI                          CAN_RXMDTR_FMI_Msk
@@ -2203,12 +2222,12 @@ typedef struct {
 
 /* DVP_DMA_BUF0 */
 #define DVP_DMA_BUF0_DMA_BUF0_Pos               0U
-#define DVP_DMA_BUF0_DMA_BUF0_Msk               (0x1FFFFU << DVP_DMA_BUF0_DMA_BUF0_Pos)
+#define DVP_DMA_BUF0_DMA_BUF0_Msk               (0xFFFFFFFFU << DVP_DMA_BUF0_DMA_BUF0_Pos)
 #define DVP_DMA_BUF0_DMA_BUF0                   DVP_DMA_BUF0_DMA_BUF0_Msk
 
 /* DVP_DMA_BUF1 */
 #define DVP_DMA_BUF1_DMA_BUF1_Pos               0U
-#define DVP_DMA_BUF1_DMA_BUF1_Msk               (0x1FFFFU << DVP_DMA_BUF1_DMA_BUF1_Pos)
+#define DVP_DMA_BUF1_DMA_BUF1_Msk               (0xFFFFFFFFU << DVP_DMA_BUF1_DMA_BUF1_Pos)
 #define DVP_DMA_BUF1_DMA_BUF1                   DVP_DMA_BUF1_DMA_BUF1_Msk
 
 /* DVP_IFR */
@@ -2554,7 +2573,7 @@ typedef struct {
 #define ETH_MMCCR_ROR_Pos                       2U
 #define ETH_MMCCR_ROR_Msk                       (0x1U << ETH_MMCCR_ROR_Pos)
 #define ETH_MMCCR_ROR                           ETH_MMCCR_ROR_Msk
-#define ETH_MMCCR_MCF_Pos                       31U
+#define ETH_MMCCR_MCF_Pos                       3U
 #define ETH_MMCCR_MCF_Msk                       (0x1U << ETH_MMCCR_MCF_Pos)
 #define ETH_MMCCR_MCF                           ETH_MMCCR_MCF_Msk
 
@@ -3110,6 +3129,12 @@ typedef struct {
 #define FLASH_OBR_RAM_CODE_MOD                  FLASH_OBR_RAM_CODE_MOD_Msk
 #define FLASH_OBR_RAM_CODE_MOD_C512_R200        (0U << FLASH_OBR_RAM_CODE_MOD_Pos)
 #define FLASH_OBR_RAM_CODE_MOD_C576_R136        (1U << FLASH_OBR_RAM_CODE_MOD_Pos)
+#define FLASH_OBR_DATA0_Pos                     10U
+#define FLASH_OBR_DATA0_Msk                     (0xFFU << FLASH_OBR_DATA0_Pos)
+#define FLASH_OBR_DATA0                         FLASH_OBR_DATA0_Msk
+#define FLASH_OBR_DATA1_Pos                     18U
+#define FLASH_OBR_DATA1_Msk                     (0xFFU << FLASH_OBR_DATA1_Pos)
+#define FLASH_OBR_DATA1                         FLASH_OBR_DATA1_Msk
 
 /* FLASH_WPR */
 #define FLASH_WPR_WRP_Pos                       0U
@@ -3263,6 +3288,9 @@ typedef struct {
 #define FSMC_BWTR1_DATAST_Pos                   8U
 #define FSMC_BWTR1_DATAST_Msk                   (0xFFU << FSMC_BWTR1_DATAST_Pos)
 #define FSMC_BWTR1_DATAST                       FSMC_BWTR1_DATAST_Msk
+#define FSMC_BWTR1_BUSTURN_Pos                  16U
+#define FSMC_BWTR1_BUSTURN_Msk                  (0xFU << FSMC_BWTR1_BUSTURN_Pos)
+#define FSMC_BWTR1_BUSTURN                      FSMC_BWTR1_BUSTURN_Msk
 #define FSMC_BWTR1_ACCMOD_Pos                   28U
 #define FSMC_BWTR1_ACCMOD_Msk                   (0x3U << FSMC_BWTR1_ACCMOD_Pos)
 #define FSMC_BWTR1_ACCMOD                       FSMC_BWTR1_ACCMOD_Msk
@@ -3689,6 +3717,9 @@ typedef struct {
 #define I3C_INTENR_CFNFIE_Pos                   2U
 #define I3C_INTENR_CFNFIE_Msk                   (0x1U << I3C_INTENR_CFNFIE_Pos)
 #define I3C_INTENR_CFNFIE                       I3C_INTENR_CFNFIE_Msk
+#define I3C_INTENR_SFNEIE_Pos                   3U
+#define I3C_INTENR_SFNEIE_Msk                   (0x1U << I3C_INTENR_SFNEIE_Pos)
+#define I3C_INTENR_SFNEIE                       I3C_INTENR_SFNEIE_Msk
 #define I3C_INTENR_TXFNFIE_Pos                  4U
 #define I3C_INTENR_TXFNFIE_Msk                  (0x1U << I3C_INTENR_TXFNFIE_Pos)
 #define I3C_INTENR_TXFNFIE                      I3C_INTENR_TXFNFIE_Msk
@@ -3707,6 +3738,15 @@ typedef struct {
 #define I3C_INTENR_IBIIE_Pos                    15U
 #define I3C_INTENR_IBIIE_Msk                    (0x1U << I3C_INTENR_IBIIE_Pos)
 #define I3C_INTENR_IBIIE                        I3C_INTENR_IBIIE_Msk
+#define I3C_INTENR_IBIENDIE_Pos                 16U
+#define I3C_INTENR_IBIENDIE_Msk                 (0x1U << I3C_INTENR_IBIENDIE_Pos)
+#define I3C_INTENR_IBIENDIE                     I3C_INTENR_IBIENDIE_Msk
+#define I3C_INTENR_CRIE_Pos                     17U
+#define I3C_INTENR_CRIE_Msk                     (0x1U << I3C_INTENR_CRIE_Pos)
+#define I3C_INTENR_CRIE                         I3C_INTENR_CRIE_Msk
+#define I3C_INTENR_CRUPDIE_Pos                  18U
+#define I3C_INTENR_CRUPDIE_Msk                  (0x1U << I3C_INTENR_CRUPDIE_Pos)
+#define I3C_INTENR_CRUPDIE                      I3C_INTENR_CRUPDIE_Msk
 #define I3C_INTENR_HJIE_Pos                     19U
 #define I3C_INTENR_HJIE_Msk                     (0x1U << I3C_INTENR_HJIE_Pos)
 #define I3C_INTENR_HJIE                         I3C_INTENR_HJIE_Msk
@@ -3757,6 +3797,9 @@ typedef struct {
 #define I3C_DEVRX_DA_Pos                        1U
 #define I3C_DEVRX_DA_Msk                        (0x7FU << I3C_DEVRX_DA_Pos)
 #define I3C_DEVRX_DA                            I3C_DEVRX_DA_Msk
+#define I3C_DEVRX_IBIACK_Pos                    16U
+#define I3C_DEVRX_IBIACK_Msk                    (0x1U << I3C_DEVRX_IBIACK_Pos)
+#define I3C_DEVRX_IBIACK                        I3C_DEVRX_IBIACK_Msk
 #define I3C_DEVRX_CRACK_Pos                     17U
 #define I3C_DEVRX_CRACK_Msk                     (0x1U << I3C_DEVRX_CRACK_Pos)
 #define I3C_DEVRX_CRACK                         I3C_DEVRX_CRACK_Msk
@@ -3926,6 +3969,9 @@ typedef struct {
 #define LTDC_IER_FUIE_Pos                       1U
 #define LTDC_IER_FUIE_Msk                       (0x1U << LTDC_IER_FUIE_Pos)
 #define LTDC_IER_FUIE                           LTDC_IER_FUIE_Msk
+#define LTDC_IER_DMA_DISABLE_Pos                2U
+#define LTDC_IER_DMA_DISABLE_Msk                (0x1U << LTDC_IER_DMA_DISABLE_Pos)
+#define LTDC_IER_DMA_DISABLE                    LTDC_IER_DMA_DISABLE_Msk
 #define LTDC_IER_RRIE_Pos                       3U
 #define LTDC_IER_RRIE_Msk                       (0x1U << LTDC_IER_RRIE_Pos)
 #define LTDC_IER_RRIE                           LTDC_IER_RRIE_Msk
@@ -4568,6 +4614,9 @@ typedef struct {
 #define RCC_RSTSCKR_WWDGRSTF_Pos                30U
 #define RCC_RSTSCKR_WWDGRSTF_Msk                (0x1U << RCC_RSTSCKR_WWDGRSTF_Pos)
 #define RCC_RSTSCKR_WWDGRSTF                    RCC_RSTSCKR_WWDGRSTF_Msk
+#define RCC_RSTSCKR_LPWRRSTF_Pos                31U
+#define RCC_RSTSCKR_LPWRRSTF_Msk                (0x1U << RCC_RSTSCKR_LPWRRSTF_Pos)
+#define RCC_RSTSCKR_LPWRRSTF                    RCC_RSTSCKR_LPWRRSTF_Msk
 
 /* RCC_HBRSTR */
 #define RCC_HBRSTR_LTDCRST_Pos                  3U
@@ -4847,12 +4896,12 @@ typedef struct {
 #define SDIO_DCTRL_DBLOCKSIZE_Pos               4U
 #define SDIO_DCTRL_DBLOCKSIZE_Msk               (0xFU << SDIO_DCTRL_DBLOCKSIZE_Pos)
 #define SDIO_DCTRL_DBLOCKSIZE                   SDIO_DCTRL_DBLOCKSIZE_Msk
-#define SDIO_DCTRL_PWSTART_Pos                  8U
-#define SDIO_DCTRL_PWSTART_Msk                  (0x1U << SDIO_DCTRL_PWSTART_Pos)
-#define SDIO_DCTRL_PWSTART                      SDIO_DCTRL_PWSTART_Msk
-#define SDIO_DCTRL_PWSTOP_Pos                   9U
-#define SDIO_DCTRL_PWSTOP_Msk                   (0x1U << SDIO_DCTRL_PWSTOP_Pos)
-#define SDIO_DCTRL_PWSTOP                       SDIO_DCTRL_PWSTOP_Msk
+#define SDIO_DCTRL_RWSTART_Pos                  8U
+#define SDIO_DCTRL_RWSTART_Msk                  (0x1U << SDIO_DCTRL_RWSTART_Pos)
+#define SDIO_DCTRL_RWSTART                      SDIO_DCTRL_RWSTART_Msk
+#define SDIO_DCTRL_RWSTOP_Pos                   9U
+#define SDIO_DCTRL_RWSTOP_Msk                   (0x1U << SDIO_DCTRL_RWSTOP_Pos)
+#define SDIO_DCTRL_RWSTOP                       SDIO_DCTRL_RWSTOP_Msk
 #define SDIO_DCTRL_RWMOD_Pos                    10U
 #define SDIO_DCTRL_RWMOD_Msk                    (0x1U << SDIO_DCTRL_RWMOD_Pos)
 #define SDIO_DCTRL_RWMOD                        SDIO_DCTRL_RWMOD_Msk
@@ -5011,9 +5060,9 @@ typedef struct {
 #define SDIO_MASK_STBITERRIE_Pos                9U
 #define SDIO_MASK_STBITERRIE_Msk                (0x1U << SDIO_MASK_STBITERRIE_Pos)
 #define SDIO_MASK_STBITERRIE                    SDIO_MASK_STBITERRIE_Msk
-#define SDIO_MASK_DBACKENDIE_Pos                10U
-#define SDIO_MASK_DBACKENDIE_Msk                (0x1U << SDIO_MASK_DBACKENDIE_Pos)
-#define SDIO_MASK_DBACKENDIE                    SDIO_MASK_DBACKENDIE_Msk
+#define SDIO_MASK_DBCKENDIE_Pos                 10U
+#define SDIO_MASK_DBCKENDIE_Msk                 (0x1U << SDIO_MASK_DBCKENDIE_Pos)
+#define SDIO_MASK_DBCKENDIE                     SDIO_MASK_DBCKENDIE_Msk
 #define SDIO_MASK_CMDACTIE_Pos                  11U
 #define SDIO_MASK_CMDACTIE_Msk                  (0x1U << SDIO_MASK_CMDACTIE_Pos)
 #define SDIO_MASK_CMDACTIE                      SDIO_MASK_CMDACTIE_Msk
@@ -5050,14 +5099,14 @@ typedef struct {
 #define SDIO_MASK_SDIOITIE_Pos                  22U
 #define SDIO_MASK_SDIOITIE_Msk                  (0x1U << SDIO_MASK_SDIOITIE_Pos)
 #define SDIO_MASK_SDIOITIE                      SDIO_MASK_SDIOITIE_Msk
-#define SDIO_MASK_CEATENDIE_Pos                 23U
-#define SDIO_MASK_CEATENDIE_Msk                 (0x1U << SDIO_MASK_CEATENDIE_Pos)
-#define SDIO_MASK_CEATENDIE                     SDIO_MASK_CEATENDIE_Msk
+#define SDIO_MASK_CEATAENDIE_Pos                23U
+#define SDIO_MASK_CEATAENDIE_Msk                (0x1U << SDIO_MASK_CEATAENDIE_Pos)
+#define SDIO_MASK_CEATAENDIE                    SDIO_MASK_CEATAENDIE_Msk
 
 /* SDIO_FIFOCNT */
-#define SDIO_FIFOCNT_FIF0COUNT_Pos              0U
-#define SDIO_FIFOCNT_FIF0COUNT_Msk              (0xFFFFFFFFU << SDIO_FIFOCNT_FIF0COUNT_Pos)
-#define SDIO_FIFOCNT_FIF0COUNT                  SDIO_FIFOCNT_FIF0COUNT_Msk
+#define SDIO_FIFOCNT_FIFOCOUNT_Pos              0U
+#define SDIO_FIFOCNT_FIFOCOUNT_Msk              (0xFFFFFFFFU << SDIO_FIFOCNT_FIFOCOUNT_Pos)
+#define SDIO_FIFOCNT_FIFOCOUNT                  SDIO_FIFOCNT_FIFOCOUNT_Msk
 
 /* SDIO_DCTRL2 */
 #define SDIO_DCTRL2_DBLOCKSIZE2_Pos             0U
