@@ -34,12 +34,14 @@
  * @{
  */
 /* GPIO attributes. The ports exist on all the packages, the number of pads
-   bonded out depends on the package.*/
+   bonded out depends on the package. Each pad has an alternate function
+   selector in the AFIO block.*/
 #define CH32_HAS_GPIOA                      TRUE
 #define CH32_HAS_GPIOB                      TRUE
 #define CH32_HAS_GPIOC                      TRUE
 #define CH32_HAS_GPIOD                      TRUE
 #define CH32_HAS_GPIOE                      TRUE
+#define CH32_GPIO_HAS_AFR                   TRUE
 
 /* USART attributes. USART1 is on the PB2 bus, all the others on PB1.*/
 #define CH32_HAS_USART1                     TRUE

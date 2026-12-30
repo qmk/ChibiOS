@@ -66,6 +66,17 @@
 #define CH32_USBHSPLLSRC                    ${doc.CH32_USBHSPLLSRC!"CH32_USBHSPLLSRC_HSE"}
 
 /*
+ * IRQ system settings.
+ */
+#define CH32_IRQ_EXTI0_PRIORITY             ${doc.CH32_IRQ_EXTI0_PRIORITY!"6"}
+#define CH32_IRQ_EXTI1_PRIORITY             ${doc.CH32_IRQ_EXTI1_PRIORITY!"6"}
+#define CH32_IRQ_EXTI2_PRIORITY             ${doc.CH32_IRQ_EXTI2_PRIORITY!"6"}
+#define CH32_IRQ_EXTI3_PRIORITY             ${doc.CH32_IRQ_EXTI3_PRIORITY!"6"}
+#define CH32_IRQ_EXTI4_PRIORITY             ${doc.CH32_IRQ_EXTI4_PRIORITY!"6"}
+#define CH32_IRQ_EXTI5_9_PRIORITY           ${doc.CH32_IRQ_EXTI5_9_PRIORITY!"6"}
+#define CH32_IRQ_EXTI10_15_PRIORITY         ${doc.CH32_IRQ_EXTI10_15_PRIORITY!"6"}
+
+/*
  * ST driver system settings.
  */
 #define QINGKE_ST_IRQ_PRIORITY              ${doc.QINGKE_ST_IRQ_PRIORITY!"5"}
