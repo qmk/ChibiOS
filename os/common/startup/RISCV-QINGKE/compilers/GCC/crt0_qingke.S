@@ -90,13 +90,13 @@
 #endif
 
 /* The PFIC enable and pending masks written at startup cover the interrupt
-   numbers from 12 to RISCV_NUM_INTERRUPTS - 1, in up to four words.*/
-#if (RISCV_NUM_INTERRUPTS <= 32) || (RISCV_NUM_INTERRUPTS > 128)
+   numbers from 12 to RISCV_NUM_INTERRUPTS - 1, in up to five words.*/
+#if (RISCV_NUM_INTERRUPTS <= 32) || (RISCV_NUM_INTERRUPTS > 160)
 #error "unsupported RISCV_NUM_INTERRUPTS value"
 #endif
 
-/* Masks of the numbers 12 to 31, 32 to 63, 64 to 95 and 96 to 127 that
-   exist.*/
+/* Masks of the numbers 12 to 31, 32 to 63, 64 to 95, 96 to 127 and 128 to
+   159 that exist.*/
 #define CRT0_PFIC_MASK1                     0xFFFFF000
 #if RISCV_NUM_INTERRUPTS >= 64
 #define CRT0_PFIC_MASK2                     0xFFFFFFFF
@@ -112,6 +112,11 @@
 #define CRT0_PFIC_MASK4                     0xFFFFFFFF
 #elif RISCV_NUM_INTERRUPTS > 96
 #define CRT0_PFIC_MASK4                     ((1 << (RISCV_NUM_INTERRUPTS - 96)) - 1)
+#endif
+#if RISCV_NUM_INTERRUPTS >= 160
+#define CRT0_PFIC_MASK5                     0xFFFFFFFF
+#elif RISCV_NUM_INTERRUPTS > 128
+#define CRT0_PFIC_MASK5                     ((1 << (RISCV_NUM_INTERRUPTS - 128)) - 1)
 #endif
 
 /* The lowest priority level, in every byte of a word.*/
@@ -202,6 +207,13 @@ _crt0_entry:
                 csrw    CSR_INESTCR, t0
 #endif
 
+#if defined(RISCV_QINGKE_CACHE_STRATEGY)
+                /* Instruction cache, off after a reset. */
+                li      t0, RISCV_QINGKE_CACHE_STRATEGY
+                csrw    CSR_CACHE_STRTG, t0
+                fence.i
+#endif
+
                 /* Machine mode, interrupts disabled. */
                 li      t0, MSTATUS_MPP_M
                 csrw    mstatus, t0
@@ -247,9 +259,14 @@ _crt0_entry:
                 sw      t1, 0x288(t0)           /* IPRR3 */
 #endif
 #if defined(CRT0_PFIC_MASK4)
-                li      t1, CRT0_PFIC_MASK4     /* Numbers 96 and up */
+                li      t1, CRT0_PFIC_MASK4     /* Numbers 96 to 127 */
                 sw      t1, 0x18C(t0)           /* IRER4 */
                 sw      t1, 0x28C(t0)           /* IPRR4 */
+#endif
+#if defined(CRT0_PFIC_MASK5)
+                li      t1, CRT0_PFIC_MASK5     /* Numbers 128 and up */
+                sw      t1, 0x190(t0)           /* IRER5 */
+                sw      t1, 0x290(t0)           /* IPRR5 */
 #endif
                 sw      zero, 0x060(t0)         /* VTFADDRR0 */
                 sw      zero, 0x064(t0)         /* VTFADDRR1 */

@@ -76,7 +76,11 @@ _vectors:
                 .word   0                       /* 10: (reserved)           */
                 .word   0                       /* 11: (reserved)           */
                 .word   __port_irq_entry        /* 12: SysTick              */
+#if defined(RISCV_QINGKE_STK_INDEX)
+                .word   __port_irq_entry        /* 13: SysTick 1, dual core */
+#else
                 .word   0                       /* 13: (reserved)           */
+#endif
                 .word   __port_irq_entry        /* 14: Software interrupt   */
                 .word   0                       /* 15: (reserved)           */
 

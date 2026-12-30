@@ -79,9 +79,17 @@
  * @name    SysTick registers
  * @{
  */
+#if defined(RISCV_QINGKE_STK_INDEX) && (RISCV_QINGKE_STK_INDEX == 1)
+/* Second SysTick of a dual core device. The status register is shared by
+   the two counters and belongs to the block of the first one, the offset is
+   negative.*/
+#define QINGKE_STK_BASE             0xE000F080  /**< SysTick base address   */
+#define QINGKE_STK_SR               0xFFFFFF84  /**< Status                 */
+#else
 #define QINGKE_STK_BASE             0xE000F000  /**< SysTick base address   */
-#define QINGKE_STK_CTLR             0x00        /**< Control                */
 #define QINGKE_STK_SR               0x04        /**< Status                 */
+#endif
+#define QINGKE_STK_CTLR             0x00        /**< Control                */
 #define QINGKE_STK_CNT              0x08        /**< Counter, low word      */
 #define QINGKE_STK_CNTH             0x0C        /**< Counter, high word     */
 #define QINGKE_STK_CMP              0x10        /**< Compare, low word      */
@@ -97,14 +105,24 @@
 #define QINGKE_STK_CTLR_STCLK       0x04        /**< 1 = HCLK, 0 = HCLK/8   */
 #define QINGKE_STK_CTLR_STRE        0x08        /**< Auto reload            */
 #define QINGKE_STK_CTLR_MODE        0x10        /**< 1 = down counting      */
+#if defined(RISCV_QINGKE_STK_INDEX) && (RISCV_QINGKE_STK_INDEX == 1)
+#define QINGKE_STK_SR_CNTIF         0x02        /**< Compare match flag     */
+#else
 #define QINGKE_STK_SR_CNTIF         0x01        /**< Compare match flag     */
+#endif
 /** @} */
 
 /**
  * @name    Core interrupt numbers
  * @{
  */
+#if defined(RISCV_QINGKE_STK_INDEX) && (RISCV_QINGKE_STK_INDEX == 1)
+#define QINGKE_IRQ_SYSTICK          13          /**< SysTick interrupt      */
+#define QINGKE_SYSTICK_HANDLER      Vector34    /**< SysTick vector name    */
+#else
 #define QINGKE_IRQ_SYSTICK          12          /**< SysTick interrupt      */
+#define QINGKE_SYSTICK_HANDLER      Vector30    /**< SysTick vector name    */
+#endif
 #define QINGKE_IRQ_SOFTWARE         14          /**< Software interrupt     */
 /** @} */
 

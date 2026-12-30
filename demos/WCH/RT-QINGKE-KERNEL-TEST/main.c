@@ -243,7 +243,7 @@ static void log_str(const char *str) {
 /*
  * System tick, SysTick compare interrupt.
  */
-CH_IRQ_HANDLER(Vector30) {
+CH_IRQ_HANDLER(QINGKE_SYSTICK_HANDLER) {
   uint32_t cmp, cnt, late;
   syssts_t sts;
 

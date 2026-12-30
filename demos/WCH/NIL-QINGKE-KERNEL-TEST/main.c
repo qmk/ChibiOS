@@ -306,7 +306,7 @@ static bool stk_check(uint32_t cnt) {
 /*
  * System tick, SysTick compare interrupt.
  */
-CH_IRQ_HANDLER(Vector30) {
+CH_IRQ_HANDLER(QINGKE_SYSTICK_HANDLER) {
   uint32_t cmp, cnt, late;
 
   CH_IRQ_PROLOGUE();

@@ -199,7 +199,14 @@ void port_init(os_instance_t *oip) {
           QINGKE_STK_CTLR_STRE | QINGKE_STK_CTLR_MODE);
   if (ctlr != (QINGKE_STK_CTLR_STE | QINGKE_STK_CTLR_STCLK)) {
     QINGKE_STK(QINGKE_STK_CTLR) = 0U;
+#if defined(RISCV_QINGKE_STK_INDEX)
+    /* Dual core device, the register also holds the flag of the SysTick
+       used by the other core.*/
+    QINGKE_STK(QINGKE_STK_SR)   = QINGKE_STK(QINGKE_STK_SR) &
+                                  ~QINGKE_STK_SR_CNTIF;
+#else
     QINGKE_STK(QINGKE_STK_SR)   = 0U;
+#endif
     QINGKE_STK(QINGKE_STK_CMP)  = 0xFFFFFFFFU;
     QINGKE_STK(QINGKE_STK_CNT)  = 0U;
 #if RISCV_QINGKE_STK_64BIT == 1
