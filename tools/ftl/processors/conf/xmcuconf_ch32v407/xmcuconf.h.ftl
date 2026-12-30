@@ -1,0 +1,82 @@
+[#ftl]
+[#--
+    ChibiOS - Copyright (C) 2006-2026 Giovanni Di Sirio.
+
+    This file is part of ChibiOS.
+
+    ChibiOS is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation version 3 of the License.
+
+    ChibiOS is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+  --]
+[@pp.dropOutputFile /]
+[#import "/@lib/libutils.ftl" as utils /]
+[#import "/@lib/liblicense.ftl" as license /]
+[@pp.changeOutputFile name="xmcuconf.h" /]
+/*
+[@license.EmitLicenseAsText /]
+*/
+
+/*
+ * CH32V407 drivers configuration.
+ * The following settings override the default settings present in
+ * the various device driver implementation headers.
+ * Note that the settings for each driver only have effect if the whole
+ * driver is enabled in xhalconf.h.
+ *
+ * IRQ priorities:
+ * 15...0       Lowest...Highest.
+ */
+
+#ifndef XMCUCONF_H
+#define XMCUCONF_H
+
+#define __CH32V407_XMCUCONF__
+
+/*
+ * HAL driver system settings.
+ */
+#define CH32_NO_INIT                        ${doc.CH32_NO_INIT!"FALSE"}
+#define CH32_HSE_ENABLED                    ${doc.CH32_HSE_ENABLED!"TRUE"}
+#define CH32_LSI_ENABLED                    ${doc.CH32_LSI_ENABLED!"TRUE"}
+#define CH32_LSE_ENABLED                    ${doc.CH32_LSE_ENABLED!"FALSE"}
+#define CH32_SW                             ${doc.CH32_SW!"CH32_SW_PLL"}
+#define CH32_PLLSRC                         ${doc.CH32_PLLSRC!"CH32_PLLSRC_HSE"}
+#define CH32_PLLMULX2_VALUE                 ${doc.CH32_PLLMULX2_VALUE!"32"}
+#define CH32_SYSPLLDIV_VALUE                ${doc.CH32_SYSPLLDIV_VALUE!"1"}
+#define CH32_HPRE                           ${doc.CH32_HPRE!"CH32_HPRE_DIV2"}
+#define CH32_PPRE1                          ${doc.CH32_PPRE1!"CH32_PPRE1_DIV1"}
+#define CH32_PPRE2                          ${doc.CH32_PPRE2!"CH32_PPRE2_DIV1"}
+#define CH32_RTCSEL                         ${doc.CH32_RTCSEL!"CH32_RTCSEL_NOCLOCK"}
+#define CH32_CFG_OSCILLATORS_STARTUP_TIME   ${doc.CH32_CFG_OSCILLATORS_STARTUP_TIME!"20000U"}
+#define CH32_CFG_LSE_STARTUP_TIME           ${doc.CH32_CFG_LSE_STARTUP_TIME!"5000000U"}
+
+/*
+ * USBHS PLL settings.
+ */
+#define CH32_USBHSPLLSRC                    ${doc.CH32_USBHSPLLSRC!"CH32_USBHSPLLSRC_HSE"}
+
+/*
+ * IRQ system settings.
+ */
+#define CH32_IRQ_EXTI0_PRIORITY             ${doc.CH32_IRQ_EXTI0_PRIORITY!"6"}
+#define CH32_IRQ_EXTI1_PRIORITY             ${doc.CH32_IRQ_EXTI1_PRIORITY!"6"}
+#define CH32_IRQ_EXTI2_PRIORITY             ${doc.CH32_IRQ_EXTI2_PRIORITY!"6"}
+#define CH32_IRQ_EXTI3_PRIORITY             ${doc.CH32_IRQ_EXTI3_PRIORITY!"6"}
+#define CH32_IRQ_EXTI4_PRIORITY             ${doc.CH32_IRQ_EXTI4_PRIORITY!"6"}
+#define CH32_IRQ_EXTI5_9_PRIORITY           ${doc.CH32_IRQ_EXTI5_9_PRIORITY!"6"}
+#define CH32_IRQ_EXTI10_15_PRIORITY         ${doc.CH32_IRQ_EXTI10_15_PRIORITY!"6"}
+
+/*
+ * ST driver system settings.
+ */
+#define QINGKE_ST_IRQ_PRIORITY              ${doc.QINGKE_ST_IRQ_PRIORITY!"5"}
+
+#endif /* XMCUCONF_H */
