@@ -22,6 +22,9 @@
  * back in bit 8 of FLASH_OBR. With the bit at zero the device has 512k of zero
  * wait flash and 200k of RAM, see CH32V407xE.ld.
  * The flash above 576k, up to 992k, has wait states and is not used here.
+ * For the CH32V407RET6, the CH32V407VET6 and the CH32V407WEU6. Not for the
+ * CH32V407KEU6, which has 480k of flash in total and for which the datasheet
+ * recommends to leave the option bit at zero.
  */
 
 MEMORY

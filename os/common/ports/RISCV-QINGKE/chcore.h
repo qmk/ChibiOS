@@ -351,7 +351,7 @@
 
 /**
  * @brief   Lowest priority, default of the interrupts after startup.
- * @note    0xC0 with two priority bits, 0xE0 with three.
+ * @note    0xC0 with two priority bits, 0xE0 with three, 0xF0 with four.
  */
 #define RISCV_QINGKE_LOWEST_PRIORITY    RISCV_QINGKE_PRIORITY_MASK
 
@@ -729,9 +729,12 @@ static inline void port_lock(void) {
   /* Measured on a CH32V205: a pending interrupt of the kernel class can
      still be taken during the two instruction slots that follow the
      threshold write, the padding makes that equivalent to an interrupt
-     arrived just before the lock. Handlers never change the threshold and
-     the reschedule code saves and restores the one of the preempted
-     thread, which is already raised in that case.*/
+     arrived just before the lock. The same on a CH32V407 at 200MHz, from
+     RAM and from flash: one instruction at most is executed between the
+     write and the interrupt, two if peripheral accesses precede the write.
+     Handlers never change the threshold and the reschedule code saves and
+     restores the one of the preempted thread, which is already raised in
+     that case.*/
   QINGKE_PFIC(QINGKE_PFIC_ITHRESDR) = RISCV_QINGKE_KERNEL_THRESHOLD;
   __asm__ volatile ("nop\n\tnop" : : : "memory");
 #endif
