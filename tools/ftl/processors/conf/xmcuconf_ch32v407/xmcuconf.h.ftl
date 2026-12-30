@@ -81,4 +81,9 @@
  */
 #define QINGKE_ST_IRQ_PRIORITY              ${doc.QINGKE_ST_IRQ_PRIORITY!"5"}
 
+/*
+ * TRNG driver system settings.
+ */
+#define CH32_TRNG_USE_RNG1                  ${doc.CH32_TRNG_USE_RNG1!"FALSE"}
+
 #endif /* XMCUCONF_H */
