@@ -27,6 +27,7 @@ else
 endif
 
 # Drivers compatible with the platform.
+include $(CHIBIOS)/os/xhal/ports/WCH/LLD/DMAv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/GPIOv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/IWDGv1/driver.mk
 
