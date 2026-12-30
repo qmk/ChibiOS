@@ -24,7 +24,7 @@
  * The flash above 576k, up to 992k, has wait states and is not used here.
  * For the CH32V407RET6, the CH32V407VET6 and the CH32V407WEU6. Not for the
  * CH32V407KEU6, which has 480k of flash in total and for which the datasheet
- * recommends to leave the option bit at zero.
+ * recommends to leave the option bit at zero, see CH32V407KE.ld.
  */
 
 MEMORY
