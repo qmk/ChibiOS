@@ -57,6 +57,7 @@
 #define HAL_USE_PAL                         ${doc.HAL_USE_PAL!"TRUE"}
 #define HAL_USE_ADC                         ${doc.HAL_USE_ADC!"FALSE"}
 #define HAL_USE_DAC                         ${doc.HAL_USE_DAC!"FALSE"}
+#define HAL_USE_BLE_RADIO                   ${doc.HAL_USE_BLE_RADIO!"FALSE"}
 #define HAL_USE_CAN                         ${doc.HAL_USE_CAN!"FALSE"}
 #define HAL_USE_CRY                         ${doc.HAL_USE_CRY!"FALSE"}
 #define HAL_USE_EFL                         ${doc.HAL_USE_EFL!"FALSE"}
@@ -149,6 +150,13 @@
 #define ETH_USE_SYNCHRONIZATION             ${doc.ETH_USE_SYNCHRONIZATION!"TRUE"}
 #define ETH_USE_EVENTS                      ${doc.ETH_USE_EVENTS!"FALSE"}
 #define ETH_USE_CONFIGURATIONS              ${doc.ETH_USE_CONFIGURATIONS!"FALSE"}
+
+/*===========================================================================*/
+/* BLE_RADIO driver settings.                                                */
+/*===========================================================================*/
+
+#define BLE_RADIO_USE_SYNCHRONIZATION       ${doc.BLE_RADIO_USE_SYNCHRONIZATION!"TRUE"}
+#define BLE_RADIO_USE_CONFIGURATIONS        ${doc.BLE_RADIO_USE_CONFIGURATIONS!"FALSE"}
 
 /*===========================================================================*/
 /* SDC driver settings.                                                      */

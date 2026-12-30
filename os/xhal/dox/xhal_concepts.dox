@@ -66,7 +66,7 @@
  * .
  * | Base class                 | Drivers                                    |
  * |----------------------------|--------------------------------------------|
- * | @p hal_cb_driver_c         | ADC, CAN, DAC, ETH, GPT, I2C, I2S, ICU, PWM, RTC, SDC, SIO, SPI, WSPI. |
+ * | @p hal_cb_driver_c         | ADC, CAN, DAC, ETH, GPT, I2C, I2S, ICU, PWM, radio, RTC, SDC, SIO, SPI, WSPI. |
  * | @p hal_base_driver_c       | Crypto, TRNG, USB, WDG.                    |
  * | @p hal_flash_base_c        | EFL and the serial NOR flash devices.      |
  *

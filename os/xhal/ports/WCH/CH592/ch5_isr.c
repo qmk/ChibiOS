@@ -87,7 +87,7 @@ CH_IRQ_HANDLER(CH5_GPIOB_HANDLER) {
 
 /**
  * @brief   Enables IRQ sources.
- * @note    The UART vectors are enabled by the SIO driver on start.
+ * @note    The UART and radio vectors are enabled by their drivers on start.
  *
  * @notapi
  */

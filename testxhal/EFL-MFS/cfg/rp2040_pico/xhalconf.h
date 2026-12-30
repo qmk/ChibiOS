@@ -47,6 +47,7 @@
 #define HAL_USE_PAL                         TRUE
 #define HAL_USE_ADC                         FALSE
 #define HAL_USE_DAC                         FALSE
+#define HAL_USE_BLE_RADIO                   FALSE
 #define HAL_USE_CAN                         FALSE
 #define HAL_USE_CRY                         FALSE
 #define HAL_USE_EFL                         TRUE
@@ -139,6 +140,13 @@
 #define ETH_USE_SYNCHRONIZATION             TRUE
 #define ETH_USE_EVENTS                      FALSE
 #define ETH_USE_CONFIGURATIONS              FALSE
+
+/*===========================================================================*/
+/* BLE_RADIO driver settings.                                                */
+/*===========================================================================*/
+
+#define BLE_RADIO_USE_SYNCHRONIZATION       TRUE
+#define BLE_RADIO_USE_CONFIGURATIONS        FALSE
 
 /*===========================================================================*/
 /* SDC driver settings.                                                      */

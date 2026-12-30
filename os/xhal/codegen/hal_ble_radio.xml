@@ -1,0 +1,815 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:noNamespaceSchemaLocation="http://www.chibios.org/xml/schema/ccode/modules.xsd"
+  name="hal_ble_radio" descr="Bluetooth LE Radio Driver" check="HAL_USE_BLE_RADIO == TRUE"
+  editcode="false">
+  <brief>Bluetooth LE Radio Driver macros and structures.</brief>
+  <imports>
+    <import>hal_cb_driver.xml</import>
+  </imports>
+  <public>
+    <includes_always>
+      <include style="regular">hal_cb_driver.h</include>
+    </includes_always>
+    <definitions_early>
+      <group description="Radio constants">
+        <define name="BLE_RADIO_FRAME_HEADER_SIZE" value="2U">
+          <brief>Size of the header of a frame, the second octet is the
+            payload length.</brief>
+        </define>
+        <define name="BLE_RADIO_TURNAROUND_TIME" value="150U">
+          <brief>Microseconds from the end of a packet to the next one.</brief>
+        </define>
+        <define name="BLE_RADIO_CHANNELS" value="40U">
+          <brief>Number of channels.</brief>
+        </define>
+      </group>
+    </definitions_early>
+    <configs>
+      <config name="BLE_RADIO_USE_SYNCHRONIZATION" default="TRUE">
+        <brief>Enables synchronous APIs.</brief>
+        <note>Disabling this option saves both code and data space.</note>
+        <assert invalid="($N != FALSE) &amp;&amp; ($N != TRUE)" />
+      </config>
+      <config name="BLE_RADIO_USE_CONFIGURATIONS" default="FALSE">
+        <brief>Support for radio user configurations.</brief>
+        <note>When enabled the user must provide a variable named
+          @p ble_radio_configurations of type @p ble_radio_configurations_t.</note>
+        <assert invalid="($N != FALSE) &amp;&amp; ($N != TRUE)" />
+      </config>
+    </configs>
+    <macros>
+      <group description="Low level driver helper macros">
+        <condition check="BLE_RADIO_USE_SYNCHRONIZATION == TRUE">
+          <macro name="_ble_radio_wakeup_i">
+            <brief>Wakes up the thread waiting for the end of an operation, lock
+              held.</brief>
+            <param name="radiop" dir="in">Pointer to the radio driver instance.</param>
+            <param name="msg" dir="in">Wakeup message.</param>
+            <notapi />
+            <implementation><![CDATA[chThdResumeI(&(radiop)->thread, (msg))]]></implementation>
+          </macro>
+          <elseif />
+          <macro name="_ble_radio_wakeup_i">
+            <param name="radiop" dir="in" />
+            <param name="msg" dir="in" />
+            <implementation><![CDATA[]]></implementation>
+          </macro>
+        </condition>
+        <macro name="_ble_radio_isr_reply_code_i">
+          <brief>Common ISR code, a packet has been received, lock held.</brief>
+          <details><![CDATA[Invokes the reply callback out of the lock. A stop, or
+            a stop and a new start, can happen meanwhile. Then @p currentp gets
+            @p false: the hardware may belong to another operation, the driver
+            must not touch it and must not end the operation. Otherwise the
+            driver starts the exchange or, if it is @p NULL, makes the hardware
+            idle and invokes @p _ble_radio_isr_end_code_i(), all in the same
+            critical section.]]></details>
+          <pre>The driver state is @p HAL_DRV_STATE_ACTIVE.</pre>
+          <param name="radiop" dir="both">Pointer to the radio driver instance.</param>
+          <param name="rxp" dir="in">Pointer to the @p ble_radio_packet_t.</param>
+          <param name="nextp" dir="out">Pointer to a variable for the exchange
+            chosen.</param>
+          <param name="currentp" dir="out">Pointer to a @p bool variable, @p true
+            if the operation is still the current one.</param>
+          <notapi />
+          <implementation><![CDATA[
+do {
+  ble_radio_reply_t ble_radio_reply = (radiop)->operation->reply;
+  uint32_t ble_radio_sequence = (radiop)->sequence;
+  chSysUnlockFromISR();
+  *(nextp) = ble_radio_reply((radiop), (rxp));
+  chSysLockFromISR();
+  *(currentp) = ((radiop)->sequence == ble_radio_sequence) &&
+                ((radiop)->state == HAL_DRV_STATE_ACTIVE);
+  chDbgAssert(!*(currentp) || (*(nextp) == NULL) ||
+              (((*(nextp))->tx != NULL) &&
+               ((*(nextp))->tx_size ==
+                (size_t)(*(nextp))->tx[1] +
+                BLE_RADIO_FRAME_HEADER_SIZE) &&
+               ((*(nextp))->tx_size <=
+                BLE_RADIO_FRAME_HEADER_SIZE +
+                BLE_RADIO_MAX_PAYLOAD_SIZE) &&
+               (((*(nextp))->rx == NULL) ||
+                ((*(nextp))->rx_size >= BLE_RADIO_FRAME_HEADER_SIZE)) &&
+               ((((uintptr_t)(*(nextp))->tx |
+                  (uintptr_t)(*(nextp))->rx) %
+                 BLE_RADIO_BUFFERS_ALIGNMENT) == 0U)), "invalid exchange");
+} while (false)]]></implementation>
+        </macro>
+        <macro name="_ble_radio_isr_end_code_i">
+          <brief>Common ISR code, end of an operation, lock held.</brief>
+          <details><![CDATA[The driver must check that the hardware has ended this
+            operation, make it idle and invoke this macro in one critical
+            section. If the lock is released in between, then a stop and a new
+            start can come first and the new operation is ended instead.]]></details>
+          <note>Nothing happens if no operation is active, for example after a
+            stop.</note>
+          <note>The driver must not touch the hardware after this macro, it can
+            already belong to the next operation.</note>
+          <note>The waiting thread is notified before the callback. The callback
+            is invoked out of the lock and can start the next operation.</note>
+          <param name="radiop" dir="both">Pointer to the radio driver instance.</param>
+          <param name="sts" dir="in">Result of the operation, a
+            @p ble_radio_status_t value.</param>
+          <notapi />
+          <implementation><![CDATA[
+do {
+  if ((radiop)->state == HAL_DRV_STATE_ACTIVE) {
+    (radiop)->status    = (sts);
+    (radiop)->operation = NULL;
+    (radiop)->sequence++;
+    if ((radiop)->status == BLE_RADIO_STATUS_FAILURE) {
+      _ble_radio_wakeup_i(radiop, MSG_RESET);
+      __cbdrv_invoke_cb_with_transition_i(radiop,
+                                          HAL_DRV_STATE_ERROR,
+                                          HAL_DRV_STATE_READY);
+    }
+    else {
+      _ble_radio_wakeup_i(radiop, MSG_OK);
+      __cbdrv_invoke_cb_with_transition_i(radiop,
+                                          HAL_DRV_STATE_COMPLETE,
+                                          HAL_DRV_STATE_READY);
+    }
+  }
+} while (false)]]></implementation>
+        </macro>
+      </group>
+    </macros>
+    <types>
+      <typedef name="ble_radio_time_t">
+        <brief>Type of a time on the clock of a radio, in microseconds.</brief>
+        <details><![CDATA[The clock runs while the driver is started and wraps
+          after 2^32 microseconds, about 71 minutes. Two times must be compared
+          by their difference: @p a is before @p b if
+          <tt>(int32_t)(a - b) < 0</tt>. The time of a packet is the time of the
+          first bit of its preamble on air.]]></details>
+        <basetype ctype="uint32_t" />
+      </typedef>
+      <typedef name="ble_radio_phy_t">
+        <brief>Type of a radio modulation.</brief>
+        <enumtype>
+          <enumerator name="BLE_RADIO_PHY_LE_1M">
+            <brief>Bluetooth LE at 1 Mbit/s.</brief>
+          </enumerator>
+          <enumerator name="BLE_RADIO_PHY_LE_2M">
+            <brief>Bluetooth LE at 2 Mbit/s, optional, see
+              @p BLE_RADIO_SUPPORTS_LE_2M.</brief>
+          </enumerator>
+        </enumtype>
+      </typedef>
+      <typedef name="ble_radio_status_t">
+        <brief>Type of the result of a radio operation.</brief>
+        <enumtype>
+          <enumerator name="BLE_RADIO_STATUS_DONE">
+            <brief>The reply callback ended the operation, or its last
+              frame was sent.</brief>
+          </enumerator>
+          <enumerator name="BLE_RADIO_STATUS_TIMEOUT">
+            <brief>No packet arrived in the last receive window.</brief>
+            <note>A frame sent before that window has been sent.</note>
+          </enumerator>
+          <enumerator name="BLE_RADIO_STATUS_LATE">
+            <brief>The driver was too late for a frame or a received packet.</brief>
+            <note>That frame was not sent, that packet is lost. Earlier exchanges of the operation are not affected. A packet
+              is only lost if interrupts were held off for longer than the
+              driver allows, the frame before it has been sent then.</note>
+          </enumerator>
+          <enumerator name="BLE_RADIO_STATUS_STOPPED">
+            <brief>The operation has been stopped.</brief>
+          </enumerator>
+          <enumerator name="BLE_RADIO_STATUS_FAILURE">
+            <brief>Hardware failure.</brief>
+          </enumerator>
+        </enumtype>
+      </typedef>
+      <typedef name="hal_ble_radio_driver_c">
+        <brief>Type of structure representing a radio driver.</brief>
+        <basetype ctype="struct hal_ble_radio_driver" />
+      </typedef>
+      <typedef name="hal_ble_radio_config_t">
+        <brief>Type of structure representing a radio configuration.</brief>
+        <basetype ctype="struct hal_ble_radio_config" />
+      </typedef>
+      <typedef name="ble_radio_configurations_t">
+        <brief>Type of user-provided radio configurations.</brief>
+        <basetype ctype="struct ble_radio_configurations" />
+      </typedef>
+      <typedef name="ble_radio_exchange_t">
+        <brief>Type of structure representing a radio exchange.</brief>
+        <basetype ctype="struct ble_radio_exchange" />
+      </typedef>
+      <typedef name="ble_radio_packet_t">
+        <brief>Type of structure representing a received packet.</brief>
+        <basetype ctype="struct ble_radio_packet" />
+      </typedef>
+      <typedef name="ble_radio_operation_t">
+        <brief>Type of structure representing a radio operation.</brief>
+        <basetype ctype="struct ble_radio_operation" />
+      </typedef>
+      <verbatim><![CDATA[
+/**
+ * @brief   Type of a radio reply callback.
+ * @details Called once for each packet received, also with a wrong CRC. It
+ *          chooses what follows the packet: another exchange, which begins
+ *          @p BLE_RADIO_TURNAROUND_TIME after the end of the packet, or
+ *          nothing.
+ *          The CRC result is final, so a link layer can update its state here.
+ * @note    It is called from ISR context, out of the system lock, and can use
+ *          up to @p BLE_RADIO_REPLY_TIME microseconds. If it returns too late
+ *          the operation ends with @p BLE_RADIO_STATUS_LATE and nothing is
+ *          sent.
+ * @note    It must not start or stop an operation. On devices with slow flash
+ *          memory it should be placed in RAM.
+ *
+ * @param[in] radiop    pointer to the @p hal_ble_radio_driver_c object
+ * @param[in] rxp       packet received, valid until the function returns
+ * @return              The next exchange, it must send a frame and respect the
+ *                      limits of the driver, which are only checked by debug
+ *                      assertions.
+ * @retval NULL         if the operation ends here.
+ */
+typedef const ble_radio_exchange_t *(*ble_radio_reply_t)(
+                                          hal_ble_radio_driver_c *radiop,
+                                          const ble_radio_packet_t *rxp);
+
+#if defined(__DOXYGEN__)
+/**
+ * @name    Constants defined by the low level driver
+ * @{
+ */
+/**
+ * @brief   @p TRUE if @p BLE_RADIO_PHY_LE_2M is supported.
+ */
+#define BLE_RADIO_SUPPORTS_LE_2M            TRUE
+
+/**
+ * @brief   Longest payload that can be sent and received, 37 to 255 octets.
+ */
+#define BLE_RADIO_MAX_PAYLOAD_SIZE          37U
+
+/**
+ * @brief   Alignment of the frames to send and of the receive buffers.
+ */
+#define BLE_RADIO_BUFFERS_ALIGNMENT         4U
+
+/**
+ * @brief   Microseconds from the call that starts an operation to the earliest
+ *          time at which it can begin.
+ */
+#define BLE_RADIO_START_LEAD_TIME           100U
+
+/**
+ * @brief   Microseconds that a reply callback can use, from its first
+ *          instruction.
+ * @note    The driver has already subtracted the interrupt delay that it
+ *          allows for. If interrupts are held off for longer then the reply
+ *          can be late although the callback was fast enough.
+ */
+#define BLE_RADIO_REPLY_TIME                50U
+
+/**
+ * @brief   Largest error of the times in microseconds, for packets sent and
+ *          received.
+ * @note    A driver that takes a time in an interrupt adds the longest delay
+ *          that it has not corrected. The limit holds as long as interrupts
+ *          are not held off for longer than that.
+ */
+#define BLE_RADIO_TIME_ERROR                2U
+
+/**
+ * @brief   Accuracy of the clock while the driver is started, in ppm.
+ */
+#define BLE_RADIO_CLOCK_ACCURACY            50U
+/** @} */
+#endif
+
+/* Inclusion of LLD header.*/
+#include "hal_ble_radio_lld.h"
+
+#if !defined(BLE_RADIO_SUPPORTS_LE_2M)
+#error "BLE_RADIO_SUPPORTS_LE_2M not defined in radio LLD driver"
+#endif
+
+#if !defined(BLE_RADIO_MAX_PAYLOAD_SIZE)
+#error "BLE_RADIO_MAX_PAYLOAD_SIZE not defined in radio LLD driver"
+#endif
+
+#if !defined(BLE_RADIO_BUFFERS_ALIGNMENT)
+#error "BLE_RADIO_BUFFERS_ALIGNMENT not defined in radio LLD driver"
+#endif
+
+#if !defined(BLE_RADIO_START_LEAD_TIME)
+#error "BLE_RADIO_START_LEAD_TIME not defined in radio LLD driver"
+#endif
+
+#if !defined(BLE_RADIO_REPLY_TIME)
+#error "BLE_RADIO_REPLY_TIME not defined in radio LLD driver"
+#endif
+
+#if !defined(BLE_RADIO_TIME_ERROR)
+#error "BLE_RADIO_TIME_ERROR not defined in radio LLD driver"
+#endif
+
+#if !defined(BLE_RADIO_CLOCK_ACCURACY)
+#error "BLE_RADIO_CLOCK_ACCURACY not defined in radio LLD driver"
+#endif
+
+/* Legacy advertising packets have up to 37 octets.*/
+#if (BLE_RADIO_MAX_PAYLOAD_SIZE < 37U) || (BLE_RADIO_MAX_PAYLOAD_SIZE > 255U)
+#error "invalid BLE_RADIO_MAX_PAYLOAD_SIZE value"
+#endif]]></verbatim>
+      <struct name="ble_radio_exchange">
+        <brief>A frame to send, a buffer to receive the answer, or both.</brief>
+        <details><![CDATA[A frame is a header of @p BLE_RADIO_FRAME_HEADER_SIZE
+          octets and the payload. The driver adds and checks the preamble, the
+          access address, the CRC and the whitening. Buffers must be aligned to
+          @p BLE_RADIO_BUFFERS_ALIGNMENT and be in memory that the radio can access.
+          The driver writes only inside the receive buffer. If its hardware
+          needs more room then it receives into memory of its own and copies the
+          frame.]]></details>
+        <fields>
+          <field name="tx" ctype="const uint8_t *">
+            <brief>Frame to send or @p NULL.</brief>
+          </field>
+          <field name="tx_size" ctype="size_t">
+            <brief>Size of the frame to send, header included.</brief>
+            <note>It must agree with the second octet of the header.</note>
+          </field>
+          <field name="rx" ctype="uint8_t *">
+            <brief>Buffer for the packet to receive or @p NULL.</brief>
+          </field>
+          <field name="rx_size" ctype="size_t">
+            <brief>Size of the receive buffer.</brief>
+          </field>
+        </fields>
+      </struct>
+      <struct name="ble_radio_packet">
+        <brief>A received packet.</brief>
+        <details><![CDATA[The driver does not write to the frame again until its
+          buffer is given to it in another exchange. A packet that does not fit in
+          its buffer is reported with @p crc_ok equal to @p false, so that its
+          time is known and it can be answered.]]></details>
+        <fields>
+          <field name="start" ctype="ble_radio_time_t">
+            <brief>Time of the packet.</brief>
+          </field>
+          <field name="frame" ctype="const uint8_t *">
+            <brief>Frame, in the receive buffer of the exchange.</brief>
+          </field>
+          <field name="size" ctype="size_t">
+            <brief>Size of the frame, header included, never above @p rx_size.</brief>
+          </field>
+          <field name="crc_ok" ctype="bool">
+            <brief>CRC result, when @p false the frame must not be used.</brief>
+          </field>
+          <field name="rssi" ctype="int8_t">
+            <brief>Signal strength in dBm, 127 if it is not known.</brief>
+          </field>
+        </fields>
+      </struct>
+      <struct name="ble_radio_operation">
+        <brief>A radio operation, one or more exchanges on a channel.</brief>
+        <details><![CDATA[If the first exchange sends, its packet starts at
+          @p start and @p window is ignored. If it only receives, the window
+          begins at @p start and a packet must start within @p window
+          microseconds. If nothing is left of the window the operation ends with
+          @p BLE_RADIO_STATUS_TIMEOUT. The receive window after a packet that was sent is set
+          by the driver.]]></details>
+        <fields>
+          <field name="first" ctype="ble_radio_exchange_t">
+            <brief>First exchange.</brief>
+          </field>
+          <field name="reply" ctype="ble_radio_reply_t">
+            <brief>Reply callback, @p NULL if nothing is received.</brief>
+          </field>
+          <field name="start" ctype="ble_radio_time_t">
+            <brief>Time of the first packet or of the receive window.</brief>
+          </field>
+          <field name="window" ctype="uint32_t">
+            <brief>Receive window in microseconds.</brief>
+          </field>
+          <field name="access_address" ctype="uint32_t">
+            <brief>Access address, its least significant octet is sent first.</brief>
+          </field>
+          <field name="crc_init" ctype="uint32_t">
+            <brief>Initial value of the 24 bits CRC.</brief>
+            <note>It is the number whose least significant octet comes first in
+              the CRCInit field of a CONNECT_IND packet.</note>
+          </field>
+          <field name="channel" ctype="uint8_t">
+            <brief>Bluetooth LE channel index, it also selects the whitening.</brief>
+          </field>
+          <field name="phy" ctype="ble_radio_phy_t">
+            <brief>Modulation.</brief>
+          </field>
+        </fields>
+      </struct>
+      <struct name="hal_ble_radio_config">
+        <brief>Driver configuration structure.</brief>
+        <details><![CDATA[The driver uses the highest supported level that is not
+          above @p tx_power, or the lowest level.]]></details>
+        <fields>
+          <field name="tx_power" ctype="int8_t">
+            <brief>Highest transmit power in dBm.</brief>
+          </field>
+          <verbatim><![CDATA[
+/* End of the mandatory fields.*/
+ble_radio_lld_config_fields;]]></verbatim>
+          <condition check="defined(BLE_RADIO_CONFIG_EXT_FIELDS)">
+            <verbatim><![CDATA[
+BLE_RADIO_CONFIG_EXT_FIELDS]]></verbatim>
+          </condition>
+        </fields>
+      </struct>
+      <struct name="ble_radio_configurations">
+        <brief>Structure representing user-provided radio configurations.</brief>
+        <fields>
+          <field name="cfgsnum" ctype="unsigned">
+            <brief>Number of configurations in the open array.</brief>
+          </field>
+          <field name="cfgs" ctype="hal_ble_radio_config_t$I$N[]">
+            <brief>User radio configurations.</brief>
+          </field>
+        </fields>
+      </struct>
+      <class type="regular" name="hal_ble_radio_driver" namespace="bleradio"
+        ancestorname="hal_cb_driver" descr="Bluetooth LE radio driver">
+        <brief>Class of a Bluetooth LE packet radio driver.</brief>
+        <details><![CDATA[The driver callback is invoked at the end of each
+          operation, in the @p HAL_DRV_STATE_COMPLETE state or, after a hardware
+          failure, in the @p HAL_DRV_STATE_ERROR state. It can start the next
+          operation. It is not invoked for an operation that is stopped.
+          <h2>Low level driver</h2>
+          @p ble_radio_lld_start_operation() is called from any context with
+          the lock held. It programs the hardware and does not wait for the
+          start time. It should return in a few microseconds, what the hardware
+          needs to settle belongs to @p BLE_RADIO_START_LEAD_TIME. If it fails
+          the hardware must be idle. @p ble_radio_lld_stop_operation() is also
+          called from any context with the lock held. When it returns the
+          hardware is idle, its pending events are cleared and it does not use
+          the buffers any more. It is also called if the hardware has just ended
+          the operation by itself. @p ble_radio_lld_get_time() is called from
+          any context, with or without the lock. The other functions are the
+          usual ones.
+          Its interrupt handler takes the lock, checks that the driver state is
+          @p HAL_DRV_STATE_ACTIVE and that the event belongs to the current
+          operation, then invokes @p _ble_radio_isr_reply_code_i() for each
+          packet received, and @p _ble_radio_isr_end_code_i() once at the end.
+          In the @p HAL_DRV_STATE_STOPPING state an operation can still be in
+          progress. At its next event the handler makes the hardware idle and
+          invokes neither of them, the stop of the operation follows.]]></details>
+        <fields>
+          <field name="operation" ctype="const ble_radio_operation_t *">
+            <brief>Current operation or @p NULL.</brief>
+          </field>
+          <field name="status" ctype="volatile ble_radio_status_t">
+            <brief>Result of the last operation.</brief>
+          </field>
+          <field name="sequence" ctype="volatile uint32_t">
+            <brief>Changes at each start, end and stop of an operation.</brief>
+          </field>
+          <condition check="BLE_RADIO_USE_SYNCHRONIZATION == TRUE">
+            <field name="thread" ctype="thread_reference_t">
+              <brief>Waiting thread reference.</brief>
+            </field>
+          </condition>
+          <condition check="defined(BLE_RADIO_DRIVER_EXT_FIELDS)">
+            <verbatim><![CDATA[
+BLE_RADIO_DRIVER_EXT_FIELDS]]></verbatim>
+          </condition>
+          <verbatim><![CDATA[
+/* End of the mandatory fields.*/
+ble_radio_lld_driver_fields;]]></verbatim>
+        </fields>
+        <methods>
+          <objinit callsuper="true">
+            <implementation><![CDATA[
+self->operation = NULL;
+self->status    = BLE_RADIO_STATUS_DONE;
+self->sequence  = 0U;
+#if BLE_RADIO_USE_SYNCHRONIZATION == TRUE
+self->thread    = NULL;
+#endif]]></implementation>
+          </objinit>
+          <dispose>
+            <implementation><![CDATA[
+]]></implementation>
+          </dispose>
+          <regular>
+            <method name="bleradioStartOperationI" ctype="msg_t">
+              <brief>Starts a radio operation.</brief>
+              <details><![CDATA[The start time can be up to 2^31 - 1 microseconds
+                ahead. If it is less than @p BLE_RADIO_START_LEAD_TIME ahead, or in
+                the past, then an operation that begins by sending can end with
+                @p BLE_RADIO_STATUS_LATE, and one that begins by receiving uses what
+                is left of its window.]]></details>
+              <note>If it fails then no callback is invoked for this
+                operation.</note>
+              <note>The operation, the exchanges returned by the reply callback
+                and their buffers are used in place. The operation must not
+                change until it ends. An exchange must not change until the next
+                call of the reply callback or the end of the operation.</note>
+              <note>The callback of an operation can start the next one. If
+                another context can start one too, for example after a stop, then
+                the later call gets @p HAL_RET_INV_STATE.</note>
+              <param name="op" ctype="const ble_radio_operation_t *" dir="in">
+                Operation to start.
+              </param>
+              <return>The operation status, the result of the exchanges is given
+                by @p bleradioGetStatusX() after the end.</return>
+              <retval value="HAL_RET_SUCCESS">If the operation has been
+                accepted.</retval>
+              <retval value="HAL_RET_INV_STATE">If an operation is active or the
+                driver is being stopped.</retval>
+              <retval value="HAL_RET_INV_ARG">If the modulation, the size of the
+                frame, the alignment of a buffer or the memory it is in is not
+                supported.</retval>
+              <retval value="HAL_RET_HW_FAILURE">If the radio does not
+                respond.</retval>
+              <iclass />
+              <implementation><![CDATA[
+msg_t msg;
+
+chDbgCheckClassI();
+chDbgCheck((self != NULL) && (op != NULL));
+chDbgCheck((op->first.tx != NULL) || (op->first.rx != NULL));
+chDbgCheck((op->first.tx == NULL) ||
+             (op->first.tx_size ==
+              (size_t)op->first.tx[1] + BLE_RADIO_FRAME_HEADER_SIZE));
+chDbgCheck((op->first.rx == NULL) ||
+             ((op->first.rx_size >= BLE_RADIO_FRAME_HEADER_SIZE) &&
+              (op->reply != NULL)));
+chDbgCheck((op->first.tx != NULL) || (op->window > 0U));
+chDbgCheck((op->channel < BLE_RADIO_CHANNELS) &&
+             (op->crc_init <= 0xFFFFFFU));
+chDbgAssert((self->state == HAL_DRV_STATE_READY) ||
+              (self->state == HAL_DRV_STATE_ACTIVE) ||
+              (self->state == HAL_DRV_STATE_COMPLETE) ||
+              (self->state == HAL_DRV_STATE_ERROR) ||
+              (self->state == HAL_DRV_STATE_STOPPING),
+              "not ready");
+
+/* Two contexts can try to start an operation. The other states are refused
+   too, a thread could be stopping the driver.*/
+if ((self->state != HAL_DRV_STATE_READY) &&
+    (self->state != HAL_DRV_STATE_COMPLETE) &&
+    (self->state != HAL_DRV_STATE_ERROR)) {
+  return HAL_RET_INV_STATE;
+}
+
+/* Limits of the low level driver.*/
+if (((op->phy != BLE_RADIO_PHY_LE_1M) &&
+     ((BLE_RADIO_SUPPORTS_LE_2M != TRUE) ||
+      (op->phy != BLE_RADIO_PHY_LE_2M))) ||
+    ((op->first.tx != NULL) &&
+     (op->first.tx_size >
+      BLE_RADIO_FRAME_HEADER_SIZE + BLE_RADIO_MAX_PAYLOAD_SIZE)) ||
+    ((((uintptr_t)op->first.tx | (uintptr_t)op->first.rx) %
+      BLE_RADIO_BUFFERS_ALIGNMENT) != 0U)) {
+  return HAL_RET_INV_ARG;
+}
+
+self->operation = op;
+self->sequence++;
+self->state     = HAL_DRV_STATE_ACTIVE;
+msg = ble_radio_lld_start_operation(self, op);
+if (msg != HAL_RET_SUCCESS) {
+  self->operation = NULL;
+  self->state     = HAL_DRV_STATE_READY;
+}
+
+return msg;]]></implementation>
+            </method>
+            <method name="bleradioStartOperation" ctype="msg_t">
+              <brief>Starts a radio operation.</brief>
+              <note>See @p bleradioStartOperationI().</note>
+              <param name="op" ctype="const ble_radio_operation_t *" dir="in">
+                Operation to start.
+              </param>
+              <return>The operation status.</return>
+              <retval value="HAL_RET_SUCCESS">If the operation has been
+                accepted.</retval>
+              <retval value="HAL_RET_INV_STATE">If an operation is active or the
+                driver is being stopped.</retval>
+              <retval value="HAL_RET_INV_ARG">If the modulation, the size of the
+                frame, the alignment of a buffer or the memory it is in is not
+                supported.</retval>
+              <retval value="HAL_RET_HW_FAILURE">If the radio does not
+                respond.</retval>
+              <api />
+              <implementation><![CDATA[
+msg_t msg;
+
+chSysLock();
+msg = bleradioStartOperationI(self, op);
+chSysUnlock();
+
+return msg;]]></implementation>
+            </method>
+            <method name="bleradioStopOperationI" ctype="void">
+              <brief>Stops the current operation, if any.</brief>
+              <details><![CDATA[A packet being sent can be cut. When the
+                function returns the radio no longer uses the buffers of the
+                operation, its status is @p BLE_RADIO_STATUS_STOPPED and no new
+                callback is invoked for it.]]></details>
+              <note>A callback that was interrupted by the caller, or that runs
+                on another core, is not waited for. It can still read the buffers
+                and change its own data, so these must not be reused before it
+                has returned. A thread on the core that serves the radio
+                interrupt never sees a running callback. The choice of a reply
+                callback is ignored. The callback at the end of an operation can
+                still start the next one after this function has returned: who
+                stops the radio for good must change a state, under the lock,
+                that this callback checks in the critical section in which it
+                starts an operation.</note>
+              <iclass />
+              <implementation><![CDATA[
+
+chDbgCheckClassI();
+chDbgCheck(self != NULL);
+chDbgAssert((self->state == HAL_DRV_STATE_STOPPING) ||
+              (self->state == HAL_DRV_STATE_READY) ||
+              (self->state == HAL_DRV_STATE_ACTIVE) ||
+              (self->state == HAL_DRV_STATE_COMPLETE) ||
+              (self->state == HAL_DRV_STATE_ERROR),
+              "invalid state");
+
+/* The state does not tell, an operation can still be in progress while the
+   driver is being stopped.*/
+if (self->operation != NULL) {
+  ble_radio_lld_stop_operation(self);
+  self->operation = NULL;
+  self->status    = BLE_RADIO_STATUS_STOPPED;
+  self->sequence++;
+  if (self->state == HAL_DRV_STATE_ACTIVE) {
+    self->state   = HAL_DRV_STATE_READY;
+  }
+  _ble_radio_wakeup_i(self, MSG_RESET);
+}]]></implementation>
+            </method>
+            <method name="bleradioStopOperation" ctype="void">
+              <brief>Stops the current operation, if any.</brief>
+              <note>See @p bleradioStopOperationI().</note>
+              <api />
+              <implementation><![CDATA[
+
+chSysLock();
+bleradioStopOperationI(self);
+chSchRescheduleS();
+chSysUnlock();]]></implementation>
+            </method>
+            <condition check="BLE_RADIO_USE_SYNCHRONIZATION == TRUE">
+              <method name="bleradioSynchronizeS" ctype="msg_t">
+                <brief>Waits for the end of the current operation.</brief>
+                <note>The driver callback can start another operation before the
+                  waiting thread runs, the status is then the one of the last
+                  operation that ended.</note>
+                <note>Only one thread can wait.</note>
+                <param name="timeout" ctype="sysinterval_t" dir="in">
+                  Synchronization timeout.
+                </param>
+                <return>The synchronization result.</return>
+                <retval value="MSG_OK">If the operation has ended, or none was active
+                  at the time of the call. See @p bleradioGetStatusX().</retval>
+                <retval value="MSG_TIMEOUT">If the operation has not ended in
+                  time.</retval>
+                <retval value="MSG_RESET">If the operation or the driver has been
+                  stopped, or if the operation ended with a hardware
+                  failure during the wait.</retval>
+                <sclass />
+                <implementation><![CDATA[
+
+chDbgCheckClassS();
+chDbgCheck(self != NULL);
+chDbgAssert(self->thread == NULL, "already waiting");
+
+if ((self->state == HAL_DRV_STATE_READY) ||
+    (self->state == HAL_DRV_STATE_COMPLETE) ||
+    (self->state == HAL_DRV_STATE_ERROR)) {
+  return MSG_OK;
+}
+if (self->operation == NULL) {
+  /* The driver is not started or its operation is already stopped. In the
+     STOPPING state before that the thread waits for it.*/
+  return MSG_RESET;
+}
+
+return chThdSuspendTimeoutS(&self->thread, timeout);]]></implementation>
+              </method>
+              <method name="bleradioSynchronize" ctype="msg_t">
+                <brief>Waits for the end of the current operation.</brief>
+                <note>The driver callback can start another operation before the
+                  waiting thread runs, the status is then the one of the last
+                  operation that ended.</note>
+                <note>Only one thread can wait.</note>
+                <param name="timeout" ctype="sysinterval_t" dir="in">
+                  Synchronization timeout.
+                </param>
+                <return>The synchronization result.</return>
+                <retval value="MSG_OK">If the operation has ended, or none was active
+                  at the time of the call. See @p bleradioGetStatusX().</retval>
+                <retval value="MSG_TIMEOUT">If the operation has not ended in
+                  time.</retval>
+                <retval value="MSG_RESET">If the operation or the driver has been
+                  stopped, or if the operation ended with a hardware
+                  failure during the wait.</retval>
+                <api />
+                <implementation><![CDATA[
+msg_t msg;
+
+chSysLock();
+msg = bleradioSynchronizeS(self, timeout);
+chSysUnlock();
+
+return msg;]]></implementation>
+              </method>
+            </condition>
+          </regular>
+          <inline>
+            <method name="bleradioGetTimeX" ctype="ble_radio_time_t">
+              <brief>Returns the current time on the clock of the radio.</brief>
+              <note>The driver must be started.</note>
+              <return>The current time.</return>
+              <xclass />
+              <implementation><![CDATA[
+
+return ble_radio_lld_get_time(self);]]></implementation>
+            </method>
+            <method name="bleradioGetStatusX" ctype="ble_radio_status_t">
+              <brief>Returns the result of the last operation.</brief>
+              <return>The result of the last operation that ended or was
+                stopped.</return>
+              <xclass />
+              <implementation><![CDATA[
+
+return self->status;]]></implementation>
+            </method>
+          </inline>
+          <override>
+            <method shortname="start">
+              <implementation><![CDATA[
+msg_t msg;
+
+/* Without a configuration the low level driver uses its default one, not the
+   first entry of the application table.*/
+self->config = __bleradio_setcfg_impl(self, config);
+if (self->config == NULL) {
+  return HAL_RET_CONFIG_ERROR;
+}
+
+self->status = BLE_RADIO_STATUS_DONE;
+
+msg = ble_radio_lld_start(self);
+if (msg != HAL_RET_SUCCESS) {
+  self->config = NULL;
+}
+
+return msg;]]></implementation>
+            </method>
+            <method shortname="stop">
+              <implementation><![CDATA[
+
+/* An operation in progress is stopped, unless another context has done that
+   since the state changed. No callback is invoked in the STOPPING state.*/
+(void)prevstate;
+bleradioStopOperation(self);
+
+ble_radio_lld_stop(self);]]></implementation>
+            </method>
+            <method shortname="setcfg">
+              <implementation><![CDATA[
+
+return (const void *)ble_radio_lld_setcfg(self,
+                                      (const hal_ble_radio_config_t *)config);]]></implementation>
+            </method>
+            <method shortname="selcfg">
+              <implementation><![CDATA[
+
+return (const void *)ble_radio_lld_selcfg(self, cfgnum);]]></implementation>
+            </method>
+            <method shortname="oncbset">
+              <implementation><![CDATA[
+
+ble_radio_lld_set_callback(self, cb);]]></implementation>
+            </method>
+          </override>
+        </methods>
+      </class>
+    </types>
+    <functions>
+      <function name="bleradioInit" ctype="void">
+        <brief>Radio Driver initialization.</brief>
+        <init />
+        <implementation><![CDATA[
+
+ble_radio_lld_init();]]></implementation>
+      </function>
+    </functions>
+  </public>
+  <private>
+    <includes_always>
+      <include style="regular">hal.h</include>
+    </includes_always>
+  </private>
+</module>

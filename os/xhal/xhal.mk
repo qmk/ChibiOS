@@ -54,6 +54,9 @@ endif
 ifneq ($(findstring HAL_USE_ADC TRUE,$(XHALCONF)),)
 XHALSRC += $(CHIBIOS)/os/xhal/src/hal_adc.c
 endif
+ifneq ($(findstring HAL_USE_BLE_RADIO TRUE,$(XHALCONF)),)
+XHALSRC += $(CHIBIOS)/os/xhal/src/hal_ble_radio.c
+endif
 ifneq ($(findstring HAL_USE_CAN TRUE,$(XHALCONF)),)
 XHALSRC += $(CHIBIOS)/os/xhal/src/hal_can.c
 endif
@@ -100,6 +103,7 @@ XHALSRC = $(CHIBIOS)/os/xhal/src/hal.c \
           $(CHIBIOS)/os/xhal/src/hal_st.c \
           $(CHIBIOS)/os/xhal/src/hal_queues.c \
           $(CHIBIOS)/os/xhal/src/hal_adc.c \
+          $(CHIBIOS)/os/xhal/src/hal_ble_radio.c \
           $(CHIBIOS)/os/xhal/src/hal_can.c \
           $(CHIBIOS)/os/xhal/src/hal_crypto.c \
           $(CHIBIOS)/os/xhal/src/hal_dac.c \

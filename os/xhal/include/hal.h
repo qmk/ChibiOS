@@ -168,6 +168,10 @@
 #define HAL_USE_ADC                         FALSE
 #endif
 
+#if !defined(HAL_USE_BLE_RADIO)
+#define HAL_USE_BLE_RADIO                   FALSE
+#endif
+
 #if !defined(HAL_USE_CAN)
 #define HAL_USE_CAN                         FALSE
 #endif
@@ -380,6 +384,7 @@ static inline bool halClockResume(void) {
 /* Normal drivers.*/
 #include "hal_pal.h"
 #include "hal_adc.h"
+#include "hal_ble_radio.h"
 #include "hal_can.h"
 #include "hal_crypto.h"
 #include "hal_dac.h"

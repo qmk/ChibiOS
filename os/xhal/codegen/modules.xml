@@ -9,6 +9,7 @@
   <!ENTITY hal_flash_base      SYSTEM "hal_flash_base.xml">
   <!ENTITY hal_efl             SYSTEM "hal_efl.xml">
   <!ENTITY hal_adc             SYSTEM "hal_adc.xml">
+  <!ENTITY hal_ble_radio       SYSTEM "hal_ble_radio.xml">
   <!ENTITY hal_can             SYSTEM "hal_can.xml">
   <!ENTITY hal_crypto          SYSTEM "hal_crypto.xml">
   <!ENTITY hal_dac             SYSTEM "hal_dac.xml">
@@ -44,6 +45,7 @@
     &hal_flash_base;
     &hal_efl;
     &hal_adc;
+    &hal_ble_radio;
     &hal_can;
     &hal_crypto;
     &hal_dac;

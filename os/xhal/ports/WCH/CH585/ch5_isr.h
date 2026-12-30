@@ -44,6 +44,12 @@
 #define CH5_GPIOB_NUMBER            18U
 
 /*
+ * Radio link engine.
+ */
+#define CH5_LLE_HANDLER             Vector54
+#define CH5_LLE_NUMBER              21U
+
+/*
  * UART units.
  */
 #define CH5_UART0_HANDLER           Vector68

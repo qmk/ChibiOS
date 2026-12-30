@@ -301,6 +301,48 @@
  *   and CH592 defaults do. The interrupt entry of the kernel and the error
  *   and enable functions of the driver still run from flash.
  *
+ * @section wch_radio Using the CH5xx Bluetooth LE radio
+ *
+ * One driver serves the CH572D, CH585M and CH592F. WCH specifies the CH570
+ * without Bluetooth, a CH570D build with the radio stops with an error.
+ * Set `HAL_USE_BLE_RADIO` in `cfg/xhalconf.h` and `CH5_BLE_RADIO_USE_RADIO1`
+ * in `cfg/xmcuconf.h`. The driver needs `CH5_SYSCLK` at 60 MHz on the CH572
+ * and CH592 and at 78 or 52 MHz on the CH585, and counts its time with
+ * SysTick. It supports LE 1M, and LE 2M if `CH5_BLE_RADIO_USE_LE_2M` is set.
+ * That rate is off by default because it takes more SRAM.
+ *
+ * - `drvStart()` calibrates the transceiver. After a large change of
+ *   temperature stop the driver and start it again.
+ * - Frames to send must be in SRAM. The link engine reads them while it
+ *   sends and cannot access the flash memory.
+ * - A reply must be released in time after the packet that it answers, else
+ *   the operation ends with `BLE_RADIO_STATUS_LATE` and nothing is sent.
+ *   The reply callback has `BLE_RADIO_REPLY_TIME`, 25 microseconds on the
+ *   CH572 and 45 on the others. The interrupt path of the driver is in
+ *   `.ramtext`, the kernel functions are not. Place the callback and all that
+ *   it calls there too. Keep
+ *   `CH5_IRQ_RADIO_PRIORITY` the most urgent, it selects which of several
+ *   pending interrupts comes first.
+ * - Keep critical sections and other handlers short. The driver allows for
+ *   80 microseconds without its interrupt on the CH572, 56 on the CH592 and
+ *   40 on the CH585, enough for the 1 kHz tick of a release build. The tick
+ *   of a kernel with checks can take longer. An operation can then end as
+ *   late, which a link layer has to accept as it accepts a lost packet. If
+ *   nothing was to be sent then it ends as done, but the reported start of
+ *   the packet is too late by the excess.
+ * - Software times the start of a first frame. The interrupt comes early by
+ *   the time above and waits for the start, for up to about 90
+ *   microseconds with interrupts masked.
+ * - Interrupts must not be masked for longer while an operation is active,
+ *   as during a flash erase. The engine can then send a frame again.
+ * - At 2 Mbit/s the receiver misses a packet that begins at one of certain
+ *   moments, 64 microseconds apart after it opened. No setting of the
+ *   transceiver was found that changes this. The driver keeps these moments
+ *   away from the answer to a frame. When it listens first, about one packet
+ *   in 200 to 500 is lost and has to be repeated by the peer. A peer that
+ *   sends in step with the start of the window can meet them more often, one
+ *   packet in 40 was lost in a test with a CH592 sending to a CH572.
+ *
  * @section wch_usb USB device bring-up
  *
  * The HID demos measure interrupt IN report timing. Keep assertions

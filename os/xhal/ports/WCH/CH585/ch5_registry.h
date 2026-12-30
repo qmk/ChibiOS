@@ -51,6 +51,12 @@
 #define CH5_HAS_UART1               TRUE
 #define CH5_HAS_UART2               TRUE
 #define CH5_HAS_UART3               TRUE
+
+/* Radio attributes. The type selects the register layout and the settings,
+   the base address is the one of the memory that the radio can access.*/
+#define CH5_HAS_RADIO               TRUE
+#define CH5_RADIO_TYPE              585U
+#define CH5_RADIO_RAM_BASE          0x20000000U
 /** @} */
 
 #endif /* CH5_REGISTRY_H */

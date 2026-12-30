@@ -112,6 +112,9 @@ void halInit(void) {
 #if (HAL_USE_SPI == TRUE) || defined(__DOXYGEN__)
   spiInit();
 #endif
+#if (HAL_USE_BLE_RADIO == TRUE) || defined(__DOXYGEN__)
+  bleradioInit();
+#endif
 #if (HAL_USE_RTC == TRUE) || defined(__DOXYGEN__)
   rtcInit();
 #endif

@@ -217,6 +217,15 @@
  */
 
 /**
+ * @defgroup HAL_BLE_RADIO Bluetooth LE Radio Driver
+ * @brief   Bluetooth LE packet radio driver.
+ * @pre     In order to use the radio driver the @p HAL_USE_BLE_RADIO option
+ *          must be enabled in @p xhalconf.h.
+ *
+ * @ingroup HAL_NORMAL_DRIVERS
+ */
+
+/**
  * @defgroup HAL_RTC RTC Driver
  * @brief   Generic Real Time Clock Driver.
  * @pre     In order to use the RTC driver the @p HAL_USE_RTC option

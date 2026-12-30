@@ -44,6 +44,12 @@
 #define CH5_GPIOB_NUMBER            18U
 
 /*
+ * Radio link engine.
+ */
+#define CH5_LLE_HANDLER             Vector54
+#define CH5_LLE_NUMBER              21U
+
+/*
  * USB full-speed device.
  */
 #define CH5_USBFS_HANDLER           Vector58

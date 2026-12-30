@@ -43,6 +43,10 @@
 #define CH5_USB_USBFS_BUFFERS_SIZE          64U
 #define CH5_USB_USBFS_WAKEUP_DURATION       8U
 
+#define CH5_BLE_RADIO_USE_RADIO1            FALSE
+#define CH5_BLE_RADIO_USE_LE_2M             FALSE
+
+#define CH5_IRQ_RADIO_PRIORITY              3
 #define CH5_IRQ_USBFS_PRIORITY              5
 #define CH5_IRQ_UART_PRIORITY               5
 #define CH5_IRQ_GPIO_PRIORITY               6
