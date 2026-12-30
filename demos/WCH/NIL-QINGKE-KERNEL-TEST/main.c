@@ -415,12 +415,35 @@ void test_halt_hook(const char *reason) {
 #define GUARD_IRQ               100U
 #define GUARD_PRIORITY          0x30U
 
+/* SysTick of the V5F, only read here.*/
+#define V5F_STK_CTLR            QINGKE_REG32(0xE000F080U, 0x00U)
+#define V5F_STK_CMP             QINGKE_REG32(0xE000F080U, 0x10U)
+
 static void v5f_start(void) {
+
+  /* Its SysTick is stopped after a reset. A V5F that already runs would not
+     take the new address and would pass for one started here.*/
+  if ((V5F_STK_CTLR & QINGKE_STK_CTLR_STE) != 0U) {
+    chSysHalt("the V5F is already running");
+  }
 
   qingke_irq_set_priority(GUARD_IRQ, GUARD_PRIORITY);
   qingke_irq_enable(GUARD_IRQ);
   QINGKE_PFIC(0x724U) = TEST_WAKE_V5F;          /* WAKEIP1, start address.*/
   QINGKE_PFIC(QINGKE_PFIC_SCTLR) |= 1U << 5;    /* SETEVENT.*/
+}
+
+/*
+ * The kernel of the V5F runs when its system tick moves the compare value.
+ */
+static bool v5f_alive_check(void) {
+  uint32_t cmp = V5F_STK_CMP;
+
+  chThdSleepMilliseconds(10);
+
+  return ((V5F_STK_CTLR & (QINGKE_STK_CTLR_STE | QINGKE_STK_CTLR_STIE)) ==
+          (QINGKE_STK_CTLR_STE | QINGKE_STK_CTLR_STIE)) &&
+         (V5F_STK_CMP != cmp);
 }
 
 static bool v5f_guard_check(void) {
@@ -457,6 +480,14 @@ static THD_FUNCTION(Tester, arg) {
   /* Leaves time for a debug probe to finish talking to the chip after a
      reset before anything interesting happens.*/
   chThdSleepMilliseconds(500);
+
+#if defined(TEST_WAKE_V5F)
+  /* Checked before the tests: the V5F can be done and parked, without its
+     system tick, when they end.*/
+  if (!v5f_alive_check()) {
+    chSysHalt("the V5F did not start");
+  }
+#endif
 
 #if TEST_RUN_NIL == TRUE
   test_log.rt_failed    = (uint32_t)test_execute(&log_stream, &nil_test_suite);
