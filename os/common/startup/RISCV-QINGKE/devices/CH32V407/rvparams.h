@@ -62,8 +62,11 @@
 
 /**
  * @brief   Number of implemented PFIC priority bits, from bit 7 down.
+ * @note    Measured: bit 4 reads as zero in all the priorities and in the
+ *          threshold and is not used to order the interrupts. The reference
+ *          manual gives four bits.
  */
-#define RISCV_PFIC_PRIORITY_BITS    4
+#define RISCV_PFIC_PRIORITY_BITS    3
 
 /**
  * @brief   Number of hardware interrupt nesting levels.

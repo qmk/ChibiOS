@@ -112,9 +112,10 @@ include $(CHIBIOS)/test/rt/rt_test.mk
 include $(CHIBIOS)/test/oslib/oslib_test.mk
 
 # Define linker script file here. The device has either 512k of zero wait
-# flash and 200k of RAM or 576k and 136k, selected by an option bit. An image
-# this small linked for 136k of RAM runs in both cases, for the other script
-# use CH32V407xE.ld.
+# flash and 200k of RAM or 576k and 136k, selected by an option bit, the
+# CH32V407KEU6 has 480k and 200k. An image this small linked for 136k of RAM
+# runs on all of them, the scripts for 200k of RAM are CH32V407xE.ld and
+# CH32V407KE.ld.
 LDSCRIPT= $(STARTUPLD)/CH32V407xE_RAM136k.ld
 
 # C sources.
