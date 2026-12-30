@@ -499,9 +499,13 @@ static void usb_serve_in(hal_usb_driver_c *usbp, usbep_t ep) {
   USBInEndpointState *iesp;
 
   /* The event is acknowledged and the endpoint answers NAK until the next
-     packet is ready.*/
+     packet is ready. The PID of that packet is written now: the controller
+     does not take the PID and the response at the same time, a PID changed
+     together with the response can be too late for the IN token being
+     answered and the host discards the packet as a repetition.*/
   sidep->armed = false;
-  u->UEP[ep].TX_CTRL = usb_idle_response(sidep);
+  u->UEP[ep].TX_CTRL = (uint8_t)(USBHS_EP_TOG(sidep->next_pid) |
+                                 usb_idle_response(sidep));
 
   /* Events of transfers that are no more active are discarded.*/
   if ((usbp->epc[ep] == NULL) ||
@@ -666,7 +670,8 @@ static void usb_serve_ep0(hal_usb_driver_c *usbp) {
       }
       if (usbp->epd[0].in.armed) {
         usbp->epd[0].in.armed = false;
-        u->UEP[0].TX_CTRL = usb_idle_response(&usbp->epd[0].in);
+        u->UEP[0].TX_CTRL = (uint8_t)(USBHS_EP_TOG(usbp->epd[0].in.next_pid) |
+                                      usb_idle_response(&usbp->epd[0].in));
       }
     }
     usb_serve_out(usbp, 0U, rxctrl);
@@ -766,7 +771,8 @@ static void usb_withdraw_packets(hal_usb_driver_c *usbp) {
       if ((u->UEP[ep].TX_CTRL & USBHS_EP_DONE) == 0U) {
         epdp->in.next_pid ^= 1U;
       }
-      u->UEP[ep].TX_CTRL = usb_idle_response(&epdp->in);
+      u->UEP[ep].TX_CTRL = (uint8_t)(USBHS_EP_TOG(epdp->in.next_pid) |
+                                     usb_idle_response(&epdp->in));
     }
     if (epdp->out.armed) {
       epdp->out.armed = false;
