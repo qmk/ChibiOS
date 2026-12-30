@@ -140,6 +140,11 @@
  * @brief   Default value written in the core configuration CSR at reset.
  * @note    Value of the startup code of the vendor. The upper half holds the
  *          reset values of the floating point clock dividers.
+ * @note    Bit 6, @p int_fence, is set as in the startup code of the vendor. The
+ *          reference manual says that a fence then clears the interrupt
+ *          requests. Measured on both cores: neither @p fence nor @p fence.i
+ *          drops a pending software interrupt or SysTick interrupt, with the
+ *          bit set or clear.
  */
 #define RISCV_QINGKE_CORECFGR_DEFAULT   0x123703E1
 

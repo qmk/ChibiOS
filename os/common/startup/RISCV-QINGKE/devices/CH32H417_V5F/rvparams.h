@@ -185,6 +185,11 @@
  *          predictor, which follows @p RISCV_QINGKE_BRANCH_PREDICTOR. The
  *          upper half holds the reset values of the floating point clock
  *          dividers.
+ * @note    Bit 6, @p int_fence, is set as in the startup code of the vendor. The
+ *          reference manual says that a fence then clears the interrupt
+ *          requests. Measured on both cores: neither @p fence nor @p fence.i
+ *          drops a pending software interrupt or SysTick interrupt, with the
+ *          bit set or clear.
  */
 #if (RISCV_QINGKE_BRANCH_PREDICTOR == 1) || defined(__DOXYGEN__)
 #define RISCV_QINGKE_CORECFGR_DEFAULT   0x1237B3E0
