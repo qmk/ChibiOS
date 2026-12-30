@@ -76,4 +76,9 @@
  */
 #define CH32_TRNG_USE_RNG1                  TRUE
 
+/*
+ * WDG driver system settings.
+ */
+#define CH32_WDG_USE_IWDG                   FALSE
+
 #endif /* XMCUCONF_H */

@@ -184,25 +184,32 @@
 
 /**
  * @brief   Enable an interrupt.
+ * @note    It is a compiler barrier: memory written before the call is
+ *          visible to the handler, memory read after it is read again.
  *
  * @param[in] irq       IRQ number
  */
 static inline void qingke_irq_enable(uint32_t irq) {
 
+  __asm__ volatile ("" : : : "memory");
   QINGKE_PFIC(QINGKE_PFIC_IENR + ((irq >> 5) * 4U)) = 1U << (irq & 31U);
+  __asm__ volatile ("" : : : "memory");
 }
 
 /**
  * @brief   Disable an interrupt.
- * @note    The reference manual asks for a @p fence.i after masking an
- *          interrupt through the PFIC.
+ * @note    The QingKe V3, V4 and V5 processor manuals and the CH32V205
+ *          reference manual ask for a @p fence.i after masking an interrupt
+ *          through the PFIC.
+ * @note    It is a compiler barrier: memory shared with the handler is not
+ *          accessed before the interrupt is disabled.
  *
  * @param[in] irq       IRQ number
  */
 static inline void qingke_irq_disable(uint32_t irq) {
 
   QINGKE_PFIC(QINGKE_PFIC_IRER + ((irq >> 5) * 4U)) = 1U << (irq & 31U);
-  __asm__ volatile ("fence.i");
+  __asm__ volatile ("fence.i" : : : "memory");
 }
 
 /**
@@ -224,12 +231,18 @@ static inline void qingke_irq_set_priority(uint32_t irq, uint8_t priority) {
 
 /**
  * @brief   Force an interrupt.
+ * @note    It is a compiler barrier: memory written before the call is
+ *          visible to the handler, memory read after it is read again.
+ * @note    The handler can start some instructions after the call, code that
+ *          needs its result has to wait for it.
  *
  * @param[in] irq       IRQ number
  */
 static inline void qingke_irq_force(uint32_t irq) {
 
+  __asm__ volatile ("" : : : "memory");
   QINGKE_PFIC(QINGKE_PFIC_IPSR + ((irq >> 5) * 4U)) = 1U << (irq & 31U);
+  __asm__ volatile ("" : : : "memory");
 }
 
 /**
