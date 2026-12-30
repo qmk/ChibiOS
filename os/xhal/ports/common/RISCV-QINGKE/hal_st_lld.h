@@ -72,11 +72,11 @@
  *          compare is moved to the following one: a tick served late
  *          serves all the ticks it has missed, the tick never stops for a
  *          full counter wrap.
- * @note    The interrupt must be served within half a counter wrap, 2^31
- *          cycles, of its deadline. Later, with a 32 bits SysTick the ticks
- *          stop until the counter wraps back to the compare value; with a
- *          64 bits SysTick, after 2^30 cycles, one tick is served and the
- *          missed ones are lost.
+ * @note    With a 32 bits SysTick an interrupt served late, after a debug
+ *          halt with the counter running for example, serves the missed
+ *          ticks modulo a counter wrap, 2^32 cycles. With a 64 bits SysTick,
+ *          after 2^30 cycles, one tick is served and the missed ones are
+ *          lost.
  */
 #if !defined(QINGKE_ST_COMPARE_MARGIN) || defined(__DOXYGEN__)
 #define QINGKE_ST_COMPARE_MARGIN            16U

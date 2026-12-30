@@ -167,7 +167,11 @@ void st_lld_serve_interrupt(void) {
      reached yet. An interrupt served late serves all the ticks it has
      missed and the next one is on the original grid again. A match on a
      deadline skipped here requests an interrupt which finds nothing to
-     do.*/
+     do.
+     A good deadline is at most one period and the margin ahead of the
+     counter. Anything else is behind it, by up to a whole counter wrap: a
+     signed comparison would take a deadline missed by 2^31 cycles or more
+     for one ahead of the counter.*/
   ticks = 0U;
 #if RISCV_QINGKE_STK_64BIT == 1
   {
@@ -194,8 +198,8 @@ void st_lld_serve_interrupt(void) {
     }
   }
 #endif
-  while ((int32_t)(st_deadline - QINGKE_STK(QINGKE_STK_CNT)) <=
-         (int32_t)QINGKE_ST_COMPARE_MARGIN) {
+  while ((st_deadline - QINGKE_STK(QINGKE_STK_CNT) -
+          (QINGKE_ST_COMPARE_MARGIN + 1U)) >= ST_PERIOD) {
     st_deadline += ST_PERIOD;
     qingke_stk_set_compare(st_deadline);
     ticks++;
