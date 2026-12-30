@@ -138,6 +138,101 @@ CHIPS = {
             ],
         },
     },
+    "ch32v407": {
+        # The superset package. The CH32V467 is the same die with a PSRAM
+        # die added.
+        "chip": "CH32V407VET6",
+        "name": "CH32V407",
+        "skip_kinds": set(),
+        "fixups": {
+            # RM section 28.3.6: DAT_CYC is [15:0].
+            ("argb", "v4x7", "DAT_CYC", "DAT_CYC"): [
+                {"name": "DAT_CYC", "description": "Data refresh cycle length minus one, in bytes.", "bit_offset": 0, "bit_size": 16},
+            ],
+            # RM section 28.3.8: BYTE_CNT is [31:16], STATE [7:6] is missing in
+            # the data.
+            ("argb", "v4x7", "STATR", "BYTE_CNT"): [
+                {"name": "STATE", "description": "State machine indicator.", "bit_offset": 6, "bit_size": 2},
+                {"name": "BYTE_CNT", "description": "Transmit byte counter.", "bit_offset": 16, "bit_size": 16},
+            ],
+            # RM section 28.3.9: CNT is [16:0].
+            ("argb", "v4x7", "CNTR", "CNT"): [
+                {"name": "CNT", "description": "Counter value.", "bit_offset": 0, "bit_size": 17},
+            ],
+            # RM sections 23.4.6 and 23.4.7: the DMA addresses are [31:0], the
+            # file shared with the CH32V3 has 17 bits.
+            ("dvp", "v3", "DMA_BUF0", "DMA_BUF0"): [
+                {"name": "DMA_BUF0", "description": "DMA receive address 0.", "bit_offset": 0, "bit_size": 32},
+            ],
+            ("dvp", "v3", "DMA_BUF1", "DMA_BUF1"): [
+                {"name": "DMA_BUF1", "description": "DMA receive address 1.", "bit_offset": 0, "bit_size": 32},
+            ],
+            # RM section 29.2.2.1: MCF is bit 3.
+            ("emac", "v4x7", "MMCCR", "MCF"): [
+                {"name": "MCF", "description": "MMC counter freeze.", "bit_offset": 3, "bit_size": 1},
+            ],
+            # RM sections 24.6.9, 24.6.13 and 24.6.14: names misspelled in the
+            # data.
+            ("sdio", "v4x7", "DCTRL", "PWSTART"): [
+                {"name": "RWSTART", "description": "Read wait start.", "bit_offset": 8, "bit_size": 1},
+            ],
+            ("sdio", "v4x7", "DCTRL", "PWSTOP"): [
+                {"name": "RWSTOP", "description": "Read wait stop.", "bit_offset": 9, "bit_size": 1},
+            ],
+            ("sdio", "v4x7", "MASK", "DBACKENDIE"): [
+                {"name": "DBCKENDIE", "description": "Data block sent/received interrupt enable.", "bit_offset": 10, "bit_size": 1},
+            ],
+            ("sdio", "v4x7", "MASK", "CEATENDIE"): [
+                {"name": "CEATAENDIE", "description": "CE-ATA command completion interrupt enable.", "bit_offset": 23, "bit_size": 1},
+            ],
+            ("sdio", "v4x7", "FIFOCNT", "FIF0COUNT"): [
+                {"name": "FIFOCOUNT", "description": "Words remaining to be written to or read from the FIFO.", "bit_offset": 0, "bit_size": 32},
+            ],
+        },
+        "reg_fixups": {},
+        # Fields of the reference manual missing in the data.
+        "extra_fields": {
+            # RM sections 25.7.16 and 25.7.17: the FDF, BRS, ESI and RES bits of
+            # the received frame. The text of FDF only says reserved.
+            ("can", "v4x7", "RXMIR"): [
+                {"name": "FDF", "description": "FDF bit of the received frame.", "bit_offset": 0, "bit_size": 1},
+            ],
+            ("can", "v4x7", "RXMDTR"): [
+                {"name": "BRS", "description": "BRS bit of the received frame.", "bit_offset": 4, "bit_size": 1},
+                {"name": "ESI", "description": "ESI bit of the received frame.", "bit_offset": 5, "bit_size": 1},
+                {"name": "RES", "description": "RES bit of the received frame.", "bit_offset": 6, "bit_size": 1},
+            ],
+            # RM section 32.4.6.
+            ("flash", "v4x7", "OBR"): [
+                {"name": "DATA0", "description": "Data byte 0.", "bit_offset": 10, "bit_size": 8},
+                {"name": "DATA1", "description": "Data byte 1.", "bit_offset": 18, "bit_size": 8},
+            ],
+            # RM section 26.3.8, where the name is misspelled BUSTYRN.
+            ("fsmc", "v4x7", "BWTR1"): [
+                {"name": "BUSTURN", "description": "Bus recovery time.", "bit_offset": 16, "bit_size": 4},
+            ],
+            # RM section 19.4.12.
+            ("i3c", "v4x7", "INTENR"): [
+                {"name": "SFNEIE", "description": "Status FIFO not empty interrupt enable.", "bit_offset": 3, "bit_size": 1},
+                {"name": "IBIENDIE", "description": "In-band interrupt end interrupt enable.", "bit_offset": 16, "bit_size": 1},
+                {"name": "CRIE", "description": "Controller role request interrupt enable.", "bit_offset": 17, "bit_size": 1},
+                {"name": "CRUPDIE", "description": "Controller role update interrupt enable.", "bit_offset": 18, "bit_size": 1},
+            ],
+            # RM section 19.4.15.
+            ("i3c", "v4x7", "DEVRX"): [
+                {"name": "IBIACK", "description": "In-band interrupt request acknowledge.", "bit_offset": 16, "bit_size": 1},
+            ],
+            # RM section 27.4.8 and the vendor header, which limits it to the
+            # lots whose number has a fifth last digit other than 0.
+            ("ltdc", "v4x7", "IER"): [
+                {"name": "DMA_DISABLE", "description": "DMA disable.", "bit_offset": 2, "bit_size": 1},
+            ],
+            # RM section 3.4.10, on the same lots.
+            ("rcc", "v4x7", "RSTSCKR"): [
+                {"name": "LPWRRSTF", "description": "Low power reset flag.", "bit_offset": 31, "bit_size": 1},
+            ],
+        },
+    },
 }
 
 if len(sys.argv) != 4 or sys.argv[1] not in CHIPS:
@@ -174,7 +269,8 @@ def load(path):
 
 chip = load(os.path.join(data, "chips", CHIP + ".yaml"))
 core = chip["cores"][0]
-periphs = []
+# A chip can describe a peripheral in place, next to the included files.
+periphs = list(core.get("peripherals") or [])
 for inc in core["include_peripherals"]:
     periphs += load(os.path.normpath(os.path.join(data, "chips", inc))) or []
 irqs = load(os.path.normpath(os.path.join(data, "chips", core["include_interrupts"])))
@@ -216,6 +312,11 @@ def qual(access):
     return {"Read": "__I ", "Write": "__O ", None: "__IO", "ReadWrite": "__IO"}.get(access, "__IO")
 
 
+def view_key(it):
+    arr = it.get("array") or {}
+    return (it["byte_offset"], it.get("bit_size", 32), arr.get("len"), arr.get("stride"))
+
+
 def emit_struct(key, block, done):
     y = regs[key]
     tname = type_name(key, block)
@@ -229,15 +330,16 @@ def emit_struct(key, block, done):
             emit_struct(key, it["block"], done)
     lines = []
     pos, rsv = 0, 0
-    # Views of the same register: plain registers of the same size at the
-    # same offset, they become the members of an anonymous union.
+    # Views of the same register: registers, or arrays of registers, of the
+    # same size at the same offset, they become the members of an anonymous
+    # union.
     views = {}
     for it in items:
-        if "block" not in it and "array" not in it:
-            views.setdefault((it["byte_offset"], it.get("bit_size", 32)), []).append(it)
+        if "block" not in it:
+            views.setdefault(view_key(it), []).append(it)
     for it in items:
         off = it["byte_offset"]
-        group = views.get((off, it.get("bit_size", 32)), [])
+        group = views.get(view_key(it), [])
         if off < pos:
             if it in group and it is not group[0]:
                 continue                 # Emitted with the first view.
@@ -275,12 +377,14 @@ def emit_struct(key, block, done):
         # The compiler would pad a member that is not naturally aligned.
         if off % size:
             raise SystemExit("misaligned register %s.%s" % (block, it["name"]))
-        if len(group) > 1 and not arr:
+        if len(group) > 1:
+            n = arr["len"] if arr else 1
             lines.append("  union {")
             for v in group:
-                lines.append("    %s %-9s %s;%s" % (qual(v.get("access")), ctype(bits), v["name"], cmt(v, off)))
+                lines.append("    %s %-9s %s%s;%s" % (qual(v.get("access")), ctype(bits), v["name"],
+                                                      "[%d]" % n if arr else "", cmt(v, off)))
             lines.append("  };")
-            pos = off + size
+            pos = off + size * n
             continue
         if arr:
             if arr["stride"] == size:
@@ -313,7 +417,7 @@ def block_size(key, block):
     end = 0
     for it in b["items"]:
         arr = it.get("array")
-        size = it.get("bit_size", 32) // 8
+        size = block_size(key, it["block"]) if "block" in it else it.get("bit_size", 32) // 8
         n = arr["len"] if arr else 1
         stride = arr["stride"] if arr else size
         end = max(end, it["byte_offset"] + stride * (n - 1) + size)
@@ -321,15 +425,16 @@ def block_size(key, block):
 
 
 def flatten(key):
-    """Arrays whose stride is larger than the element (interleaved registers)
-    become individual members with the index in the name."""
+    """Arrays whose stride is larger than the element (interleaved registers,
+    blocks with a gap after each) become individual members with the index in
+    the name."""
     y = regs[key]
     for k in [k for k in y if k.startswith("block/")]:
         items = []
         for it in y[k]["items"]:
             arr = it.get("array")
-            size = it.get("bit_size", 32) // 8
-            if arr and "block" not in it and arr["stride"] != size:
+            size = block_size(key, it["block"]) if "block" in it else it.get("bit_size", 32) // 8
+            if arr and (arr["stride"] > size or ("block" not in it and arr["stride"] != size)):
                 for i in range(arr["len"]):
                     c = dict(it)
                     del c["array"]
