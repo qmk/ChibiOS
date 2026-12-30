@@ -44,12 +44,13 @@
 
 /* Four spare interrupt lines pended by software by the priority matrix
    test, two of the fast class routed through VTF channels and two of the
-   kernel class served through their vectors.*/
+   kernel class served through their vectors. MX_F2 is the first interrupt
+   of the fourth PFIC registers word, MX_K2 the last one of the device.*/
 #define MX_F1                   18U         /* Index 0, VTF channel 1.*/
-#define MX_F2                   19U         /* Index 1, VTF channel 2.*/
+#define MX_F2                   96U         /* Index 1, VTF channel 2.*/
 #define MX_K1                   16U         /* Index 2.*/
-#define MX_K2                   17U         /* Index 3.*/
+#define MX_K2                   103U        /* Index 3.*/
 #define MX_K1_HANDLER           Vector40
-#define MX_K2_HANDLER           Vector44
+#define MX_K2_HANDLER           Vector19C
 
 #endif /* PORTAB_H */
