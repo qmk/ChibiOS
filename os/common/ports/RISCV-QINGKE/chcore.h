@@ -196,6 +196,12 @@
 #error "no atomic LR/SC on this QingKe core, remove A and Zalrsc from -march"
 #endif
 
+/* The vector registers are not saved by the interrupt code nor by the
+   context switch. All the vector extensions include Zve32x.*/
+#if defined(__riscv_zve32x) || defined(__riscv_vector)
+#error "vector state not saved by this port, remove V and Zve* from -march"
+#endif
+
 /* The thread start code is named after the port mode. The mode option is
    tested by C and by assembly modules, which take their definitions from
    UDEFS and from UADEFS: built for different modes they would still link,
