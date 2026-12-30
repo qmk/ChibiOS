@@ -89,7 +89,13 @@ PROJECT = ch
 # extensions. The atomic instructions are left out, LR and SC were not
 # measured, and so are the floating point ones, the port does not save the
 # floating point registers.
-MCU  = rv32imc_zba_zbb_zbc_zbs
+# The branch predictor needs a build without compressed instructions, see
+# RISCV_QINGKE_BRANCH_PREDICTOR in rvparams.h.
+ifeq ($(USE_BRANCH_PREDICTOR),yes)
+  MCU  = rv32im_zba_zbb_zbc_zbs
+else
+  MCU  = rv32imc_zba_zbb_zbc_zbs
+endif
 
 # Imported source files and paths.
 CHIBIOS  := ../../..

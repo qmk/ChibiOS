@@ -89,6 +89,14 @@
 #error "rvparams.h of the device lacks a QingKe core parameter"
 #endif
 
+/* The predictor of the V5F is enabled by its option only, which has checks.*/
+#if defined(RISCV_QINGKE_BRANCH_PREDICTOR)
+#if (RISCV_QINGKE_BRANCH_PREDICTOR != 1) &&                                 \
+    ((CRT0_CORECFGR_INIT & 0x8000) != 0)
+#error "CRT0_CORECFGR_INIT enables the predictor, use USE_BRANCH_PREDICTOR"
+#endif
+#endif
+
 /* The PFIC enable and pending masks written at startup cover the interrupt
    numbers from 12 to RISCV_NUM_INTERRUPTS - 1, in up to five words.*/
 #if (RISCV_NUM_INTERRUPTS <= 32) || (RISCV_NUM_INTERRUPTS > 160)

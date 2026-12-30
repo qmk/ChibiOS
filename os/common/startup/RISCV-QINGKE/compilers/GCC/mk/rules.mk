@@ -145,6 +145,19 @@ else
 endif
 LDFLAGS   = $(MCFLAGS) $(OPT) -nostartfiles -nostdlib $(LLIBDIR) -Wl,-Map=$(BUILDDIR)/$(PROJECT).map,--cref,--no-warn-mismatch,--library-path=$(STARTUPLD)$(LDOPT),--script=$(LDSCRIPT) -lc -lgcc
 
+# Check of the linked image, for the devices that cannot run compressed
+# instructions in some configuration. It covers the code that the compiler
+# options do not reach: libraries, inline assembly, prebuilt objects. The image
+# is deleted when the check fails.
+ifeq ($(USE_NO_COMPRESSED_CHECK),yes)
+  CHECKELF = $(OD) -d $@ > $@.chk && grep -q '^ *[0-9a-f]*:' $@.chk && \
+             ! grep -m 5 -E '^ *[0-9a-f]+:[[:space:]]+[0-9a-f]{4}[[:space:]]' $@.chk || \
+             { echo "Error: compressed instructions in $@"; rm -f $@ $@.chk; exit 1; }; \
+             rm -f $@.chk
+else
+  CHECKELF = :
+endif
+
 # Generate dependency information
 ASFLAGS  += -MD -MP -MF $(DEPDIR)/$(@F).d
 ASXFLAGS += -MD -MP -MF $(DEPDIR)/$(@F).d
@@ -243,6 +256,7 @@ else
 	@echo Linking $@
 	@$(LD) $(OBJS) $(LDFLAGS) $(LIBS) -o $@
 endif
+	@$(CHECKELF)
 
 %.hex: %.elf
 ifeq ($(USE_VERBOSE_COMPILE),yes)

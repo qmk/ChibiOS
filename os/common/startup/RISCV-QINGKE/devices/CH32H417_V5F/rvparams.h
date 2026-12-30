@@ -140,14 +140,49 @@
                                          INTSYSCR_PREEMPT_1BIT)
 
 /**
- * @brief   Default value written in the core configuration CSR at reset.
- * @note    Value of the startup code of the vendor with bit 15 cleared: the
- *          next-line predictor it enables can execute the upper half of a
- *          32 bits instruction as a jump (community errata, not confirmed by
- *          the vendor). The upper half holds the reset values of the
- *          floating point clock dividers.
+ * @brief   Next-line branch predictor of the V5F.
+ * @details The predictor has a hardware bug: in code with compressed
+ *          instructions the core can execute the upper half of a 32 bits
+ *          instruction as if it was a compressed jump, the program goes to a
+ *          wrong address. Reported by the ch32-riscv-ug community, not
+ *          confirmed by the vendor, and reproduced on a CH32H417QEU6 at
+ *          400MHz with random code around the reported pair of addresses:
+ *          - Predictor on, compressed instructions: wrong jumps in 9621 of
+ *            166704 code layouts.
+ *          - Predictor off, same kind of code: none in 28023 layouts.
+ *          - Predictor on, no compressed instruction: none in 373789
+ *            layouts.
+ *          .
+ *          The predictor is off by default. It can be enabled in an image
+ *          that has no compressed instructions at all, libraries included,
+ *          with <tt>USE_BRANCH_PREDICTOR = yes</tt> in the makefile and an
+ *          architecture without the C extension, <tt>rv32im...</tt>. The
+ *          build stops when the compiler or the linked image use compressed
+ *          instructions.
+ *          The gain depends on the code. Measured at 400MHz against the
+ *          default build: a loop of taken jumps runs 3 times faster, the RT
+ *          benchmarks 0% to 4.5% faster. The images of the RT and NIL kernel
+ *          tests are 27% and 29% larger without the compressed instructions.
+ * @note    This is a measurement on one chip, not a guarantee of the vendor.
+ * @note    Do not define it by hand: the makefile option also enables the
+ *          check of the linked image.
  */
+#if !defined(RISCV_QINGKE_BRANCH_PREDICTOR) || defined(__DOXYGEN__)
+#define RISCV_QINGKE_BRANCH_PREDICTOR   0
+#endif
+
+/**
+ * @brief   Default value written in the core configuration CSR at reset.
+ * @note    Value of the startup code of the vendor, except for the bit of the
+ *          predictor, which follows @p RISCV_QINGKE_BRANCH_PREDICTOR. The
+ *          upper half holds the reset values of the floating point clock
+ *          dividers.
+ */
+#if (RISCV_QINGKE_BRANCH_PREDICTOR == 1) || defined(__DOXYGEN__)
+#define RISCV_QINGKE_CORECFGR_DEFAULT   0x1237B3E0
+#else
 #define RISCV_QINGKE_CORECFGR_DEFAULT   0x123733E0
+#endif
 
 /**
  * @brief   Value written in the cache strategy CSR at reset.
@@ -211,6 +246,12 @@
  */
 #define CORECFGR_FETCH_MODE1        (1U << 0)   /* Instruction prefetch     */
 #define CORECFGR_IE_REMAP_EN        (1U << 5)   /* GINTENR writable         */
+#define CORECFGR_NLP_EN             (1U << 15)  /* Next-line predictor      */
+
+/* Predictor and compressed instructions, see RISCV_QINGKE_BRANCH_PREDICTOR.*/
+#if (RISCV_QINGKE_BRANCH_PREDICTOR == 1) && defined(__riscv_compressed)
+#error "the V5F branch predictor needs a build without compressed instructions"
+#endif
 
 /* Standard RISC-V CSR addresses, MSTATUS/MIE/MCAUSE bit definitions are
    provided by riscv_csr.h (included above).*/
