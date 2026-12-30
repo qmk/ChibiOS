@@ -81,4 +81,9 @@
  */
 #define QINGKE_ST_IRQ_PRIORITY              ${doc.QINGKE_ST_IRQ_PRIORITY!"5"}
 
+/*
+ * WDG driver system settings.
+ */
+#define CH32_WDG_USE_IWDG                   ${doc.CH32_WDG_USE_IWDG!"FALSE"}
+
 #endif /* XMCUCONF_H */
