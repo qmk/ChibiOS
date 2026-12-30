@@ -180,6 +180,15 @@ typedef uint32_t iopadid_t;
 /* Derived constants and error checks.                                       */
 /*===========================================================================*/
 
+/* Registry checks for robustness.*/
+#if !defined(CH5_GPIO_HAS_SET)
+#error "CH5_GPIO_HAS_SET not defined in registry"
+#endif
+
+#if !defined(CH5_GPIO_SOFT_EDGES)
+#error "CH5_GPIO_SOFT_EDGES not defined in registry"
+#endif
+
 /*===========================================================================*/
 /* I/O Ports Identifiers.                                                    */
 /*===========================================================================*/
@@ -245,7 +254,12 @@ typedef uint32_t iopadid_t;
  *
  * @notapi
  */
+#if (CH5_GPIO_HAS_SET == TRUE) || defined(__DOXYGEN__)
 #define pal_lld_setport(port, bits)     ((port)->SET = (bits) & PAL_WHOLE_PORT)
+#else
+#define pal_lld_setport(port, bits)                                         \
+  __pal_lld_writegroup(port, bits, PAL_WHOLE_PORT)
+#endif
 
 /**
  * @brief   Clears a bits mask on a I/O port.
@@ -397,7 +411,8 @@ extern "C" {
 #if PAL_USE_WAIT || PAL_USE_CALLBACKS || defined(__DOXYGEN__)
 /**
  * @brief   Returns the interrupt line index of a pad.
- * @note    On CH592F, PB22 and PB23 occupy interrupt slots 8 and 9.
+ * @note    On CH582F and CH592F, PB22 and PB23 occupy interrupt slots 8
+ *          and 9.
  *
  * @param[in] port      port identifier
  * @param[in] pad       pad number within the port
@@ -434,8 +449,12 @@ static inline uint32_t __pal_lld_event(ioportid_t port, iopadid_t pad) {
 /**
  * @brief   Writes the bits of a mask on a I/O port.
  * @details Write-only aliases preserve unrelated pins without a port read.
- * @note    The selected pins can change in two steps when some rise and
- *          others fall.
+ *          Devices without a SET register update the output latch in a
+ *          critical section instead.
+ * @note    With write-only aliases the selected pins can change in two
+ *          steps when some rise and others fall.
+ * @note    The critical section follows the kernel rules, an interrupt
+ *          handler enters its prologue before writing pads.
  *
  * @param[in] port      port identifier
  * @param[in] mask      bits to be written
@@ -446,10 +465,19 @@ static inline uint32_t __pal_lld_event(ioportid_t port, iopadid_t pad) {
  */
 static inline void __pal_lld_writegroup(ioportid_t port, uint32_t mask,
                                         uint32_t bits) {
+#if CH5_GPIO_HAS_SET == TRUE
 
   mask &= PAL_CH5_PAD_MASK(port);
   port->CLR = mask & ~bits;
   port->SET = mask & bits;
+#else
+  syssts_t sts;
+
+  mask &= PAL_CH5_PAD_MASK(port);
+  sts = chSysGetStatusAndLockX();
+  port->OUT = (port->OUT & ~mask) | (bits & mask);
+  chSysRestoreStatusX(sts);
+#endif
 }
 
 /**
@@ -461,8 +489,17 @@ static inline void __pal_lld_writegroup(ioportid_t port, uint32_t mask,
  * @notapi
  */
 static inline void __pal_lld_toggleport(ioportid_t port, uint32_t mask) {
+#if CH5_GPIO_HAS_SET == TRUE
 
   __pal_lld_writegroup(port, mask, ~port->OUT);
+#else
+  syssts_t sts;
+
+  mask &= PAL_CH5_PAD_MASK(port);
+  sts = chSysGetStatusAndLockX();
+  port->OUT ^= mask;
+  chSysRestoreStatusX(sts);
+#endif
 }
 
 #endif /* HAL_USE_PAL */

@@ -43,6 +43,7 @@
  */
 /* GPIO attributes. Masks of the pads bonded out in the package.*/
 #define CH5_GPIOA_MASK              0x000FFFU
+#define CH5_GPIO_HAS_SET            TRUE
 /* EDGE_TYPE selects both edges in hardware. The driver re-arms the lines
    whose bit does not read back.*/
 #define CH5_GPIO_SOFT_EDGES         FALSE

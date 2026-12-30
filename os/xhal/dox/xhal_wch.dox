@@ -21,6 +21,7 @@
  * | CH32V205R EVT | V3B | 32 bits | 256 / 32 | `RT-XHAL-CH32V205R-EVT` | SIOD1 PA9 / PA10 |
  * | CH32X035F8U6 | V4C | 64 bits | 62 / 20 | `RT-XHAL-CH32X035F8U6` | SIOD2 PA2 / PA3 |
  * | WeAct CH592F | V4C | 64 bits | 448 / 26 | `RT-XHAL-WEACT-CH592F` | SIOD0 PB7 / PB4 |
+ * | Generic CH582F | V4A | 64 bits | 448 / 32 | `RT-XHAL-CH582F` | SIOD0 PB7 / PB4 |
  * | CH572D, CH570D | V3C | 32 bits | 240 / 12 | `RT-XHAL-CH572D` | SIOD1 PA3 / PA2 |
  * | Generic CH585M | V3C | 32 bits | 448 / 128 | `RT-XHAL-CH585M` | SIOD0 PB7 / PB4 |
  *
@@ -37,9 +38,9 @@
  * @endcode
  *
  * - For a kernel test select `make/ch32v205.make`, `make/ch32x035.make`,
- *   `make/ch570.make`, `make/ch572.make`, `make/ch585.make` or
- *   `make/ch592.make`. These tests supply their own tick handler and need
- *   no XHAL. Read `test_log` with the debugger. Clear
+ *   `make/ch570.make`, `make/ch572.make`, `make/ch582.make`,
+ *   `make/ch585.make` or `make/ch592.make`. These tests supply their own
+ *   tick handler and need no XHAL. Read `test_log` with the debugger. Clear
  *   `test_log.magic` before reset because `.noinit` can preserve a previous
  *   result if the new image fails before `main`.
  * - For a console, cross TX to RX, share ground and use 115200 8N1.
@@ -47,10 +48,11 @@
  *   Check for failures or a skipped idle check. `+++ done` only marks
  *   completion. On X035 build the RT and OSLIB suites separately to
  *   fit flash.
- * - Leave PA8 open on the WeAct and CH585M boards. The self-test uses
- *   internal pulls to generate edges and UART loopback to exercise the
- *   FIFO. Wait for `CH592F PASS` or `CH585M PASS` before sending echo
- *   data. On the CH585M connect PB7 to the adapter RX and PB4 to its TX.
+ * - Leave PA8 open on the WeAct, CH582F and CH585M boards. The self-test
+ *   uses internal pulls to generate edges and UART loopback to exercise
+ *   the FIFO. Wait for `CH592F PASS`, `CH582F PASS` or `CH585M PASS`
+ *   before sending echo data. On the CH582F and CH585M connect PB7 to the
+ *   adapter RX and PB4 to its TX.
  * - `RT-XHAL-CH572D` builds for the `GENERIC_CH572D` board, or for
  *   `GENERIC_CH570D` with `CHIP=CH570D`. Each has its own build directory.
  *   Leave PA8 open on the CH572D and PA9 on the CH570D. The self-test
@@ -73,7 +75,7 @@
  * 1. Match the startup makefile, linker script and `devices/.../rvparams.h`
  *    to the part. The last file selects the vector count, priority width
  *    and counter layout. Keep the demo compiler flags. V3B and V3C
- *    lack atomic instructions. The V4C demos use `rv32imc_zaamo` to
+ *    lack atomic instructions. The V4A and V4C demos use `rv32imc_zaamo` to
  *    allow atomic memory operations while excluding LR/SC. Selecting
  *    the full A extension would allow unsafe LR/SC sequences.
  * 2. Copy the matching directory in `os/hal/boards`. Review `board.h`
@@ -136,6 +138,17 @@
  *   with zero afterwards. It verifies clock selection and flash timing
  *   before starting SysTick. The demo uses
  *   480 MHz divided by eight. `CH5_SYSCLK` also permits 6.4, 16 and 48 MHz.
+ * - **CH582** uses the CH592 sequence and the same four clocks, but the
+ *   registers differ. `CLK_SYS_CFG` is 16 bits wide and the power bits are
+ *   in `CH5_HFCK_PWR_CTRL`. The flash timing is `0x51` on HSE and `0x52` on
+ *   the PLL. The code also checks the chip ID, and reads back every write.
+ *   If the flash timing is refused it returns to the previous clock first.
+ *   A failed check stops the core in `chSysHalt()` before @p main() with
+ *   nothing on the console. `ch0.dbg.panic_msg` then points to
+ *   `CH582 clock`. The 80 MHz clock of the WCH library is not
+ *   offered. At 16 MHz the UART divider gives 117,647 baud for 115,200.
+ *   That is 2.1 % off and the datasheet allows a receiver 2 %, so use
+ *   another clock or baud rate for a product.
  * - **CH585** leaves reset on the internal 16 MHz oscillator divided by
  *   three. It also calls `ch5_clock_init()` in `__late_init()` and runs
  *   `switch_clock()` from `.ramtext` with IRQs masked. The code checks the
@@ -167,15 +180,16 @@
  *   to `CH572 clock` or `CH570 clock`.
  *
  * Kernel tests assume reset clocks of 8 MHz on both CH32 devices, 6.4 MHz on
- * CH592 and 5.33 MHz on CH585. The CH585 tests use a 200 Hz tick because
- * critical sections can exceed one millisecond at that clock. The CH570 and
- * CH572 tests instead use a late hook in
- * `demos/WCH/common/ch57x/ch57x_clock.c`. It skips the switch on a chip ID
- * mismatch or if `CLK_SYS_CFG` differs from 5 (32 MHz divided by five). A
- * missing PLL source when required or a failed readback parks the core in an
- * endless loop before @p main() with nothing on the console. Halt it with
- * the debugger to see which check failed. After a bootloader handoff verify
- * `HCLK_FREQUENCY` in the test's `portab.h` against the actual clock.
+ * CH582 and CH592 and 5.33 MHz on CH585. The CH585 tests use a 200 Hz tick
+ * because critical sections can exceed one millisecond at that clock. Use
+ * 200 Hz on CH582 and CH592 too when all the debug options are enabled, and
+ * set it in both `UDEFS` and `UADEFS`. The CH570 and CH572 tests instead use
+ * a late hook in `demos/WCH/common/ch57x/ch57x_clock.c`. It skips the switch
+ * on a chip ID mismatch or if `CLK_SYS_CFG` differs from 5 (32 MHz divided by
+ * five). A missing PLL source when required or a failed readback parks the
+ * core in an endless loop before @p main() with nothing on the console. Halt
+ * it with the debugger to see which check failed. After a bootloader handoff
+ * verify `HCLK_FREQUENCY` in the test's `portab.h` against the actual clock.
  * The XHAL port differs from that hook in two ways. It calls `chSysHalt()`
  * where the hook returns or loops, and it accepts its own target clock at
  * entry as well as the reset source.
@@ -197,7 +211,7 @@
  *
  * @section wch_irq Following an interrupt
  *
- * For CH592 and CH585 UART0, `ch5_isr.h` pairs IRQ 26 with `Vector68`.
+ * For CH582, CH592 and CH585 UART0, `ch5_isr.h` pairs IRQ 26 with `Vector68`.
  * Multiply the PFIC number by four and write the byte offset in hexadecimal.
  * The number already includes the core slots. SysTick is IRQ 12
  * (`Vector30`) and the software interrupt is IRQ 14 (`Vector38`).
@@ -214,7 +228,8 @@
  *    from thread mode. Startup cannot retire an active interrupt.
  *
  * Pass logical priorities to `pficEnableVector()`. Zero is most urgent.
- * V205 implements levels 0 to 3, the other targets in the table 0 to 7.
+ * V205 implements levels 0 to 3, CH582 levels 0 to 15 and the other
+ * targets in the table 0 to 7.
  * In compact mode interrupts do not nest. The kernel lock clears
  * `mstatus.MIE` and all levels can use the kernel IRQ conventions.
  * Use the IRQ prologue and epilogue and take the ISR lock around I-class
@@ -242,6 +257,7 @@
  * | GPIOv1, V205 | Program AFIO `AFLR` and `AFHR` per pad. USART1 uses AF2 on PA9 and PA10. Set the latch before enabling the driver on a pad. |
  * | GPIOv2, X035 | Program `AFIO->PCFR1` before the pads. `CFGXR` controls pads 16 to 23. Use `_pal_lld_writecfghr()` with PAL so revision 0 has a valid shadow for pads 8 to 15. Pull-downs exist only on PA0 to PA15 and PC16 to PC17. |
  * | GPIOv3, CH592 | Clear `CH5_PIN_UART0` in `CH5_PIN_ALTERNATE`. Pull PB4 up and set PB7 high before making it an output. PB22 and PB23 map to interrupt bits 8 and 9. |
+ * | GPIOv3, CH582 | As on CH592 for UART0. Set `CH5_PIN_INTX`, which maps PB22 and PB23 to interrupt bits 8 and 9. There is no `SET` register, see below. |
  * | GPIOv3, CH572 and CH570 | Clear `CH5_PIN_UART1` in `CH5_PIN_ALTERNATE_H` for TX on PA3 and RX on PA2. Clear bit 2 of `CH5_PIN_ALTERNATE` to enable the digital input of PA2, a set bit turns it off. Pull PA2 up and set PA3 high before making it an output. Port A is the only port. It has 12 pads, PA0 to PA11, and each pad number is its interrupt bit. PA0 and PA1 are the debug pins. |
  * | GPIOv3, CH585 | As on CH592 for UART0. Clear `CH5_PIN_INTX` too, which keeps PB8 and PB9 on interrupt bits 8 and 9. PB16 to PB23 have no events. |
  *
@@ -249,8 +265,12 @@
  * out of port writes because their output latches select polarity.
  * Re-enable a masked level event once its source clears. If the both-edge
  * bit reads back clear, the ISR arms the edge opposite the sampled input.
- * CH585 has no `EDGE_TYPE` register, so both-edge events always use this
- * software re-arm. Fast transitions may coalesce.
+ * CH582 and CH585 have no `EDGE_TYPE` register, so both-edge events always
+ * use this software re-arm. Fast transitions may coalesce. CH582 also has
+ * no `SET` register. PAL then changes `OUT` in a short critical section, so
+ * a pad write is slower there. An interrupt handler has to enter its
+ * prologue before it writes pads. `palWritePort()` stores the whole latch
+ * without that protection, use masked writes on a port with event inputs.
  *
  * - **USARTv1 on CH32** uses 16 samples per bit. The driver owns enable,
  *   interrupt and DMA controls. Reading `STATR` then `DATAR` clears idle
@@ -276,8 +296,10 @@
  *   `cfg/xmcuconf.h`. At this HCLK and above only the FIFO read and the
  *   interrupt service run from SRAM and the rest of the fast path runs
  *   from flash. The CH572 and CH570 default is 60 MHz, so the split applies
- *   to both PLL profiles. Set it to zero to keep the whole path in SRAM,
- *   as the CH592 and CH585 defaults do.
+ *   to both PLL profiles. Set it to zero to keep the reads, writes, status
+ *   checks and interrupt service of the driver in SRAM, as the CH582, CH585
+ *   and CH592 defaults do. The interrupt entry of the kernel and the error
+ *   and enable functions of the driver still run from flash.
  *
  * @section wch_usb USB device bring-up
  *
@@ -344,5 +366,6 @@
  * | [CH32V205 reference manual](https://github.com/ch32-riscv-ug/CH32V205) | Clocks 3, PFIC 9, GPIO 10, USART 17, USBHS 22 |
  * | [CH32X035 reference manual](https://github.com/openwch/ch32x035) | Clocks 3, PFIC 7, GPIO 8, USART 14, USBFS 18 |
  * | [CH592](https://github.com/openwch/ch592) and [CH572/CH570](https://github.com/openwch/ch570) datasheets | Interrupts 3, safe access 4.2, GPIO 7, UART 9, USBFS 17 (CH592) |
+ * | [CH583/CH582](https://github.com/openwch/ch583) datasheet | Interrupts 3, safe access 4.2, clocks 6, GPIO 7, UART 9 |
  * | [CH585](https://github.com/openwch/ch585) datasheet | Interrupts 3, safe access 4.2, clocks 6, GPIO 7, UART 9 |
  */
