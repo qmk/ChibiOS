@@ -259,12 +259,19 @@
 /*===========================================================================*/
 
 #define gpt_lld_config_fields                                               \
+  /* CTLR2 register initialization data, for example the trigger output     \
+     selection of the MMS field.*/                                          \
   uint32_t                  ctlr2;                                          \
+  /* DMAINTENR register initialization data, only the DMA request bits are  \
+     used. The interrupt bits belong to the driver.*/                       \
   uint32_t                  dmaintenr
 
 #define gpt_lld_driver_fields                                               \
+  /* Clock of the timer counter, before the prescaler.*/                    \
   uint32_t                  clock;                                          \
+  /* Pointer to the timer registers block.*/                                \
   ch32_tim_t               *tim;                                            \
+  /* Longest interval of the timer, in ticks.*/                             \
   gptcnt_t                  maxinterval
 
 /*===========================================================================*/
