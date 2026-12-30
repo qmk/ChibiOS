@@ -27,6 +27,7 @@ else
 endif
 
 # Drivers compatible with the platform.
+include $(CHIBIOS)/os/xhal/ports/WCH/LLD/GPIOv1/driver.mk
 
 # Shared variables
 ALLCSRC += $(PLATFORMSRC)

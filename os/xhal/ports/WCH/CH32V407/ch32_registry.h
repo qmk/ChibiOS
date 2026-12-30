@@ -44,12 +44,14 @@
 #endif
 
 /* GPIO attributes. The ports exist on all the packages, the number of pads
-   bonded out depends on the package.*/
+   bonded out depends on the package. There is no alternate function selector
+   per pad, the AFIO block remaps whole peripherals.*/
 #define CH32_HAS_GPIOA                      TRUE
 #define CH32_HAS_GPIOB                      TRUE
 #define CH32_HAS_GPIOC                      TRUE
 #define CH32_HAS_GPIOD                      TRUE
 #define CH32_HAS_GPIOE                      TRUE
+#define CH32_GPIO_HAS_AFR                   FALSE
 
 /* USART attributes. USART1 is on the PB2 bus, all the others on PB1. The
    CH32V407KEU6 does not have USART4, USART6 and USART10.*/

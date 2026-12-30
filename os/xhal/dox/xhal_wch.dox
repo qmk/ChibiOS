@@ -255,13 +255,16 @@
  * | Driver | What board code must do |
  * |--------|-------------------------|
  * | GPIOv1, V205 | Program AFIO `AFLR` and `AFHR` per pad. USART1 uses AF2 on PA9 and PA10. Set the latch before enabling the driver on a pad. |
+ * | GPIOv1, V407 | Program `AFIO->PCFR1` and `AFIO->PCFR2` before the pads, they move whole peripherals. The board files write them from `VAL_AFIO_PCFR1` and `VAL_AFIO_PCFR2`. Set the latch before enabling the driver on a pad. |
  * | GPIOv2, X035 | Program `AFIO->PCFR1` before the pads. `CFGXR` controls pads 16 to 23. Use `_pal_lld_writecfghr()` with PAL so revision 0 has a valid shadow for pads 8 to 15. Pull-downs exist only on PA0 to PA15 and PC16 to PC17. |
  * | GPIOv3, CH592 | Clear `CH5_PIN_UART0` in `CH5_PIN_ALTERNATE`. Pull PB4 up and set PB7 high before making it an output. PB22 and PB23 map to interrupt bits 8 and 9. |
  * | GPIOv3, CH582 | As on CH592 for UART0. Set `CH5_PIN_INTX`, which maps PB22 and PB23 to interrupt bits 8 and 9. There is no `SET` register, see below. |
  * | GPIOv3, CH572 and CH570 | Clear `CH5_PIN_UART1` in `CH5_PIN_ALTERNATE_H` for TX on PA3 and RX on PA2. Clear bit 2 of `CH5_PIN_ALTERNATE` to enable the digital input of PA2, a set bit turns it off. Pull PA2 up and set PA3 high before making it an output. Port A is the only port. It has 12 pads, PA0 to PA11, and each pad number is its interrupt bit. PA0 and PA1 are the debug pins. |
  * | GPIOv3, CH585 | As on CH592 for UART0. Clear `CH5_PIN_INTX` too, which keeps PB8 and PB9 on interrupt bits 8 and 9. PB16 to PB23 have no events. |
  *
- * GPIOv1 and GPIOv2 lack PAL event support. On GPIOv3 mask event inputs
+ * GPIOv1 has PAL events on the V407 only, GPIOv2 has none. On the V407 pads
+ * with the same number share an EXTI line: disable the event of one before
+ * enabling it on another port. On GPIOv3 mask event inputs
  * out of port writes because their output latches select polarity.
  * Re-enable a masked level event once its source clears. If the both-edge
  * bit reads back clear, the ISR arms the edge opposite the sampled input.
