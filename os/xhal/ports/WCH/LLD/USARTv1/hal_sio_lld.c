@@ -237,6 +237,64 @@ static inline sioevents_t usart_statr2evt(uint32_t statr) {
 }
 
 /**
+ * @brief   Records awaited events taken before their interrupt was served.
+ * @details An idle flag cleared by a data read or taken by a status clear, or
+ *          a transmission end whose source has been masked, has no interrupt
+ *          left to wake its waiter: the USART vector is pended and the handler
+ *          wakes the waiter from this record. An event the handler has served
+ *          already has no waiter anymore and is not recorded.
+ * @note    A data write clears the transmission complete flag too and is not
+ *          recorded: the wait then lasts until the new transmission ends.
+ *
+ * @param[in] siop      pointer to the @p SIODriver object
+ * @param[in] events    events taken from the status register
+ */
+static inline void usart_save_wakeups(SIODriver *siop, sioevents_t events) {
+
+#if SIO_USE_SYNCHRONIZATION == TRUE
+  sioevents_t awaited = (sioevents_t)0;
+
+  if (siop->sync_rxidle != NULL) {
+    awaited |= SIO_EV_RX_IDLE;
+  }
+  if (siop->sync_txend != NULL) {
+    awaited |= SIO_EV_TX_END;
+  }
+  awaited &= events;
+  if (awaited != 0U) {
+    siop->wakeups |= awaited;
+    pficSetPending(siop->irq);
+  }
+#else
+  (void)siop;
+  (void)events;
+#endif
+}
+
+#if (SIO_USE_SYNCHRONIZATION == TRUE) || defined(__DOXYGEN__)
+/**
+ * @brief   Wakes the waiters of the recorded events.
+ *
+ * @param[in] siop      pointer to the @p SIODriver object
+ */
+static void usart_serve_wakeups(SIODriver *siop) {
+  sioevents_t wakeups;
+
+  chSysLockFromISR();
+  wakeups = siop->wakeups;
+  siop->wakeups = (sioevents_t)0;
+  chSysUnlockFromISR();
+
+  if ((wakeups & SIO_EV_RX_IDLE) != 0U) {
+    __sio_wakeup_rxidle(siop);
+  }
+  if ((wakeups & SIO_EV_TX_END) != 0U) {
+    __sio_wakeup_txend(siop);
+  }
+}
+#endif
+
+/**
  * @brief   Reads the status register, moving into the latch the flags that
  *          only a data register read can clear.
  * @details Nothing is moved unless one of the requested events is pending
@@ -265,6 +323,7 @@ static uint32_t usart_sync_status(SIODriver *siop, sioevents_t events) {
   flags = statr & USART_STATR_READ_CLEARED;
   if ((usart_statr2latched(flags) & events) != 0U) {
     siop->latched |= usart_statr2latched(flags);
+    usart_save_wakeups(siop, usart_statr2latched(flags));
     if (((raw & (USART_STATR_RXNE | USART_STATR_PE)) != 0U) ||
         ((flags & SIO_LLD_STATR_RX_ERRORS) == 0U)) {
       /* There is a frame, or there is going to be one (the parity error
@@ -289,6 +348,10 @@ static uint32_t usart_sync_status(SIODriver *siop, sioevents_t events) {
  * @details The read sequence clears the error and idle flags, those not
  *          yet taken go in the latch. The flags that were set are no more,
  *          whatever is found set from now on is a new event.
+ * @note    An idle flag raised between the two reads is cleared without having
+ *          been seen, as measured on a CH32V205, and that idle time is not
+ *          reported. The peripheral offers no way to close that window, which
+ *          is a few clock cycles wide unless an interrupt comes in between.
  *
  * @param[in] siop      pointer to the @p SIODriver object
  * @return              The received frame.
@@ -296,10 +359,15 @@ static uint32_t usart_sync_status(SIODriver *siop, sioevents_t events) {
 static inline uint32_t usart_get_frame(SIODriver *siop) {
   USART_TypeDef *u = siop->usart;
   uint32_t statr, datar;
+  sioevents_t flags;
 
   statr = u->STATR;
   datar = u->DATAR;
-  siop->latched   |= usart_statr2latched(statr & ~siop->taken);
+  flags = usart_statr2latched(statr & ~siop->taken);
+  siop->latched   |= flags;
+  if ((flags & SIO_EV_RX_IDLE) != 0U) {
+    usart_save_wakeups(siop, SIO_EV_RX_IDLE);
+  }
   siop->taken      = 0U;
   siop->delivered &= ~(USART_STATR_RXNE | USART_STATR_READ_CLEARED);
 
@@ -348,51 +416,61 @@ void sio_lld_init(void) {
   sioObjectInit(&SIOD1);
   SIOD1.usart       = USART1;
   SIOD1.clock       = CH32_USART1_CLOCK;
+  SIOD1.irq         = CH32_USART1_NUMBER;
 #endif
 #if CH32_SIO_USE_USART2 == TRUE
   sioObjectInit(&SIOD2);
   SIOD2.usart       = USART2;
   SIOD2.clock       = CH32_USART2_CLOCK;
+  SIOD2.irq         = CH32_USART2_NUMBER;
 #endif
 #if CH32_SIO_USE_USART3 == TRUE
   sioObjectInit(&SIOD3);
   SIOD3.usart       = USART3;
   SIOD3.clock       = CH32_USART3_CLOCK;
+  SIOD3.irq         = CH32_USART3_NUMBER;
 #endif
 #if CH32_SIO_USE_USART4 == TRUE
   sioObjectInit(&SIOD4);
   SIOD4.usart       = USART4;
   SIOD4.clock       = CH32_USART4_CLOCK;
+  SIOD4.irq         = CH32_USART4_NUMBER;
 #endif
 #if CH32_SIO_USE_USART5 == TRUE
   sioObjectInit(&SIOD5);
   SIOD5.usart       = USART5;
   SIOD5.clock       = CH32_USART5_CLOCK;
+  SIOD5.irq         = CH32_USART5_NUMBER;
 #endif
 #if CH32_SIO_USE_USART6 == TRUE
   sioObjectInit(&SIOD6);
   SIOD6.usart       = USART6;
   SIOD6.clock       = CH32_USART6_CLOCK;
+  SIOD6.irq         = CH32_USART6_NUMBER;
 #endif
 #if CH32_SIO_USE_USART7 == TRUE
   sioObjectInit(&SIOD7);
   SIOD7.usart       = USART7;
   SIOD7.clock       = CH32_USART7_CLOCK;
+  SIOD7.irq         = CH32_USART7_NUMBER;
 #endif
 #if CH32_SIO_USE_USART8 == TRUE
   sioObjectInit(&SIOD8);
   SIOD8.usart       = USART8;
   SIOD8.clock       = CH32_USART8_CLOCK;
+  SIOD8.irq         = CH32_USART8_NUMBER;
 #endif
 #if CH32_SIO_USE_USART9 == TRUE
   sioObjectInit(&SIOD9);
   SIOD9.usart       = USART9;
   SIOD9.clock       = CH32_USART9_CLOCK;
+  SIOD9.irq         = CH32_USART9_NUMBER;
 #endif
 #if CH32_SIO_USE_USART10 == TRUE
   sioObjectInit(&SIOD10);
   SIOD10.usart      = USART10;
   SIOD10.clock      = CH32_USART10_CLOCK;
+  SIOD10.irq        = CH32_USART10_NUMBER;
 #endif
 }
 
@@ -473,6 +551,9 @@ msg_t sio_lld_start(SIODriver *siop) {
   else {
     chDbgAssert(false, "invalid SIO instance");
   }
+
+  /* The waiters of the previous session are gone.*/
+  siop->wakeups = (sioevents_t)0;
 
   /* Configures the peripheral.*/
   if (config == NULL) {
@@ -773,6 +854,7 @@ sioevents_t sio_lld_get_and_clear_events(SIODriver *siop, sioevents_t events) {
   if ((pending & SIO_EV_TX_END) != 0U) {
     siop->txend_acked   = true;
     siop->usart->CTLR1 &= ~USART_CTLR1_TCIE;
+    usart_save_wakeups(siop, SIO_EV_TX_END);
   }
   if ((pending & SIO_EV_RX_BREAK) != 0U) {
     siop->usart->STATR = ~USART_STATR_LBD;
@@ -1086,8 +1168,11 @@ void sio_lld_serve_interrupt(SIODriver *siop) {
            An idle flag notified in this same pass is kept: with the
            interrupt served late the two flags cannot be ordered, and
            taking it would leave the waiter just woken with nothing to
-           find. At worst an idle time is reported once too often.*/
-        siop->latched &= ~SIO_EV_RX_IDLE;
+           find. The same for one still to be notified from the record. At
+           worst an idle time is reported once too often.*/
+        if ((siop->wakeups & SIO_EV_RX_IDLE) == 0U) {
+          siop->latched &= ~SIO_EV_RX_IDLE;
+        }
         if (((rawstatr & USART_STATR_IDLE) != 0U) &&
             ((statr & USART_STATR_IDLE) == 0U)) {
           siop->taken |= USART_STATR_IDLE;
@@ -1128,6 +1213,14 @@ void sio_lld_serve_interrupt(SIODriver *siop) {
       __sio_wakeup_txend(siop);
     }
   }
+
+#if SIO_USE_SYNCHRONIZATION == TRUE
+  /* Events taken by a data read or by a status clear before getting here.
+     This comes after the errors: they have woken the RX waiters already.*/
+  if (siop->wakeups != 0U) {
+    usart_serve_wakeups(siop);
+  }
+#endif
 
   /* Updating control registers, some sources could have been disabled.*/
   u->CTLR1 = ctlr1;

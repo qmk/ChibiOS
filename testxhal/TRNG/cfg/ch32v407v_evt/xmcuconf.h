@@ -75,6 +75,7 @@
 #define CH32_IRQ_TIM7_PRIORITY              6
 #define CH32_IRQ_TIM8_UP_PRIORITY           6
 #define CH32_IRQ_TIM8_CC_PRIORITY           6
+#define CH32_IRQ_CAN1_PRIORITY              6
 #define CH32_IRQ_ETH_PRIORITY               6
 #define CH32_IRQ_USART1_PRIORITY            6
 #define CH32_IRQ_USART2_PRIORITY            6
@@ -86,6 +87,13 @@
 #define CH32_IRQ_USART8_PRIORITY            6
 #define CH32_IRQ_USART9_PRIORITY            6
 #define CH32_IRQ_USART10_PRIORITY           6
+#define CH32_IRQ_USBHS_PRIORITY             5
+
+/*
+ * CAN driver system settings.
+ */
+#define CH32_CAN_REPORT_ALL_ERRORS          FALSE
+#define CH32_CAN_USE_CAN1                   FALSE
 
 /*
  * ETH driver system settings.
@@ -132,6 +140,15 @@
  * TRNG driver system settings.
  */
 #define CH32_TRNG_USE_RNG1                  TRUE
+
+/*
+ * USB driver system settings.
+ */
+#define CH32_USB_USE_USBHS                  FALSE
+#define CH32_USB_USBHS_HIGH_SPEED           FALSE
+#define CH32_USB_USBHS_BUFFERS_SIZE         1536U
+#define CH32_USB_USBHS_SOF_INTERRUPT        TRUE
+#define CH32_USB_USBHS_NAK_STATISTICS       FALSE
 
 /*
  * WDG driver system settings.

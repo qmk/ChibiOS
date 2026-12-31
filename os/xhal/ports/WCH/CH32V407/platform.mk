@@ -27,6 +27,7 @@ else
 endif
 
 # Drivers compatible with the platform.
+include $(CHIBIOS)/os/xhal/ports/WCH/LLD/CANv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/DMAv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/ETHv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/GPIOv1/driver.mk
@@ -34,6 +35,7 @@ include $(CHIBIOS)/os/xhal/ports/WCH/LLD/IWDGv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/RNGv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/TIMv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/USARTv1/driver.mk
+include $(CHIBIOS)/os/xhal/ports/WCH/LLD/USBHSv2/driver.mk
 
 # Shared variables
 ALLCSRC += $(PLATFORMSRC)

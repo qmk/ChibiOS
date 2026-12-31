@@ -55,6 +55,12 @@
 #define CH32_HAS_USART9                     FALSE
 #define CH32_HAS_USART10                    FALSE
 
+/* DMA attributes. There is no request multiplexer, each peripheral request is
+   wired to one channel, all the requests of a channel are in OR.*/
+#define CH32_DMA_HAS_EXTEM                  FALSE
+#define CH32_DMA1_NUM_CHANNELS              8
+#define CH32_DMA2_NUM_CHANNELS              0
+
 /* USB attributes. The full speed controller, device mode, on PC16 (D-)
    and PC17 (D+), reference manual chapter 18. WCH_USBFS_CH5 selects the
    CH5 variant of the USBFSv2 driver.*/

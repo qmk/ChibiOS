@@ -228,7 +228,7 @@ static volatile uint32_t rp_clock_switching[2];
  * @brief   M0_RCMD of the bootrom's read, with a mode byte that keeps the
  *          flash out of continuous read.
  * @details Zero until @p rp_qmi_init() has put the flash in continuous
- *          read, or tried to.
+ *          read, tried to, or found it there.
  */
 static uint32_t rp_qmi_rcmd_normal;
 
@@ -1154,7 +1154,8 @@ bool hal_lld_clock_switch_mode(const halclkcfg_t *ccp) {
  *          read sample delay from @p RP_QMI_CLKDIV and @p RP_QMI_RXDELAY,
  *          the chip select high time from @p RP_QMI_MIN_DESELECT_NS and,
  *          with @p RP_QMI_USE_CONTINUOUS_READ, puts the flash in
- *          continuous read if the bootrom's read format allows it.
+ *          continuous read if the bootrom's read format allows it. A flash
+ *          left in continuous read by a previous image is kept in it.
  * @note    Called by @p hal_lld_init() before core 1 starts, interrupts
  *          are still masked there.
  *
@@ -1181,9 +1182,15 @@ void rp_qmi_init(void) {
 #endif
 
 #if RP_QMI_USE_CONTINUOUS_READ == TRUE
-  if (((QMI->M0_RFMT & QMI_RFMT_PREFIX_LEN) != 0U) &&
-      ((QMI->M0_RFMT & QMI_RFMT_SUFFIX_LEN_Msk) ==
-       QMI_RFMT_SUFFIX_LEN(QMI_RFMT_SUFFIX_LEN_8))) {
+  if ((QMI->M0_RFMT & QMI_RFMT_PREFIX_LEN) == 0U) {
+    /* An image started without a reset finds the flash still in continuous
+       read. M0_RCMD holds the command, a mode byte of zero ends continuous
+       read. Both are needed to restore the reads after direct access.*/
+    rp_qmi_rcmd_normal = QMI->M0_RCMD & ~QMI_RCMD_SUFFIX_Msk;
+    rp_qmi_continuous = true;
+  }
+  else if ((QMI->M0_RFMT & QMI_RFMT_SUFFIX_LEN_Msk) ==
+           QMI_RFMT_SUFFIX_LEN(QMI_RFMT_SUFFIX_LEN_8)) {
     rp_qmi_rcmd_normal = QMI->M0_RCMD;
     rp_qmi_continuous = rp_qmi_enter_continuous();
   }
@@ -1207,7 +1214,7 @@ void rp_qmi_init(void) {
  */
 RAMFUNC void rp_qmi_restore_read(uint32_t rfmt, uint32_t rcmd) {
 
-  /* A format with the command, or one this driver did not set up, goes
+  /* A format with the command, or one whose command is not known, goes
      back as it was.*/
   if (((rfmt & QMI_RFMT_PREFIX_LEN) != 0U) || (rp_qmi_rcmd_normal == 0U)) {
     QMI->M0_RFMT = rfmt;

@@ -179,20 +179,6 @@
 #endif
 
 /**
- * @brief   Enables the use of the WFI instruction in the idle thread loop.
- * @note    Named CORTEX_ENABLE_WFI_IDLE for consistency with the other
- *          Cortex-M ports. The former name PORT_ENABLE_WFI_IDLE is still
- *          accepted when CORTEX_ENABLE_WFI_IDLE is not defined.
- */
-#if !defined(CORTEX_ENABLE_WFI_IDLE)
-#if defined(PORT_ENABLE_WFI_IDLE)
-#define CORTEX_ENABLE_WFI_IDLE          PORT_ENABLE_WFI_IDLE
-#else
-#define CORTEX_ENABLE_WFI_IDLE          FALSE
-#endif
-#endif
-
-/**
  * @brief   Number of upper priority levels reserved as fast interrupts.
  * @note    The default reserves no priority levels for fast interrupts.
  */
@@ -226,6 +212,12 @@
  *          - 3: Uses short exception context when possible and also omits
  *               saving s16-s31 when it is not needed (FPU_FPCCR_ASPEN,
  *               FPU_FPCCR_LSPEN enabled and extra SW checks).
+ * @note    With values 2 and 3 the first FPU instruction gives a thread an
+ *          FPU context, which it then keeps. The compiler can also use
+ *          FPU registers in integer code, for example for copying 64 bits
+ *          constants. Applications not using the FPU should be built with
+ *          USE_FPU=no in the makefile, this leaves out the FPU compiler
+ *          options and also sets CORTEX_USE_FPU to FALSE.
  */
 #if !defined(PORT_USE_FPU_FAST_SWITCHING) || defined(__DOXYGEN__)
 #define PORT_USE_FPU_FAST_SWITCHING     3
@@ -559,6 +551,21 @@
 #endif
 #else /* CH_CFG_SMP_MODE != TRUE */
 #endif /* CH_CFG_SMP_MODE != TRUE */
+
+/**
+ * @brief   Enables the use of the WFI instruction in the idle thread loop.
+ * @note    Named CORTEX_ENABLE_WFI_IDLE for consistency with the other
+ *          Cortex-M ports. The former name PORT_ENABLE_WFI_IDLE is still
+ *          accepted when CORTEX_ENABLE_WFI_IDLE is not defined.
+ * @note    The SMP support, included above, can have a different default.
+ */
+#if !defined(CORTEX_ENABLE_WFI_IDLE)
+#if defined(PORT_ENABLE_WFI_IDLE)
+#define CORTEX_ENABLE_WFI_IDLE          PORT_ENABLE_WFI_IDLE
+#else
+#define CORTEX_ENABLE_WFI_IDLE          FALSE
+#endif
+#endif
 
 #if (PORT_SWITCHED_REGIONS_NUMBER < 0) || (PORT_SWITCHED_REGIONS_NUMBER > 8)
   #error "invalid PORT_SWITCHED_REGIONS_NUMBER value"

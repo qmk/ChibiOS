@@ -90,11 +90,17 @@ PROJECT = ch
 # vector unit are not used, the port does not save the vector registers.
 MCU  = rv32imc_zba_zbb_zbc_zbs
 
+# Board files, the MCU part is selected by board.h.
+BOARD ?= WCH_CH32V407V_EVT
+ifeq ($(filter $(BOARD),WCH_CH32V407V_EVT MORIATELIERS_CH32V407RE),)
+  $(error Select BOARD=WCH_CH32V407V_EVT or BOARD=MORIATELIERS_CH32V407RE)
+endif
+
 # Imported source files and paths.
 CHIBIOS  := ../../..
 CONFDIR  := ./cfg
-BUILDDIR := ./build
-DEPDIR   := ./.dep
+BUILDDIR := ./$(if $(filter MORIATELIERS%,$(BOARD)),moriateliers_ch32v407re/)build
+DEPDIR   := ./$(if $(filter MORIATELIERS%,$(BOARD)),moriateliers_ch32v407re/).dep
 
 # Licensing files.
 include $(CHIBIOS)/os/license/license.mk
@@ -103,7 +109,7 @@ include $(CHIBIOS)/os/common/startup/RISCV-QINGKE/compilers/GCC/mk/startup_ch32v
 # HAL-OSAL files (optional).
 include $(CHIBIOS)/os/xhal/xhal.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/CH32V407/platform.mk
-include $(CHIBIOS)/os/hal/boards/WCH_CH32V407V_EVT/board.mk
+include $(CHIBIOS)/os/hal/boards/$(BOARD)/board.mk
 # RTOS files (optional).
 include $(CHIBIOS)/os/rt/rt.mk
 include $(CHIBIOS)/os/common/ports/RISCV-QINGKE/compilers/GCC/mk/port.mk

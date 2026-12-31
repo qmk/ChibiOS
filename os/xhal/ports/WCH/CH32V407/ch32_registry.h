@@ -89,7 +89,9 @@
 #define CH32_USART10_CLOCK                  CH32_PCLK1
 
 /* DMA attributes. There is no request multiplexer, each peripheral request is
-   wired to one channel, all the requests of a channel are in OR.*/
+   wired to one channel, all the requests of a channel are in OR. The channels
+   from 8 on are extended channels, with their own flags registers.*/
+#define CH32_DMA_HAS_EXTEM                  TRUE
 #define CH32_DMA1_NUM_CHANNELS              13
 #define CH32_DMA2_NUM_CHANNELS              11
 
@@ -179,9 +181,12 @@
 #define CH32_HAS_DAC1_CH2                   TRUE
 #define CH32_DAC1_CH2_DMA_STREAM            CH32_DMA_STREAM_ID(2, 4)
 
-/* CAN attributes.*/
+/* CAN attributes. The limits of the time segment 2 and of the jump width are in
+   time units, the fields of the register are wider.*/
 #define CH32_HAS_CAN1                       TRUE
 #define CH32_CAN_MAX_FILTERS                14
+#define CH32_CAN_MAX_TS2                    8
+#define CH32_CAN_MAX_SJW                    4
 
 /* RTC attributes. The RTC is a 32 bits counter with one alarm.*/
 #define CH32_HAS_RTC                        TRUE
