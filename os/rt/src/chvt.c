@@ -178,12 +178,12 @@ static void vt_insert_first(virtual_timers_list_t *vtlp,
     /* Trying again with a more relaxed minimum delta.*/
     currdelta += (sysinterval_t)1;
 
-    /* Setting up the alarm on the next deadline.*/
-    port_timer_set_alarm(chTimeAddX(now, currdelta));
-
     /* Current time becomes the new "base" time.*/
     now = newnow;
     delay = currdelta;
+
+    /* Programming and checking the alarm must use the same time base.*/
+    port_timer_set_alarm(chTimeAddX(now, delay));
   }
 
 #if !defined(CH_VT_RFCU_DISABLED)
