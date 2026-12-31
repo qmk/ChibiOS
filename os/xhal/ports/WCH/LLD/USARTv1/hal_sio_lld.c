@@ -123,6 +123,20 @@ SIODriver SIOD7;
 SIODriver SIOD8;
 #endif
 
+/**
+ * @brief   USART9 SIO driver identifier.
+ */
+#if (CH32_SIO_USE_USART9 == TRUE) || defined(__DOXYGEN__)
+SIODriver SIOD9;
+#endif
+
+/**
+ * @brief   USART10 SIO driver identifier.
+ */
+#if (CH32_SIO_USE_USART10 == TRUE) || defined(__DOXYGEN__)
+SIODriver SIOD10;
+#endif
+
 /*===========================================================================*/
 /* Driver local variables and types.                                         */
 /*===========================================================================*/
@@ -370,6 +384,16 @@ void sio_lld_init(void) {
   SIOD8.usart       = USART8;
   SIOD8.clock       = CH32_USART8_CLOCK;
 #endif
+#if CH32_SIO_USE_USART9 == TRUE
+  sioObjectInit(&SIOD9);
+  SIOD9.usart       = USART9;
+  SIOD9.clock       = CH32_USART9_CLOCK;
+#endif
+#if CH32_SIO_USE_USART10 == TRUE
+  sioObjectInit(&SIOD10);
+  SIOD10.usart      = USART10;
+  SIOD10.clock      = CH32_USART10_CLOCK;
+#endif
 }
 
 /**
@@ -432,6 +456,18 @@ msg_t sio_lld_start(SIODriver *siop) {
   else if (&SIOD8 == siop) {
     rccEnableUSART8(true);
     rccResetUSART8();
+  }
+#endif
+#if CH32_SIO_USE_USART9 == TRUE
+  else if (&SIOD9 == siop) {
+    rccEnableUSART9(true);
+    rccResetUSART9();
+  }
+#endif
+#if CH32_SIO_USE_USART10 == TRUE
+  else if (&SIOD10 == siop) {
+    rccEnableUSART10(true);
+    rccResetUSART10();
   }
 #endif
   else {
@@ -509,6 +545,18 @@ void sio_lld_stop(SIODriver *siop) {
   else if (&SIOD8 == siop) {
     rccResetUSART8();
     rccDisableUSART8();
+  }
+#endif
+#if CH32_SIO_USE_USART9 == TRUE
+  else if (&SIOD9 == siop) {
+    rccResetUSART9();
+    rccDisableUSART9();
+  }
+#endif
+#if CH32_SIO_USE_USART10 == TRUE
+  else if (&SIOD10 == siop) {
+    rccResetUSART10();
+    rccDisableUSART10();
   }
 #endif
   else {
