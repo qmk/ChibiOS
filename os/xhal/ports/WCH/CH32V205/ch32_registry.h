@@ -63,6 +63,39 @@
 #define CH32_HAS_USART9                     FALSE
 #define CH32_HAS_USART10                    FALSE
 
+/* TIM attributes. TIM1 is on the PB2 bus, all the others on PB1. The counter
+   of TIM4 has 32 bits.*/
+#define CH32_TIM_MAX_CHANNELS               4
+
+#define CH32_HAS_TIM1                       TRUE
+#define CH32_TIM1_CLOCK                     CH32_TIMCLK2
+#define CH32_TIM1_IS_32BITS                 FALSE
+#define CH32_TIM1_HAS_BDTR                  TRUE
+#define CH32_TIM1_CHANNELS                  4
+
+#define CH32_HAS_TIM2                       TRUE
+#define CH32_TIM2_CLOCK                     CH32_TIMCLK1
+#define CH32_TIM2_IS_32BITS                 FALSE
+#define CH32_TIM2_HAS_BDTR                  FALSE
+#define CH32_TIM2_CHANNELS                  4
+
+#define CH32_HAS_TIM3                       TRUE
+#define CH32_TIM3_CLOCK                     CH32_TIMCLK1
+#define CH32_TIM3_IS_32BITS                 FALSE
+#define CH32_TIM3_HAS_BDTR                  FALSE
+#define CH32_TIM3_CHANNELS                  4
+
+#define CH32_HAS_TIM4                       TRUE
+#define CH32_TIM4_CLOCK                     CH32_TIMCLK1
+#define CH32_TIM4_IS_32BITS                 TRUE
+#define CH32_TIM4_HAS_BDTR                  FALSE
+#define CH32_TIM4_CHANNELS                  4
+
+#define CH32_HAS_TIM5                       FALSE
+#define CH32_HAS_TIM6                       FALSE
+#define CH32_HAS_TIM7                       FALSE
+#define CH32_HAS_TIM8                       FALSE
+
 /* DMA attributes. There is no request multiplexer, each peripheral request is
    wired to one channel, all the requests of a channel are in OR. Some
    requests can be moved to another channel in the EXTEND_CTR1 register.*/

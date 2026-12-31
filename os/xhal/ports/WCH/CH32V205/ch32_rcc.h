@@ -239,6 +239,103 @@
 /** @} */
 
 /**
+ * @name    TIM peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the TIM1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableTIM1(lp) rccEnablePB2(RCC_PB2PCENR_TIM1EN, lp)
+
+/**
+ * @brief   Disables the TIM1 clock.
+ *
+ * @api
+ */
+#define rccDisableTIM1() rccDisablePB2(RCC_PB2PCENR_TIM1EN)
+
+/**
+ * @brief   Resets the TIM1 peripheral.
+ *
+ * @api
+ */
+#define rccResetTIM1() rccResetPB2(RCC_PB2PRSTR_TIM1RST)
+
+/**
+ * @brief   Enables the TIM2 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableTIM2(lp) rccEnablePB1(RCC_PB1PCENR_TIM2EN, lp)
+
+/**
+ * @brief   Disables the TIM2 clock.
+ *
+ * @api
+ */
+#define rccDisableTIM2() rccDisablePB1(RCC_PB1PCENR_TIM2EN)
+
+/**
+ * @brief   Resets the TIM2 peripheral.
+ *
+ * @api
+ */
+#define rccResetTIM2() rccResetPB1(RCC_PB1PRSTR_TIM2RST)
+
+/**
+ * @brief   Enables the TIM3 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableTIM3(lp) rccEnablePB1(RCC_PB1PCENR_TIM3EN, lp)
+
+/**
+ * @brief   Disables the TIM3 clock.
+ *
+ * @api
+ */
+#define rccDisableTIM3() rccDisablePB1(RCC_PB1PCENR_TIM3EN)
+
+/**
+ * @brief   Resets the TIM3 peripheral.
+ *
+ * @api
+ */
+#define rccResetTIM3() rccResetPB1(RCC_PB1PRSTR_TIM3RST)
+
+/**
+ * @brief   Enables the TIM4 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableTIM4(lp) rccEnablePB1(RCC_PB1PCENR_TIM4EN, lp)
+
+/**
+ * @brief   Disables the TIM4 clock.
+ *
+ * @api
+ */
+#define rccDisableTIM4() rccDisablePB1(RCC_PB1PCENR_TIM4EN)
+
+/**
+ * @brief   Resets the TIM4 peripheral.
+ *
+ * @api
+ */
+#define rccResetTIM4() rccResetPB1(RCC_PB1PRSTR_TIM4RST)
+/** @} */
+
+/**
  * @name    USART peripherals specific RCC operations
  * @{
  */
