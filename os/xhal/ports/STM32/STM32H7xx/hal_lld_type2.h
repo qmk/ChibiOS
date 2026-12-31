@@ -2697,26 +2697,26 @@
  */
 #define STM32_I2C5CLK               STM32_PCLK1
 
-#elif STM32_I2C123SEL == STM32_I2C123SEL_PLL3_R_CK
+#elif STM32_I2C1235SEL == STM32_I2C1235SEL_PLL3_R_CK
 #define STM32_I2C1CLK               STM32_PLL3_R_CK
 #define STM32_I2C2CLK               STM32_PLL3_R_CK
-#define STM32_I2C2CLK               STM32_PLL3_R_CK
+#define STM32_I2C3CLK               STM32_PLL3_R_CK
 #define STM32_I2C5CLK               STM32_PLL3_R_CK
 
-#elif STM32_I2C123SEL == STM32_I2C123SEL_HSI_KER_CK
+#elif STM32_I2C1235SEL == STM32_I2C1235SEL_HSI_KER_CK
 #define STM32_I2C1CLK               STM32_HSI_CK
 #define STM32_I2C2CLK               STM32_HSI_CK
-#define STM32_I2C2CLK               STM32_HSI_CK
+#define STM32_I2C3CLK               STM32_HSI_CK
 #define STM32_I2C5CLK               STM32_HSI_CK
 
-#elif STM32_I2C123SEL == STM32_I2C123SEL_CSI_KER_CK
+#elif STM32_I2C1235SEL == STM32_I2C1235SEL_CSI_KER_CK
 #define STM32_I2C1CLK               STM32_CSI_CK
 #define STM32_I2C2CLK               STM32_CSI_CK
-#define STM32_I2C2CLK               STM32_CSI_CK
+#define STM32_I2C3CLK               STM32_CSI_CK
 #define STM32_I2C5CLK               STM32_CSI_CK
 
 #else
-#error "invalid source selected for STM32_I2C123SEL clock"
+#error "invalid source selected for STM32_I2C1235SEL clock"
 #endif
 
 #if (STM32_I2C4SEL == STM32_I2C4SEL_PCLK4) || defined(__DOXYGEN__)
