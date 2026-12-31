@@ -278,7 +278,7 @@
  * | GPIOv2, X035 | Program `AFIO->PCFR1` before the pads. `CFGXR` controls pads 16 to 23. Use `_pal_lld_writecfghr()` with PAL so revision 0 has a valid shadow for pads 8 to 15. Pull-downs exist only on PA0 to PA15 and PC16 to PC17. |
  * | GPIOv3, CH592 | Clear `CH5_PIN_UART0` in `CH5_PIN_ALTERNATE`. Pull PB4 up and set PB7 high before making it an output. PB22 and PB23 map to interrupt bits 8 and 9. |
  * | GPIOv3, CH582 | As on CH592 for UART0. Set `CH5_PIN_INTX`, which maps PB22 and PB23 to interrupt bits 8 and 9. There is no `SET` register, see below. |
- * | GPIOv3, CH572 and CH570 | Clear `CH5_PIN_UART1` in `CH5_PIN_ALTERNATE_H` for TX on PA3 and RX on PA2. Clear bit 2 of `CH5_PIN_ALTERNATE` to enable the digital input of PA2, a set bit turns it off. Pull PA2 up and set PA3 high before making it an output. Port A is the only port. It has 12 pads, PA0 to PA11, and each pad number is its interrupt bit. PA0 and PA1 are the debug pins. |
+ * | GPIOv3, CH572 and CH570 | Clear `CH5_PIN_UART1` in `CH5_PIN_ALTERNATE_H` for TX on PA3 and RX on PA2. Clear bit 2 of `CH5_PIN_ALTERNATE` to enable the digital input of PA2, a set bit turns it off. Pull PA2 up and set PA3 high before making it an output. Port A is the only port. It has 12 pads, PA0 to PA11, and each pad number is its interrupt bit. PA0 and PA1 are the debug pins and the USB data lines. |
  * | GPIOv3, CH585 | As on CH592 for UART0. Clear `CH5_PIN_INTX` too, which keeps PB8 and PB9 on interrupt bits 8 and 9. PB16 to PB23 have no events. |
  *
  * GPIOv1 has PAL events on the V407 only, GPIOv2 has none. On the V407 pads
@@ -374,10 +374,10 @@
  * IN data and retries if busy. Preserve that check when changing the copy
  * path. Neither driver supports isochronous endpoints.
  *
- * On X035 and CH592F `usbWakeupHost()` only starts a remote wakeup and
- * returns. A virtual timer waits for the bus idle time, then drives and
- * releases the resume signal. The wakeup event follows when the host has
- * answered. `CH32_USB_USBFS_WAKEUP_DURATION` or
+ * On X035, CH592F, CH572D and CH570D `usbWakeupHost()` only starts a
+ * remote wakeup and returns. A virtual timer waits for the bus idle time,
+ * then drives and releases the resume signal. The wakeup event follows
+ * when the host has answered. `CH32_USB_USBFS_WAKEUP_DURATION` or
  * `CH5_USB_USBFS_WAKEUP_DURATION`, rounded up to whole system ticks, must
  * come to 2 to 14 ms or the build stops. Keep the latency of timer
  * callbacks below 1 ms so that the signal ends within the 15 ms that USB
@@ -409,20 +409,36 @@
  *   GPIO configuration. The endpoint budget follows the X035 rules and
  *   `CH5_USB_USBFS_BUFFERS_SIZE` is 64 bytes in this demo, all of it
  *   taken by EP1 IN. SOF notifications again come from a virtual timer.
+ * - **CH572D HID1K** also builds for the CH570D with `CHIP=CH570D`. It uses
+ *   the same driver on PA1 (D+) and PA0 (D-), which are the debug pins
+ *   SWCLK and SWDIO. `drvStart()` turns the debug interface off. While the
+ *   interface is on it pulls D- up. A host sees a low-speed device then,
+ *   and the port of some hosts hangs until the cable is unplugged. Before
+ *   they start USB, the demo and the CDC test give a probe three seconds to
+ *   halt the chip, and look for a host every 50 ms. As soon as they find
+ *   one they turn the interface off and go on. Do the same in an
+ *   application, and never connect the probe's debug lines and a USB host
+ *   together. Stopping USB leaves both pads floating and the debug
+ *   interface off: a probe needs a reset, or the application has to set
+ *   `CH5_PIN_DEBUG_EN` in `CH5_PIN_ALTERNATE`, with no USB cable attached.
+ *   Set `CH5_SYSCLK` to 60 or 100 MHz. The endpoint budget is that of the
+ *   CH592F.
  *
  * For a USB serial console, build one of the CDC tests below and look for
  * `XHAL USB CDC test` on the host serial port. All run at full speed.
  * In `source/usbcfg.c`, EP1 carries 64-byte packets in each direction
  * and EP2 IN carries 8-byte notifications. The V205 allocates 64 + 64 + 8
- * = 136 bytes. X035 and CH592F allocate three fixed 64-byte buffers, or
- * 192 bytes. The board-specific `portab.c` files check these budgets at
- * build time. The CH592F one also requires `CH5_USB_USBFS_SOF_NOTIFY`,
- * because the serial driver flushes short replies from that notification.
+ * = 136 bytes. X035, CH592F, CH572D and CH570D allocate three fixed
+ * 64-byte buffers, or 192 bytes. The board-specific `portab.c` files check
+ * these budgets at build time. The CH592F and CH572D ones also require
+ * `CH5_USB_USBFS_SOF_NOTIFY`, because the serial driver flushes short
+ * replies from that notification.
  *
  * @code{.sh}
  * make -C testxhal/USB_CDC -f make/ch32v205r_evt.make
  * make -C testxhal/USB_CDC -f make/ch32x035f8u6.make
  * make -C testxhal/USB_CDC -f make/weact_ch592f.make
+ * make -C testxhal/USB_CDC -f make/generic_ch572d.make CHIP=CH570D
  * @endcode
  *
  * @section wch_v407_drivers CH32V407 peripheral drivers
@@ -464,7 +480,7 @@
  * | [CH32V205 reference manual](https://github.com/ch32-riscv-ug/CH32V205) | Clocks 3, PFIC 9, GPIO 10, USART 17, USBHS 22 |
  * | [CH32V407 reference manual](https://github.com/ch32-riscv-ug/CH32V407) | Clocks 3, PFIC 9, GPIO 10, flash 32 |
  * | [CH32X035 reference manual](https://github.com/openwch/ch32x035) | Clocks 3, PFIC 7, GPIO 8, USART 14, USBFS 18 |
- * | [CH592](https://github.com/openwch/ch592) and [CH572/CH570](https://github.com/openwch/ch570) datasheets | Interrupts 3, safe access 4.2, GPIO 7, UART 9, USBFS 17 (CH592) |
+ * | [CH592](https://github.com/openwch/ch592) and [CH572/CH570](https://github.com/openwch/ch570) datasheets | Interrupts 3, safe access 4.2, GPIO 7, UART 9, USBFS 17 (CH592), 16 (CH572/CH570) |
  * | [CH583/CH582](https://github.com/openwch/ch583) datasheet | Interrupts 3, safe access 4.2, clocks 6, GPIO 7, UART 9 |
  * | [CH585](https://github.com/openwch/ch585) datasheet | Interrupts 3, safe access 4.2, clocks 6, GPIO 7, UART 9 |
  */

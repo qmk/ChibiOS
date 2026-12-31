@@ -18,7 +18,8 @@
  * @file    USBFSv2/wch_usbfs.h
  * @brief   WCH USBFS registers layout header.
  * @details Device mode registers of the full speed USB controller of the
- *          CH32X035 and CH32X033 (chapter 18) and CH592 (chapter 17).
+ *          CH32X035 and CH32X033 (chapter 18), CH592 (chapter 17) and
+ *          CH572 and CH570 (chapter 16).
  *          Endpoints 5 to 7 have their registers in a second bank.
  * @note    This is not the USBFS controller of CH32V20x and CH32V205, whose
  *          endpoint registers are laid out differently.

@@ -44,10 +44,18 @@
    zero keeps all of it in SRAM.*/
 #define CH5_SIO_COMPACT_FROM                ${doc.CH5_SIO_COMPACT_FROM!"60000000U"}
 
+/* USBFS device mode. EP0 and EP4 share a dedicated allocation. Starting
+   USB takes the debug pins, PA0 and PA1.*/
+#define CH5_USB_USE_USBFS                   ${doc.CH5_USB_USE_USBFS!"FALSE"}
+#define CH5_USB_USBFS_SOF_NOTIFY            ${doc.CH5_USB_USBFS_SOF_NOTIFY!"TRUE"}
+#define CH5_USB_USBFS_BUFFERS_SIZE          ${doc.CH5_USB_USBFS_BUFFERS_SIZE!"192U"}
+#define CH5_USB_USBFS_WAKEUP_DURATION       ${doc.CH5_USB_USBFS_WAKEUP_DURATION!"8U"}
+
 #define CH5_BLE_RADIO_USE_RADIO1            ${doc.CH5_BLE_RADIO_USE_RADIO1!"FALSE"}
 #define CH5_BLE_RADIO_USE_LE_2M             ${doc.CH5_BLE_RADIO_USE_LE_2M!"FALSE"}
 
 #define CH5_IRQ_RADIO_PRIORITY              ${doc.CH5_IRQ_RADIO_PRIORITY!"3"}
+#define CH5_IRQ_USBFS_PRIORITY              ${doc.CH5_IRQ_USBFS_PRIORITY!"5"}
 #define CH5_IRQ_UART_PRIORITY               ${doc.CH5_IRQ_UART_PRIORITY!"5"}
 #define CH5_IRQ_GPIO_PRIORITY               ${doc.CH5_IRQ_GPIO_PRIORITY!"6"}
 #define QINGKE_ST_IRQ_PRIORITY              ${doc.QINGKE_ST_IRQ_PRIORITY!"4"}
