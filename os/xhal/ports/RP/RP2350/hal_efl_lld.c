@@ -580,6 +580,17 @@ RAMFUNC static bool rp_flash_exit_xip(hal_efl_driver_c *eflp) {
     rp_flash_cs_force(eflp, true);
   }
 
+#if RP_QMI_USE_CONTINUOUS_READ == FALSE
+  /* A previous image can leave the flash in continuous read and start this
+     one without a reset. The flash is now out of it, so the saved read
+     format needs the command again, with a mode byte that does not enter
+     it.*/
+  if (ok && ((eflp->xip_rfmt & QMI_RFMT_PREFIX_LEN) == 0U)) {
+    eflp->xip_rfmt |= QMI_RFMT_PREFIX_LEN;
+    eflp->xip_rcmd &= ~QMI_RCMD_SUFFIX_Msk;
+  }
+#endif
+
   return ok;
 }
 

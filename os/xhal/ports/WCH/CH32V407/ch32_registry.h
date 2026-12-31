@@ -89,7 +89,9 @@
 #define CH32_USART10_CLOCK                  CH32_PCLK1
 
 /* DMA attributes. There is no request multiplexer, each peripheral request is
-   wired to one channel, all the requests of a channel are in OR.*/
+   wired to one channel, all the requests of a channel are in OR. The channels
+   from 8 on are extended channels, with their own flags registers.*/
+#define CH32_DMA_HAS_EXTEM                  TRUE
 #define CH32_DMA1_NUM_CHANNELS              13
 #define CH32_DMA2_NUM_CHANNELS              11
 

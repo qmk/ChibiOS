@@ -36,6 +36,42 @@
  * @{
  */
 /*
+ * DMA streams.
+ */
+#define CH32_DMA1_CH1_HANDLER               Vector6C
+#define CH32_DMA1_CH1_NUMBER                27U
+#define CH32_DMA1_CH2_HANDLER               Vector70
+#define CH32_DMA1_CH2_NUMBER                28U
+#define CH32_DMA1_CH3_HANDLER               Vector74
+#define CH32_DMA1_CH3_NUMBER                29U
+#define CH32_DMA1_CH4_HANDLER               Vector78
+#define CH32_DMA1_CH4_NUMBER                30U
+#define CH32_DMA1_CH5_HANDLER               Vector7C
+#define CH32_DMA1_CH5_NUMBER                31U
+#define CH32_DMA1_CH6_HANDLER               Vector80
+#define CH32_DMA1_CH6_NUMBER                32U
+#define CH32_DMA1_CH7_HANDLER               Vector84
+#define CH32_DMA1_CH7_NUMBER                33U
+#define CH32_DMA1_CH8_HANDLER               VectorF8
+#define CH32_DMA1_CH8_NUMBER                62U
+#define CH32_DMA2_CH1_HANDLER               Vector134
+#define CH32_DMA2_CH1_NUMBER                77U
+#define CH32_DMA2_CH2_HANDLER               Vector138
+#define CH32_DMA2_CH2_NUMBER                78U
+#define CH32_DMA2_CH3_HANDLER               Vector13C
+#define CH32_DMA2_CH3_NUMBER                79U
+#define CH32_DMA2_CH4_HANDLER               Vector140
+#define CH32_DMA2_CH4_NUMBER                80U
+#define CH32_DMA2_CH5_HANDLER               Vector144
+#define CH32_DMA2_CH5_NUMBER                81U
+#define CH32_DMA2_CH6_HANDLER               Vector148
+#define CH32_DMA2_CH6_NUMBER                82U
+#define CH32_DMA2_CH7_HANDLER               Vector14C
+#define CH32_DMA2_CH7_NUMBER                83U
+#define CH32_DMA2_CH8_HANDLER               Vector150
+#define CH32_DMA2_CH8_NUMBER                84U
+
+/*
  * USART units.
  */
 #define CH32_USART1_HANDLER                 VectorD4

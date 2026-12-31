@@ -31,6 +31,17 @@
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
 
+/**
+ * @brief   Boot flash timing or read options are configured.
+ */
+#if (RP_QMI_USE_CONTINUOUS_READ == TRUE) ||                                 \
+    (RP_QMI_MIN_DESELECT_NS > 0U) || (RP_QMI_CLKDIV > 0U) ||                \
+    (RP_QMI_SET_QUAD_ENABLE == TRUE) || defined(__DOXYGEN__)
+#define RP_QMI_INIT_REQUIRED    TRUE
+#else
+#define RP_QMI_INIT_REQUIRED    FALSE
+#endif
+
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
@@ -49,26 +60,23 @@ uint32_t SystemCoreClock = RP_CLK_SYS_FREQ;
 /* Driver local functions.                                                   */
 /*===========================================================================*/
 
-#if RP_CORE1_START == TRUE
-static void start_core1(void) {
-  extern uint32_t RP_CORE1_STACK_END;
-  extern uint32_t RP_CORE1_VECTORS_TABLE;
-  extern void RP_CORE1_ENTRY_POINT(void);
-  static const uint32_t cmd_sequence[] = {0, 0, 1,
-                             (uint32_t)&RP_CORE1_VECTORS_TABLE,
-                             (uint32_t)&RP_CORE1_STACK_END,
-                             (uint32_t)RP_CORE1_ENTRY_POINT};
-  unsigned seq;
+#if (RP_CORE1_START == TRUE) || (RP_QMI_INIT_REQUIRED == TRUE)
+/**
+ * @brief   Resets core 1 and leaves it waiting in the bootrom.
+ * @pre     Called on core 0.
+ */
+static void stop_core1(void) {
   unsigned n;
 
-  /* Force-reset core1 via PSM before starting the FIFO launch handshake.
+  /* Force-reset core1 via PSM.
    *
    * If core1 survived a preceding soft reset (e.g. a bootloader that uses
    * BX to jump to the application rather than SYSRESETREQ), it may still
    * be executing application code from a previous run.  In that case the
    * ROM FIFO handshake protocol will deadlock: core0 sends the sync
    * sequence but core1 is not in the ROM wait-for-launch loop so it never
-   * echoes back.
+   * echoes back. It may also fetch from flash while the flash timing and
+   * read options are changed.
    *
    * PSM FRCE_OFF holds core1 in reset (powered-off state).  Clearing it
    * releases core1 into the ROM boot-path which immediately enters the
@@ -91,6 +99,23 @@ static void start_core1(void) {
   }
 
   PSM->CLR.FRCE_OFF = PSM_ANY_PROC1;         /* Release, core1 enters ROM. */
+}
+#endif
+
+#if RP_CORE1_START == TRUE
+/**
+ * @brief   Launches core 1.
+ * @pre     Core 1 is waiting in the bootrom, see @p stop_core1().
+ */
+static void start_core1(void) {
+  extern uint32_t RP_CORE1_STACK_END;
+  extern uint32_t RP_CORE1_VECTORS_TABLE;
+  extern void RP_CORE1_ENTRY_POINT(void);
+  static const uint32_t cmd_sequence[] = {0, 0, 1,
+                             (uint32_t)&RP_CORE1_VECTORS_TABLE,
+                             (uint32_t)&RP_CORE1_STACK_END,
+                             (uint32_t)RP_CORE1_ENTRY_POINT};
+  unsigned seq;
 
   /* Starting core 1.*/
   seq = 0;
@@ -150,9 +175,13 @@ void hal_lld_init(void) {
   stBind();
 #endif
 
-#if (RP_QMI_USE_CONTINUOUS_READ == TRUE) ||                                 \
-    (RP_QMI_MIN_DESELECT_NS > 0U) || (RP_QMI_CLKDIV > 0U) ||                \
-    (RP_QMI_SET_QUAD_ENABLE == TRUE)
+#if (RP_CORE1_START == TRUE) || (RP_QMI_INIT_REQUIRED == TRUE)
+  /* Stopping a core 1 left running by a previous image, before the flash
+     options are changed and before it is started again.*/
+  stop_core1();
+#endif
+
+#if RP_QMI_INIT_REQUIRED == TRUE
   /* Boot flash timing and read options, before core 1 can fetch from
      flash.*/
   rp_qmi_init();

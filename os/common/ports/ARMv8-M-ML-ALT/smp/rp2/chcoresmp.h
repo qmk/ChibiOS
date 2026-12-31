@@ -60,6 +60,22 @@
 /*===========================================================================*/
 
 /**
+ * @brief   Enables the use of the WFI instruction in the idle thread loop.
+ * @note    Overrides the default in chcore.h. The idle loop is normally
+ *          fetched from flash, without WFI an idle core keeps generating
+ *          fetches that can contend with the other core for the XIP bus
+ *          ports.
+ * @note    With WFI @p CH_CFG_IDLE_LOOP_HOOK() only runs after the core has
+ *          been woken up. Set this to @p FALSE if the hook must run
+ *          continuously.
+ * @note    The former name @p PORT_ENABLE_WFI_IDLE, if defined, is handled
+ *          in chcore.h.
+ */
+#if !defined(CORTEX_ENABLE_WFI_IDLE) && !defined(PORT_ENABLE_WFI_IDLE)
+#define CORTEX_ENABLE_WFI_IDLE          TRUE
+#endif
+
+/**
  * @brief   Spinlock to be used by the port layer.
  * @details RP2350-E2 permits unrelated SIO writes to release certain
  *          spinlocks on A2, A3, and A4 silicon. The default selects an
@@ -265,7 +281,7 @@ __STATIC_INLINE void port_notify_instance(os_instance_t *oip) {
  */
 __STATIC_INLINE void port_spinlock_take(void) {
 
-  while (SIO->SPINLOCK[PORT_SPINLOCK_NUMBER] == 0U) {
+  while (unlikely(SIO->SPINLOCK[PORT_SPINLOCK_NUMBER] == 0U)) {
     if (port_is_panic_pending()) {
       /* The owner can have halted while holding the lock. Interrupts are
          masked here, therefore the FIFO handler cannot consume the panic
@@ -300,11 +316,18 @@ __STATIC_FORCEINLINE rtcnt_t port_rt_get_counter_value(void) {
 
 /**
  * @brief   Returns a core index.
+ * @note    The compiler is allowed to merge multiple reads into one, the
+ *          value cannot change within a function because threads do not
+ *          migrate between cores.
  * @return              The core identifier from 0 to @p PORT_CORES_NUMBER - 1.
  */
 __STATIC_INLINE core_id_t port_get_core_id(void) {
+  uint32_t id;
 
-  return SIO->CPUID;
+  /* Not volatile, see the note above.*/
+  __asm__ ("ldr %0, [%1]" : "=r" (id) : "r" (&SIO->CPUID));
+
+  return (core_id_t)id;
 }
 
 /*===========================================================================*/

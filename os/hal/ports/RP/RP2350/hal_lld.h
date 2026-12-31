@@ -172,6 +172,10 @@
  * @note    Needs a bootrom read format with an 8-bit mode byte, such as
  *          the EBh quad or BBh dual I/O read; other formats are left
  *          untouched.
+ * @note    Core 1 is reset before the boot flash options are applied, this
+ *          and the other @p RP_QMI_xxx ones, also without
+ *          @p RP_CORE1_START. A previous image that starts this one without
+ *          a reset can have left it running from flash.
  */
 #if !defined(RP_QMI_USE_CONTINUOUS_READ) || defined(__DOXYGEN__)
 #define RP_QMI_USE_CONTINUOUS_READ          FALSE

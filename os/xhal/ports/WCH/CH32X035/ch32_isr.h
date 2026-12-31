@@ -36,6 +36,26 @@
  * @{
  */
 /*
+ * DMA streams.
+ */
+#define CH32_DMA1_CH1_HANDLER               Vector58
+#define CH32_DMA1_CH1_NUMBER                22U
+#define CH32_DMA1_CH2_HANDLER               Vector5C
+#define CH32_DMA1_CH2_NUMBER                23U
+#define CH32_DMA1_CH3_HANDLER               Vector60
+#define CH32_DMA1_CH3_NUMBER                24U
+#define CH32_DMA1_CH4_HANDLER               Vector64
+#define CH32_DMA1_CH4_NUMBER                25U
+#define CH32_DMA1_CH5_HANDLER               Vector68
+#define CH32_DMA1_CH5_NUMBER                26U
+#define CH32_DMA1_CH6_HANDLER               Vector6C
+#define CH32_DMA1_CH6_NUMBER                27U
+#define CH32_DMA1_CH7_HANDLER               Vector70
+#define CH32_DMA1_CH7_NUMBER                28U
+#define CH32_DMA1_CH8_HANDLER               VectorB0
+#define CH32_DMA1_CH8_NUMBER                44U
+
+/*
  * USART units.
  */
 #define CH32_USART1_HANDLER                 Vector80

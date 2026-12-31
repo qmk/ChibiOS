@@ -34,6 +34,7 @@
 #define CH_CFG_INTERVALS_SIZE                   32
 #define CH_CFG_ST_RESOLUTION                    32
 #define CH_CFG_ST_TIMEDELTA                     2
+#define VT_MAX_DELAY                            0xFFFF0000U
 #define CH_CFG_USE_TIMESTAMP                    FALSE
 #if !defined(CH_DBG_ENABLE_ASSERTS)
 #define CH_DBG_ENABLE_ASSERTS                   TRUE
