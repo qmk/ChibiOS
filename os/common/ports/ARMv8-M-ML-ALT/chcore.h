@@ -179,20 +179,6 @@
 #endif
 
 /**
- * @brief   Enables the use of the WFI instruction in the idle thread loop.
- * @note    Named CORTEX_ENABLE_WFI_IDLE for consistency with the other
- *          Cortex-M ports. The former name PORT_ENABLE_WFI_IDLE is still
- *          accepted when CORTEX_ENABLE_WFI_IDLE is not defined.
- */
-#if !defined(CORTEX_ENABLE_WFI_IDLE)
-#if defined(PORT_ENABLE_WFI_IDLE)
-#define CORTEX_ENABLE_WFI_IDLE          PORT_ENABLE_WFI_IDLE
-#else
-#define CORTEX_ENABLE_WFI_IDLE          FALSE
-#endif
-#endif
-
-/**
  * @brief   Number of upper priority levels reserved as fast interrupts.
  * @note    The default reserves no priority levels for fast interrupts.
  */
@@ -559,6 +545,21 @@
 #endif
 #else /* CH_CFG_SMP_MODE != TRUE */
 #endif /* CH_CFG_SMP_MODE != TRUE */
+
+/**
+ * @brief   Enables the use of the WFI instruction in the idle thread loop.
+ * @note    Named CORTEX_ENABLE_WFI_IDLE for consistency with the other
+ *          Cortex-M ports. The former name PORT_ENABLE_WFI_IDLE is still
+ *          accepted when CORTEX_ENABLE_WFI_IDLE is not defined.
+ * @note    The SMP support, included above, can have a different default.
+ */
+#if !defined(CORTEX_ENABLE_WFI_IDLE)
+#if defined(PORT_ENABLE_WFI_IDLE)
+#define CORTEX_ENABLE_WFI_IDLE          PORT_ENABLE_WFI_IDLE
+#else
+#define CORTEX_ENABLE_WFI_IDLE          FALSE
+#endif
+#endif
 
 #if (PORT_SWITCHED_REGIONS_NUMBER < 0) || (PORT_SWITCHED_REGIONS_NUMBER > 8)
   #error "invalid PORT_SWITCHED_REGIONS_NUMBER value"
