@@ -429,6 +429,34 @@
 /** @} */
 
 /**
+ * @name    CAN peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the CAN1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableCAN1(lp) rccEnablePB1(RCC_PB1PCENR_CANEN, lp)
+
+/**
+ * @brief   Disables the CAN1 clock.
+ *
+ * @api
+ */
+#define rccDisableCAN1() rccDisablePB1(RCC_PB1PCENR_CANEN)
+
+/**
+ * @brief   Resets the CAN1 peripheral.
+ *
+ * @api
+ */
+#define rccResetCAN1() rccResetPB1(RCC_PB1PRSTR_CANRST)
+/** @} */
+
+/**
  * @name    USB peripherals specific RCC operations
  * @{
  */

@@ -273,7 +273,7 @@
  *
  * | Driver | What board code must do |
  * |--------|-------------------------|
- * | GPIOv1, V205 | Program AFIO `AFLR` and `AFHR` per pad. USART1 uses AF2 on PA9 and PA10. Set the latch before enabling the driver on a pad. |
+ * | GPIOv1, V205 | Program AFIO `AFLR` and `AFHR` per pad. USART1 uses AF2 on PA9 and PA10. CAN1 uses AF6, RX on PA11, PB8 or PD0 and TX on PA12, PB9 or PD1. Set the latch before enabling the driver on a pad. |
  * | GPIOv1, V407 | Program `AFIO->PCFR1` and `AFIO->PCFR2` before the pads, they move whole peripherals. The board files write them from `VAL_AFIO_PCFR1` and `VAL_AFIO_PCFR2`. Set the latch before enabling the driver on a pad. |
  * | GPIOv2, X035 | Program `AFIO->PCFR1` before the pads. `CFGXR` controls pads 16 to 23. Use `_pal_lld_writecfghr()` with PAL so revision 0 has a valid shadow for pads 8 to 15. Pull-downs exist only on PA0 to PA15 and PC16 to PC17. |
  * | GPIOv3, CH592 | Clear `CH5_PIN_UART0` in `CH5_PIN_ALTERNATE`. Pull PB4 up and set PB7 high before making it an output. PB22 and PB23 map to interrupt bits 8 and 9. |
@@ -299,6 +299,9 @@
  *   and receive errors and can consume a byte. Avoid independent register
  *   reads, including automatic debugger refresh. `TXE` allows a refill.
  *   Wait for `TC` before changing a half-duplex direction.
+ * - **CANv1 on V205** drives CAN1 as `CAND1`. Parts whose lot number has a
+ *   zero as fifth digit have no CAN. The time segment 2 and the jump width
+ *   go up to 16 time units, on the V407 up to 8 and 4.
  * - **UARTv1 on CH5xx** has an eight-byte FIFO with a four-byte receive
  *   trigger. `MCR` gates interrupt output. Reading `LSR` consumes error
  *   flags, so the driver saves them even when checking TX. `THRE` signals
@@ -479,7 +482,7 @@
  *
  * | Device document | Where to look |
  * |-----------------|---------------|
- * | [CH32V205 reference manual](https://github.com/ch32-riscv-ug/CH32V205) | Clocks 3, PFIC 9, GPIO 10, USART 17, USBHS 22 |
+ * | [CH32V205 reference manual](https://github.com/ch32-riscv-ug/CH32V205) | Clocks 3, PFIC 9, GPIO 10, USART 17, USBHS 22, CAN 25 |
  * | [CH32V407 reference manual](https://github.com/ch32-riscv-ug/CH32V407) | Clocks 3, PFIC 9, GPIO 10, flash 32 |
  * | [CH32X035 reference manual](https://github.com/openwch/ch32x035) | Clocks 3, PFIC 7, GPIO 8, USART 14, USBFS 18 |
  * | [CH592](https://github.com/openwch/ch592) and [CH572/CH570](https://github.com/openwch/ch570) datasheets | Interrupts 3, safe access 4.2, GPIO 7, UART 9, USBFS 17 (CH592), 16 (CH572/CH570) |
