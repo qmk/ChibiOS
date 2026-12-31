@@ -62,6 +62,13 @@
 #define CH32_GPT_USE_TIM3                   FALSE
 
 /*
+ * ICU driver system settings.
+ */
+#define CH32_ICU_USE_TIM1                   FALSE
+#define CH32_ICU_USE_TIM2                   FALSE
+#define CH32_ICU_USE_TIM3                   FALSE
+
+/*
  * ST driver system settings.
  */
 #define QINGKE_ST_IRQ_PRIORITY              4
