@@ -458,6 +458,7 @@
  * | Class | Objects | Low level driver | DMA |
  * | ----- | ------- | ---------------- | --- |
  * | CAN | CAND1 | CANv1 | - |
+ * | DAC | DACD1, DACD2 on the channels of DAC1 | DACv1 | DMA2 channels 3 and 4 |
  * | ETH | ETHD1 | ETHv1 | Own descriptors |
  * | GPT | GPTD1 to GPTD8 on TIM1 to TIM8 | TIMv1 | - |
  * | PAL | Ports A to E, EXTI lines | GPIOv1 | - |
