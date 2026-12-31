@@ -208,26 +208,15 @@ msg_t dac_lld_start(DACDriver *dacp) {
 
   dacp->config = cfg;
 
-  /* Enabling the clock source.*/
-#if CH32_DAC_USE_DAC1_CH1
-  if (&DACD1 == dacp) {
-    rccEnableDAC1(true);
-  }
-#endif
-
-#if CH32_DAC_USE_DAC1_CH2
-  if (&DACD2 == dacp) {
-    rccEnableDAC1(true);
-  }
-#endif
-
 #if CH32_DAC_DUAL_MODE == FALSE
   /* Enabling the channel, data is initialized to the configuration default.
      The lower half word of the configuration specifies the settings of any
      channel.*/
-  /* Enable and initialise the channel. The register is shared by the two
-     drivers.*/
+  /* Enable and initialise the channel. The register and the clock are shared
+     by the two drivers: a stop of the other one turns the clock off if it
+     finds no channel enabled.*/
   sts = chSysGetStatusAndLockX();
+  rccEnableDAC1(true);
   reg = dacp->params->dac->CR;
   reg &= dacp->params->regmask;
   reg |= (DAC_CR_EN_Msk(0U) | (cfg->cr & CONFIG_SINGLE_MASK)) <<
@@ -240,6 +229,7 @@ msg_t dac_lld_start(DACDriver *dacp) {
      both channels from configuration. Lower and upper half words specify
      configuration for channels CH1 & CH2 respectively.*/
   /* Enable and initialise both CH1 and CH2. Mask out DMA enable.*/
+  rccEnableDAC1(true);
   reg = cfg->cr;
   reg &= ~(DAC_CR_DMAEN_Msk(0U) | DAC_CR_DMAEN_Msk(1U));
   dacp->params->dac->CR = DAC_CR_EN_Msk(1U) | DAC_CR_EN_Msk(0U) | reg;
@@ -464,6 +454,11 @@ msg_t dac_lld_start_conversion(DACDriver *dacp) {
 
   if (dacp->grpp->num_channels != nch) {
     return HAL_RET_CONFIG_ERROR;
+  }
+
+  /* A single 8 bits sample is not a transfer in the dual mode.*/
+  if ((n == 0U) || (n > CH32_DMA_MAX_TRANSFER)) {
+    return HAL_RET_INV_ARG;
   }
 
   /* Identifies restarts from callbacks even when group/buffer are reused.*/
