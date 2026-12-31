@@ -55,11 +55,49 @@
 #define CH32_HAS_USART9                     FALSE
 #define CH32_HAS_USART10                    FALSE
 
+/* TIM attributes, all the counters have 16 bits and are clocked by the HB
+   clock. TIM1 and TIM2 are advanced timers.*/
+#define CH32_TIM_MAX_CHANNELS               4
+
+#define CH32_HAS_TIM1                       TRUE
+#define CH32_TIM1_CLOCK                     CH32_HCLK
+#define CH32_TIM1_IS_32BITS                 FALSE
+#define CH32_TIM1_HAS_BDTR                  TRUE
+#define CH32_TIM1_CHANNELS                  4
+
+#define CH32_HAS_TIM2                       TRUE
+#define CH32_TIM2_CLOCK                     CH32_HCLK
+#define CH32_TIM2_IS_32BITS                 FALSE
+#define CH32_TIM2_HAS_BDTR                  TRUE
+#define CH32_TIM2_CHANNELS                  4
+
+#define CH32_HAS_TIM3                       TRUE
+#define CH32_TIM3_CLOCK                     CH32_HCLK
+#define CH32_TIM3_IS_32BITS                 FALSE
+#define CH32_TIM3_HAS_BDTR                  FALSE
+#define CH32_TIM3_CHANNELS                  2
+
+#define CH32_HAS_TIM4                       FALSE
+#define CH32_HAS_TIM5                       FALSE
+#define CH32_HAS_TIM6                       FALSE
+#define CH32_HAS_TIM7                       FALSE
+#define CH32_HAS_TIM8                       FALSE
+
 /* DMA attributes. There is no request multiplexer, each peripheral request is
    wired to one channel, all the requests of a channel are in OR.*/
 #define CH32_DMA_HAS_EXTEM                  FALSE
 #define CH32_DMA1_NUM_CHANNELS              8
 #define CH32_DMA2_NUM_CHANNELS              0
+
+/* SPI attributes. There is no I2S.*/
+#define CH32_HAS_SPI1                       TRUE
+#define CH32_SPI1_SUPPORTS_I2S              FALSE
+#define CH32_SPI1_CLOCK                     CH32_HCLK
+#define CH32_SPI1_RX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 2)
+#define CH32_SPI1_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 3)
+
+#define CH32_HAS_SPI2                       FALSE
+#define CH32_HAS_SPI3                       FALSE
 
 /* USB attributes. The full speed controller, device mode, on PC16 (D-)
    and PC17 (D+), reference manual chapter 18. WCH_USBFS_CH5 selects the

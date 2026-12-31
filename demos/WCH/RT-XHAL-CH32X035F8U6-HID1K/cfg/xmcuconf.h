@@ -42,16 +42,43 @@
 /*
  * IRQ system settings.
  */
+#define CH32_IRQ_TIM1_UP_PRIORITY           6
+#define CH32_IRQ_TIM1_CC_PRIORITY           6
+#define CH32_IRQ_TIM2_UP_PRIORITY           6
+#define CH32_IRQ_TIM2_CC_PRIORITY           6
+#define CH32_IRQ_TIM3_PRIORITY              6
 #define CH32_IRQ_USART1_PRIORITY            6
 #define CH32_IRQ_USART2_PRIORITY            6
 #define CH32_IRQ_USART3_PRIORITY            6
 #define CH32_IRQ_USART4_PRIORITY            6
+#define CH32_IRQ_SPI1_PRIORITY              6
 #define CH32_IRQ_USBFS_PRIORITY             5
+
+/*
+ * GPT driver system settings.
+ */
+#define CH32_GPT_USE_TIM1                   FALSE
+#define CH32_GPT_USE_TIM2                   FALSE
+#define CH32_GPT_USE_TIM3                   FALSE
+
+/*
+ * ICU driver system settings.
+ */
+#define CH32_ICU_USE_TIM1                   FALSE
+#define CH32_ICU_USE_TIM2                   FALSE
+#define CH32_ICU_USE_TIM3                   FALSE
 
 /*
  * ST driver system settings.
  */
 #define QINGKE_ST_IRQ_PRIORITY              4
+
+/*
+ * PWM driver system settings.
+ */
+#define CH32_PWM_USE_TIM1                   FALSE
+#define CH32_PWM_USE_TIM2                   FALSE
+#define CH32_PWM_USE_TIM3                   FALSE
 
 /*
  * SIO driver system settings.
@@ -64,6 +91,14 @@
 #define CH32_SIO_USE_USART6                 FALSE
 #define CH32_SIO_USE_USART7                 FALSE
 #define CH32_SIO_USE_USART8                 FALSE
+
+/*
+ * SPI driver system settings.
+ */
+#define CH32_SPI_USE_SPI1                   FALSE
+#define CH32_SPI_SPI1_DMA_PRIORITY          1
+#define CH32_SPI_SELECT_MODE                CH32_SPI_SELECT_MODE_LINE
+#define CH32_SPI_DMA_ERROR_HOOK(spip)       chSysHalt("DMA failure")
 
 /*
  * USB driver system settings.
