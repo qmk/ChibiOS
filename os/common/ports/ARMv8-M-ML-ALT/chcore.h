@@ -212,6 +212,12 @@
  *          - 3: Uses short exception context when possible and also omits
  *               saving s16-s31 when it is not needed (FPU_FPCCR_ASPEN,
  *               FPU_FPCCR_LSPEN enabled and extra SW checks).
+ * @note    With values 2 and 3 the first FPU instruction gives a thread an
+ *          FPU context, which it then keeps. The compiler can also use
+ *          FPU registers in integer code, for example for copying 64 bits
+ *          constants. Applications not using the FPU should be built with
+ *          USE_FPU=no in the makefile, this leaves out the FPU compiler
+ *          options and also sets CORTEX_USE_FPU to FALSE.
  */
 #if !defined(PORT_USE_FPU_FAST_SWITCHING) || defined(__DOXYGEN__)
 #define PORT_USE_FPU_FAST_SWITCHING     3
