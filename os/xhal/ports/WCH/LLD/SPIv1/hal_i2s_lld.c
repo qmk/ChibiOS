@@ -30,6 +30,11 @@
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
 
+/* Bits of I2S_CFGR that belong to the driver, ignored in configurations.*/
+#define I2S_CFGR_DRIVER_MASK                (SPI_I2S_CFGR_I2SMOD |          \
+                                             SPI_I2S_CFGR_I2SE   |          \
+                                             SPI_I2S_CFGR_I2SCFG)
+
 #if !CH32_I2S_IS_MASTER(CH32_I2S_SPI2_MODE)
 #if CH32_I2S_TX_ENABLED(CH32_I2S_SPI2_MODE)
 #define CH32_I2S2_CFGR_CFG                  0U
@@ -112,7 +117,7 @@ static size_t i2s_transfer_size(const I2SConfig *config) {
 static void i2s_lld_configure(I2SDriver *i2sp, const I2SConfig *config) {
 
   i2sp->spi->I2SPR    = (uint16_t)config->i2spr;
-  i2sp->spi->I2S_CFGR = (uint16_t)(config->i2scfgr |
+  i2sp->spi->I2S_CFGR = (uint16_t)((config->i2scfgr & ~I2S_CFGR_DRIVER_MASK) |
                                    i2sp->cfg |
                                    SPI_I2S_CFGR_I2SMOD);
 }
