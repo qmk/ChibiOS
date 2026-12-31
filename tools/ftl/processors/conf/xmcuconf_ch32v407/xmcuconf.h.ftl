@@ -66,6 +66,12 @@
 #define CH32_USBHSPLLSRC                    ${doc.CH32_USBHSPLLSRC!"CH32_USBHSPLLSRC_HSE"}
 
 /*
+ * I2S clock settings.
+ */
+#define CH32_I2S2SRC                        ${doc.CH32_I2S2SRC!"CH32_I2SSRC_USBHSPLL"}
+#define CH32_I2S3SRC                        ${doc.CH32_I2S3SRC!"CH32_I2SSRC_USBHSPLL"}
+
+/*
  * IRQ system settings.
  */
 #define CH32_IRQ_EXTI0_PRIORITY             ${doc.CH32_IRQ_EXTI0_PRIORITY!"6"}
@@ -148,6 +154,17 @@
 #define CH32_SIO_USE_USART8                 ${doc.CH32_SIO_USE_USART8!"FALSE"}
 #define CH32_SIO_USE_USART9                 ${doc.CH32_SIO_USE_USART9!"FALSE"}
 #define CH32_SIO_USE_USART10                ${doc.CH32_SIO_USE_USART10!"FALSE"}
+
+/*
+ * I2S driver system settings.
+ */
+#define CH32_I2S_USE_SPI2                   ${doc.CH32_I2S_USE_SPI2!"FALSE"}
+#define CH32_I2S_USE_SPI3                   ${doc.CH32_I2S_USE_SPI3!"FALSE"}
+#define CH32_I2S_SPI2_MODE                  ${doc.CH32_I2S_SPI2_MODE!"(CH32_I2S_MODE_MASTER | CH32_I2S_MODE_RX)"}
+#define CH32_I2S_SPI3_MODE                  ${doc.CH32_I2S_SPI3_MODE!"(CH32_I2S_MODE_MASTER | CH32_I2S_MODE_RX)"}
+#define CH32_I2S_SPI2_DMA_PRIORITY          ${doc.CH32_I2S_SPI2_DMA_PRIORITY!"1"}
+#define CH32_I2S_SPI3_DMA_PRIORITY          ${doc.CH32_I2S_SPI3_DMA_PRIORITY!"1"}
+#define CH32_I2S_DMA_ERROR_HOOK(i2sp)       ${doc.CH32_I2S_DMA_ERROR_HOOK!"chSysHalt(\"DMA failure\")"}
 
 /*
  * SPI driver system settings.

@@ -140,7 +140,9 @@
 #define CH32_TIM8_CHANNELS                  4
 
 /* SPI attributes. SPI2 and SPI3 are also I2S units. The CH32V407KEU6 does not
-   have SPI2.*/
+   have SPI2. An I2S slave can synchronize to WS, bit I2S_WS_SYNC of HSCR.*/
+#define CH32_I2S_HAS_WS_SYNC                TRUE
+
 #define CH32_HAS_SPI1                       TRUE
 #define CH32_SPI1_SUPPORTS_I2S              FALSE
 #define CH32_SPI1_CLOCK                     CH32_PCLK2
@@ -153,12 +155,14 @@
 #define CH32_HAS_SPI2                       TRUE
 #endif
 #define CH32_SPI2_SUPPORTS_I2S              TRUE
+#define CH32_SPI2_I2S_CLOCK                 CH32_I2S2CLK
 #define CH32_SPI2_CLOCK                     CH32_PCLK1
 #define CH32_SPI2_RX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 4)
 #define CH32_SPI2_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 5)
 
 #define CH32_HAS_SPI3                       TRUE
 #define CH32_SPI3_SUPPORTS_I2S              TRUE
+#define CH32_SPI3_I2S_CLOCK                 CH32_I2S3CLK
 #define CH32_SPI3_CLOCK                     CH32_PCLK1
 #define CH32_SPI3_RX_DMA_STREAM             CH32_DMA_STREAM_ID(2, 1)
 #define CH32_SPI3_TX_DMA_STREAM             CH32_DMA_STREAM_ID(2, 2)
