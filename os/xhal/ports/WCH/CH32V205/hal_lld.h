@@ -601,6 +601,7 @@ typedef uint32_t halcnt_t;
 /*===========================================================================*/
 
 /* Various helpers.*/
+#include "cache.h"
 #include "pfic.h"
 #include "ch32_isr.h"
 #include "ch32_rcc.h"

@@ -429,6 +429,57 @@
 /** @} */
 
 /**
+ * @name    SPI peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the SPI1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableSPI1(lp) rccEnablePB2(RCC_PB2PCENR_SPI1EN, lp)
+
+/**
+ * @brief   Disables the SPI1 clock.
+ *
+ * @api
+ */
+#define rccDisableSPI1() rccDisablePB2(RCC_PB2PCENR_SPI1EN)
+
+/**
+ * @brief   Resets the SPI1 peripheral.
+ *
+ * @api
+ */
+#define rccResetSPI1() rccResetPB2(RCC_PB2PRSTR_SPI1RST)
+
+/**
+ * @brief   Enables the SPI2 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableSPI2(lp) rccEnablePB1(RCC_PB1PCENR_SPI2EN, lp)
+
+/**
+ * @brief   Disables the SPI2 clock.
+ *
+ * @api
+ */
+#define rccDisableSPI2() rccDisablePB1(RCC_PB1PCENR_SPI2EN)
+
+/**
+ * @brief   Resets the SPI2 peripheral.
+ *
+ * @api
+ */
+#define rccResetSPI2() rccResetPB1(RCC_PB1PRSTR_SPI2RST)
+/** @} */
+
+/**
  * @name    CAN peripherals specific RCC operations
  * @{
  */

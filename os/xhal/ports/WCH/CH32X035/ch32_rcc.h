@@ -335,6 +335,34 @@
 /** @} */
 
 /**
+ * @name    SPI peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the SPI1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableSPI1(lp) rccEnablePB2(RCC_APB2PCENR_SPI1EN, lp)
+
+/**
+ * @brief   Disables the SPI1 clock.
+ *
+ * @api
+ */
+#define rccDisableSPI1() rccDisablePB2(RCC_APB2PCENR_SPI1EN)
+
+/**
+ * @brief   Resets the SPI1 peripheral.
+ *
+ * @api
+ */
+#define rccResetSPI1() rccResetPB2(RCC_APB2PRSTR_SPI1RST)
+/** @} */
+
+/**
  * @name    USB peripherals specific RCC operations
  * @{
  */

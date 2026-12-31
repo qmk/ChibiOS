@@ -61,6 +61,16 @@
 #define CH32_DMA1_NUM_CHANNELS              8
 #define CH32_DMA2_NUM_CHANNELS              0
 
+/* SPI attributes. There is no I2S.*/
+#define CH32_HAS_SPI1                       TRUE
+#define CH32_SPI1_SUPPORTS_I2S              FALSE
+#define CH32_SPI1_CLOCK                     CH32_HCLK
+#define CH32_SPI1_RX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 2)
+#define CH32_SPI1_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 3)
+
+#define CH32_HAS_SPI2                       FALSE
+#define CH32_HAS_SPI3                       FALSE
+
 /* USB attributes. The full speed controller, device mode, on PC16 (D-)
    and PC17 (D+), reference manual chapter 18. WCH_USBFS_CH5 selects the
    CH5 variant of the USBFSv2 driver.*/
