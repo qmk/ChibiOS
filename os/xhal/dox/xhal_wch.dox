@@ -299,6 +299,11 @@
  *   and receive errors and can consume a byte. Avoid independent register
  *   reads, including automatic debugger refresh. `TXE` allows a refill.
  *   Wait for `TC` before changing a half-duplex direction.
+ * - **TIMv1 on V205 and X035** has the GPT and PWM drivers. The V205 has TIM1
+ *   to TIM4, the counter of TIM4 has 32 bits. The PWM outputs of TIM1 are
+ *   AF0, those of TIM2 to TIM4 are AF1. The X035 has TIM1 to TIM3, TIM2 is an
+ *   advanced timer like TIM1 with its own update and compare vectors, TIM3
+ *   has two channels only. A timer is used by one driver at a time.
  * - **CANv1 on V205** drives CAN1 as `CAND1`. Parts whose lot number has a
  *   zero as fifth digit have no CAN. The time segment 2 and the jump width
  *   go up to 16 time units, on the V407 up to 8 and 4.
