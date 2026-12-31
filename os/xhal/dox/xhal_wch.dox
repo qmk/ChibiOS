@@ -470,6 +470,14 @@
  * the MCU, they are brought to the header P1. Connect LED1 to PA0 to see it
  * blink, in the demo and in the tests. No test needs the key.
  *
+ * The demo also builds for the MoriAteliers CH32V407RE board, fitted with the
+ * LQFP64 CH32V407RET6. The console is on the same pads, the LED which blinks
+ * is the green one of the Ethernet connector on PD15:
+ *
+ * @code{.sh}
+ * make -C demos/WCH/RT-XHAL-CH32V407V-EVT BOARD=MORIATELIERS_CH32V407RE
+ * @endcode
+ *
  * @section wch_refs Hardware references
  *
  * Start with chapter 3 of the QingKe V3 or V4 processor manual for
