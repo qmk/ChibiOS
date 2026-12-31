@@ -75,6 +75,8 @@
 #define CH32_IRQ_TIM7_PRIORITY              6
 #define CH32_IRQ_TIM8_UP_PRIORITY           6
 #define CH32_IRQ_TIM8_CC_PRIORITY           6
+#define CH32_IRQ_CAN1_PRIORITY              6
+#define CH32_IRQ_ETH_PRIORITY               6
 #define CH32_IRQ_USART1_PRIORITY            6
 #define CH32_IRQ_USART2_PRIORITY            6
 #define CH32_IRQ_USART3_PRIORITY            6
@@ -86,6 +88,22 @@
 #define CH32_IRQ_USART9_PRIORITY            6
 #define CH32_IRQ_USART10_PRIORITY           6
 #define CH32_IRQ_USBHS_PRIORITY             5
+
+/*
+ * CAN driver system settings.
+ */
+#define CH32_CAN_REPORT_ALL_ERRORS          FALSE
+#define CH32_CAN_USE_CAN1                   FALSE
+
+/*
+ * ETH driver system settings.
+ */
+#define CH32_ETH_TRANSMIT_BUFFERS           2
+#define CH32_ETH_RECEIVE_BUFFERS            4
+#define CH32_ETH_BUFFERS_SIZE               1524
+#define CH32_ETH_IP_CHECKSUM_OFFLOAD        0
+#define CH32_ETH_ETH1_DEFAULT_MAC_ADDRESS   {0xAA, 0x55, 0x13, 0x37, 0x01, 0x10}
+#define CH32_ETH_PHY_LINK_TYPE              MAC_LINK_DYNAMIC
 
 /*
  * GPT driver system settings.
