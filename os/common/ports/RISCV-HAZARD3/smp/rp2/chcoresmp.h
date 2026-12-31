@@ -221,7 +221,7 @@ __STATIC_FORCEINLINE bool port_is_panic_pending(void) {
  */
 static inline void port_spinlock_take(void) {
 
-  while (SIO->SPINLOCK[PORT_SPINLOCK_NUMBER] == 0U) {
+  while (unlikely(SIO->SPINLOCK[PORT_SPINLOCK_NUMBER] == 0U)) {
     if (port_is_panic_pending()) {
       /* The owner can have halted while holding the lock. Interrupts are
          masked here, therefore the FIFO handler cannot consume the panic
@@ -243,11 +243,18 @@ static inline void port_spinlock_release(void) {
 
 /**
  * @brief   Returns a core index.
+ * @note    The compiler is allowed to merge multiple reads into one, the
+ *          value cannot change within a function because threads do not
+ *          migrate between cores.
  * @return  The core identifier from 0 to @p PORT_CORES_NUMBER - 1.
  */
 static inline core_id_t port_get_core_id(void) {
+  uint32_t id;
 
-  return SIO->CPUID;
+  /* Same value as SIO->CPUID. Not volatile, see the note above.*/
+  __asm__ ("csrr %0, mhartid" : "=r"(id));
+
+  return (core_id_t)id;
 }
 
 /**
