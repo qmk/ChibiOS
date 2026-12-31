@@ -461,6 +461,7 @@
  * | ETH | ETHD1 | ETHv1 | Own descriptors |
  * | GPT | GPTD1 to GPTD8 on TIM1 to TIM8 | TIMv1 | - |
  * | PAL | Ports A to E, EXTI lines | GPIOv1 | - |
+ * | PWM | PWMD1 to PWMD5, PWMD8 on TIM1 to TIM5, TIM8 | TIMv1 | - |
  * | SIO | SIOD1 to SIOD10 | USARTv1 | - |
  * | TRNG | TRNGD1 | RNGv1 | - |
  * | USB | USBD1 on USBHS1 | USBHSv2 | Own buffers |
