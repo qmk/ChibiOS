@@ -65,11 +65,62 @@
 #define CH32_IRQ_EXTI4_PRIORITY             6
 #define CH32_IRQ_EXTI5_9_PRIORITY           6
 #define CH32_IRQ_EXTI10_15_PRIORITY         6
+#define CH32_IRQ_TIM1_UP_PRIORITY           6
+#define CH32_IRQ_TIM1_CC_PRIORITY           6
+#define CH32_IRQ_TIM2_PRIORITY              6
+#define CH32_IRQ_TIM3_PRIORITY              6
+#define CH32_IRQ_TIM4_PRIORITY              6
+#define CH32_IRQ_TIM5_PRIORITY              6
+#define CH32_IRQ_TIM6_PRIORITY              6
+#define CH32_IRQ_TIM7_PRIORITY              6
+#define CH32_IRQ_TIM8_UP_PRIORITY           6
+#define CH32_IRQ_TIM8_CC_PRIORITY           6
+#define CH32_IRQ_USART1_PRIORITY            6
+#define CH32_IRQ_USART2_PRIORITY            6
+#define CH32_IRQ_USART3_PRIORITY            6
+#define CH32_IRQ_USART4_PRIORITY            6
+#define CH32_IRQ_USART5_PRIORITY            6
+#define CH32_IRQ_USART6_PRIORITY            6
+#define CH32_IRQ_USART7_PRIORITY            6
+#define CH32_IRQ_USART8_PRIORITY            6
+#define CH32_IRQ_USART9_PRIORITY            6
+#define CH32_IRQ_USART10_PRIORITY           6
+
+/*
+ * GPT driver system settings.
+ */
+#define CH32_GPT_USE_TIM1                   FALSE
+#define CH32_GPT_USE_TIM2                   FALSE
+#define CH32_GPT_USE_TIM3                   FALSE
+#define CH32_GPT_USE_TIM4                   FALSE
+#define CH32_GPT_USE_TIM5                   FALSE
+#define CH32_GPT_USE_TIM6                   FALSE
+#define CH32_GPT_USE_TIM7                   FALSE
+#define CH32_GPT_USE_TIM8                   FALSE
 
 /*
  * ST driver system settings.
  */
 #define QINGKE_ST_IRQ_PRIORITY              5
+
+/*
+ * SIO driver system settings.
+ */
+#define CH32_SIO_USE_USART1                 FALSE
+#define CH32_SIO_USE_USART2                 FALSE
+#define CH32_SIO_USE_USART3                 FALSE
+#define CH32_SIO_USE_USART4                 FALSE
+#define CH32_SIO_USE_USART5                 FALSE
+#define CH32_SIO_USE_USART6                 FALSE
+#define CH32_SIO_USE_USART7                 FALSE
+#define CH32_SIO_USE_USART8                 FALSE
+#define CH32_SIO_USE_USART9                 FALSE
+#define CH32_SIO_USE_USART10                FALSE
+
+/*
+ * TRNG driver system settings.
+ */
+#define CH32_TRNG_USE_RNG1                  FALSE
 
 /*
  * WDG driver system settings.

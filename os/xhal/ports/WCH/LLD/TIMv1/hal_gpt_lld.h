@@ -260,7 +260,8 @@
 
 #define gpt_lld_config_fields                                               \
   /* CTLR2 register initialization data, for example the trigger output     \
-     selection of the MMS field.*/                                          \
+     selection of the MMS field. With MMS 000 and 010 the start of the      \
+     timer also makes a pulse on TRGO.*/                                    \
   uint32_t                  ctlr2;                                          \
   /* DMAINTENR register initialization data, only the DMA request bits are  \
      used. The interrupt bits belong to the driver.*/                       \

@@ -37,11 +37,16 @@
 #define GPT_MAX_INTERVAL(is32bits)                                          \
   ((is32bits) ? (gptcnt_t)0xFFFFFFFFU : (gptcnt_t)0x10000U)
 
+#if (GPT_USE_CONFIGURATIONS != TRUE) || defined(__DOXYGEN__)
+/**
+ * @brief   Driver default configuration.
+ */
 static const hal_gpt_config_t gpt_default_config = {
   .frequency = GPT_DEFAULT_FREQUENCY,
   .ctlr2     = 0U,
   .dmaintenr = 0U
 };
+#endif
 
 /*===========================================================================*/
 /* Driver exported variables.                                                */
@@ -258,7 +263,7 @@ msg_t gpt_lld_start(hal_gpt_driver_c *gptp) {
   if (&GPTD1 == gptp) {
     rccEnableTIM1(true);
     rccResetTIM1();
-    gptp->clock = CH32_TIMCLK2;
+    gptp->clock = CH32_TIM1_CLOCK;
   }
 #endif
 
@@ -266,7 +271,7 @@ msg_t gpt_lld_start(hal_gpt_driver_c *gptp) {
   if (&GPTD2 == gptp) {
     rccEnableTIM2(true);
     rccResetTIM2();
-    gptp->clock = CH32_TIMCLK1;
+    gptp->clock = CH32_TIM2_CLOCK;
   }
 #endif
 
@@ -274,7 +279,7 @@ msg_t gpt_lld_start(hal_gpt_driver_c *gptp) {
   if (&GPTD3 == gptp) {
     rccEnableTIM3(true);
     rccResetTIM3();
-    gptp->clock = CH32_TIMCLK1;
+    gptp->clock = CH32_TIM3_CLOCK;
   }
 #endif
 
@@ -282,7 +287,7 @@ msg_t gpt_lld_start(hal_gpt_driver_c *gptp) {
   if (&GPTD4 == gptp) {
     rccEnableTIM4(true);
     rccResetTIM4();
-    gptp->clock = CH32_TIMCLK1;
+    gptp->clock = CH32_TIM4_CLOCK;
   }
 #endif
 
@@ -290,7 +295,7 @@ msg_t gpt_lld_start(hal_gpt_driver_c *gptp) {
   if (&GPTD5 == gptp) {
     rccEnableTIM5(true);
     rccResetTIM5();
-    gptp->clock = CH32_TIMCLK1;
+    gptp->clock = CH32_TIM5_CLOCK;
   }
 #endif
 
@@ -298,7 +303,7 @@ msg_t gpt_lld_start(hal_gpt_driver_c *gptp) {
   if (&GPTD6 == gptp) {
     rccEnableTIM6(true);
     rccResetTIM6();
-    gptp->clock = CH32_TIMCLK1;
+    gptp->clock = CH32_TIM6_CLOCK;
   }
 #endif
 
@@ -306,7 +311,7 @@ msg_t gpt_lld_start(hal_gpt_driver_c *gptp) {
   if (&GPTD7 == gptp) {
     rccEnableTIM7(true);
     rccResetTIM7();
-    gptp->clock = CH32_TIMCLK1;
+    gptp->clock = CH32_TIM7_CLOCK;
   }
 #endif
 
@@ -314,7 +319,7 @@ msg_t gpt_lld_start(hal_gpt_driver_c *gptp) {
   if (&GPTD8 == gptp) {
     rccEnableTIM8(true);
     rccResetTIM8();
-    gptp->clock = CH32_TIMCLK2;
+    gptp->clock = CH32_TIM8_CLOCK;
   }
 #endif
 
@@ -428,7 +433,12 @@ void gpt_lld_set_callback(hal_gpt_driver_c *gptp, drv_cb_t cb) {
 
   if (gptp->state == GPT_CONTINUOUS) {
     if (cb != NULL) {
-      gptp->tim->DMAINTENR |= CH32_TIM_DMAINTENR_UIE;
+      if ((gptp->tim->DMAINTENR & CH32_TIM_DMAINTENR_UIE) == 0U) {
+        /* The flag of the periods without a callback is dropped, it would
+           be served at once.*/
+        gptp->tim->INTFR = ~CH32_TIM_INTFR_UIF;
+        gptp->tim->DMAINTENR |= CH32_TIM_DMAINTENR_UIE;
+      }
     }
     else {
       gptp->tim->DMAINTENR &= ~CH32_TIM_DMAINTENR_UIE;
@@ -454,12 +464,13 @@ msg_t gpt_lld_start_timer(hal_gpt_driver_c *gptp, gptcnt_t interval) {
     return HAL_RET_INV_ARG;
   }
 
-  gptp->tim->ATRLR = (uint32_t)(interval - 1U);
+  /* With URS set the update event made here loads the registers but does not
+     set UIF and does not make a DMA request.*/
+  gptp->tim->CTLR1  = CH32_TIM_CTLR1_URS;
+  gptp->tim->ATRLR  = (uint32_t)(interval - 1U);
   gptp->tim->SWEVGR = CH32_TIM_SWEVGR_UG;
-  gptp->tim->CNT = 0U;
-
-  /* Giving UIF time to be asserted before clearing it.*/
-  gptp->tim->INTFR = 0U;
+  gptp->tim->CNT    = 0U;
+  gptp->tim->INTFR  = 0U;
   if (drvGetCallbackX(gptp) != NULL) {
     gptp->tim->DMAINTENR |= CH32_TIM_DMAINTENR_UIE;
   }

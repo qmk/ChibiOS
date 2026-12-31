@@ -45,12 +45,28 @@
 #endif
 #endif
 
+/* TIM2 is an advanced timer with separate vectors on some devices.*/
 #if defined(CH32_TIM2_IS_USED)
+#if defined(CH32_TIM2_UP_HANDLER)
+#if !defined(CH32_IRQ_TIM2_UP_PRIORITY)
+#error "CH32_IRQ_TIM2_UP_PRIORITY not defined in xmcuconf.h"
+#endif
+#if !CH_IRQ_IS_VALID_KERNEL_PRIORITY(CH32_IRQ_TIM2_UP_PRIORITY)
+#error "Invalid IRQ priority assigned to CH32_IRQ_TIM2_UP_PRIORITY"
+#endif
+#if !defined(CH32_IRQ_TIM2_CC_PRIORITY)
+#error "CH32_IRQ_TIM2_CC_PRIORITY not defined in xmcuconf.h"
+#endif
+#if !CH_IRQ_IS_VALID_KERNEL_PRIORITY(CH32_IRQ_TIM2_CC_PRIORITY)
+#error "Invalid IRQ priority assigned to CH32_IRQ_TIM2_CC_PRIORITY"
+#endif
+#else
 #if !defined(CH32_IRQ_TIM2_PRIORITY)
 #error "CH32_IRQ_TIM2_PRIORITY not defined in xmcuconf.h"
 #endif
 #if !CH_IRQ_IS_VALID_KERNEL_PRIORITY(CH32_IRQ_TIM2_PRIORITY)
 #error "Invalid IRQ priority assigned to CH32_IRQ_TIM2_PRIORITY"
+#endif
 #endif
 #endif
 
@@ -133,7 +149,12 @@ static inline void ch32_tim_irq_init(void) {
   pficEnableVector(CH32_TIM1_CC_NUMBER, CH32_IRQ_TIM1_CC_PRIORITY);
 #endif
 #if defined(CH32_TIM2_IS_USED)
+#if defined(CH32_TIM2_UP_HANDLER)
+  pficEnableVector(CH32_TIM2_UP_NUMBER, CH32_IRQ_TIM2_UP_PRIORITY);
+  pficEnableVector(CH32_TIM2_CC_NUMBER, CH32_IRQ_TIM2_CC_PRIORITY);
+#else
   pficEnableVector(CH32_TIM2_NUMBER, CH32_IRQ_TIM2_PRIORITY);
+#endif
 #endif
 #if defined(CH32_TIM3_IS_USED)
   pficEnableVector(CH32_TIM3_NUMBER, CH32_IRQ_TIM3_PRIORITY);
@@ -163,7 +184,12 @@ static inline void ch32_tim_irq_deinit(void) {
   pficDisableVector(CH32_TIM1_CC_NUMBER);
 #endif
 #if defined(CH32_TIM2_IS_USED)
+#if defined(CH32_TIM2_UP_HANDLER)
+  pficDisableVector(CH32_TIM2_UP_NUMBER);
+  pficDisableVector(CH32_TIM2_CC_NUMBER);
+#else
   pficDisableVector(CH32_TIM2_NUMBER);
+#endif
 #endif
 #if defined(CH32_TIM3_IS_USED)
   pficDisableVector(CH32_TIM3_NUMBER);
@@ -236,7 +262,56 @@ CH_IRQ_HANDLER(CH32_TIM1_CC_HANDLER) {
 }
 #endif
 
-#if defined(CH32_TIM2_IS_USED) || defined(__DOXYGEN__)
+#if (defined(CH32_TIM2_IS_USED) && defined(CH32_TIM2_UP_HANDLER)) ||       \
+    defined(__DOXYGEN__)
+/**
+ * @brief   TIM2-UP interrupt handler.
+ *
+ * @isr
+ */
+CH_IRQ_HANDLER(CH32_TIM2_UP_HANDLER) {
+
+  CH_IRQ_PROLOGUE();
+
+#if (HAL_USE_GPT == TRUE) && (CH32_GPT_USE_TIM2 == TRUE)
+  gpt_lld_serve_interrupt(&GPTD2);
+#endif
+#if (HAL_USE_ICU == TRUE) && (CH32_ICU_USE_TIM2 == TRUE)
+  icu_lld_serve_interrupt(&ICUD2);
+#endif
+#if (HAL_USE_PWM == TRUE) && (CH32_PWM_USE_TIM2 == TRUE)
+  pwm_lld_serve_interrupt(&PWMD2);
+#endif
+
+  CH_IRQ_EPILOGUE();
+}
+#endif
+
+#if (defined(CH32_TIM2_IS_USED) && defined(CH32_TIM2_UP_HANDLER)) ||       \
+    defined(__DOXYGEN__)
+/**
+ * @brief   TIM2-CC interrupt handler.
+ * @note    Not used by the GPT driver.
+ *
+ * @isr
+ */
+CH_IRQ_HANDLER(CH32_TIM2_CC_HANDLER) {
+
+  CH_IRQ_PROLOGUE();
+
+#if (HAL_USE_ICU == TRUE) && (CH32_ICU_USE_TIM2 == TRUE)
+  icu_lld_serve_interrupt(&ICUD2);
+#endif
+#if (HAL_USE_PWM == TRUE) && (CH32_PWM_USE_TIM2 == TRUE)
+  pwm_lld_serve_interrupt(&PWMD2);
+#endif
+
+  CH_IRQ_EPILOGUE();
+}
+#endif
+
+#if (defined(CH32_TIM2_IS_USED) && !defined(CH32_TIM2_UP_HANDLER)) ||      \
+    defined(__DOXYGEN__)
 /**
  * @brief   TIM2 interrupt handler.
  *

@@ -79,8 +79,6 @@
 #define CH32_TIM_SMCFGR_SMS_MASK            (7U << 0)
 #define CH32_TIM_SMCFGR_SMS(n)              ((n) << 0)
 
-#define CH32_TIM_SMCFGR_OCCS                (1U << 3)
-
 #define CH32_TIM_SMCFGR_TS_MASK             (7U << 4)
 #define CH32_TIM_SMCFGR_TS(n)               ((n) << 4)
 
@@ -327,7 +325,8 @@
 /**
  * @brief   CH32 TIM registers block.
  * @note    This is the most general known form, not all timers have
- *          necessarily all registers and bits. All the counters have 16 bits.
+ *          necessarily all registers and bits. The width of the counter is in
+ *          the @p CH32_TIMx_IS_32BITS capabilities of the device.
  */
 typedef struct {
   volatile uint32_t     CTLR1;
