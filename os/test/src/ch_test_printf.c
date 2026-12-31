@@ -25,12 +25,17 @@
  */
 
 #include <limits.h>
+#include <stdint.h>
 
 #include "ch_test.h"
 
 /*===========================================================================*/
 /* Module local definitions.                                                 */
 /*===========================================================================*/
+
+#if UINTPTR_MAX > ULONG_MAX
+#error "Pointer formatting requires uintptr_t to fit in unsigned long"
+#endif
 
 /* Maximum number of octal digits of an unsigned long, excluding the sign:
    11 where long has 32 bits, 22 where it has 64 bits.*/
@@ -52,7 +57,7 @@
 /* Module local functions.                                                   */
 /*===========================================================================*/
 
-static char *test_ltoswd(char *p, long num, int radix, long divisor) {
+static char *test_ltoswd(char *p, unsigned long num, int radix, long divisor) {
   int i, c;
   char *q;
   unsigned long l, ll;
@@ -60,7 +65,7 @@ static char *test_ltoswd(char *p, long num, int radix, long divisor) {
   /* Unsigned arithmetic, mirroring chprintf(): the remainder and the
      division use the unsigned radix, so values at or above 2^31 and
      the magnitude of LONG_MIN convert correctly.*/
-  l = (unsigned long)num;
+  l = num;
   if (divisor == 0) {
     ll = l;
   } else {
@@ -87,7 +92,7 @@ static char *test_ltoswd(char *p, long num, int radix, long divisor) {
   return p;
 }
 
-static char *test_ltoa(char *p, long num, int radix) {
+static char *test_ltoa(char *p, unsigned long num, int radix) {
 
   return test_ltoswd(p, num, radix, 0);
 }
@@ -115,6 +120,7 @@ void test_putchar(char c) {
  *          The following parameter types (p) are supported:
  *          - <b>x</b> hexadecimal integer.
  *          - <b>X</b> hexadecimal long.
+ *          - <b>p</b>, <b>P</b> void pointer in uppercase hexadecimal.
  *          - <b>o</b> octal integer.
  *          - <b>O</b> octal long.
  *          - <b>d</b> decimal signed integer.
@@ -276,12 +282,14 @@ int test_vprintf(const char *fmt, va_list ap) {
         if (do_sign) {
           *p++ = '+';
         }
-      p = test_ltoa(p, arg, 10);
+      p = test_ltoa(p, (unsigned long)arg, 10);
+      break;
+    case 'P':
+    case 'p':
+      p = test_ltoa(p, (unsigned long)(uintptr_t)va_arg(ap, void *), 16);
       break;
     case 'X':
     case 'x':
-    case 'P':
-    case 'p':
       radix = 16;
       goto unsigned_common;
     case 'U':
@@ -298,7 +306,7 @@ unsigned_common:
       else {
         arg = va_arg(ap, unsigned int);
       }
-      p = test_ltoa(p, arg, radix);
+      p = test_ltoa(p, (unsigned long)arg, radix);
       break;
     default:
       *p++ = c;
@@ -343,6 +351,7 @@ unsigned_common:
  *          The following parameter types (p) are supported:
  *          - <b>x</b> hexadecimal integer.
  *          - <b>X</b> hexadecimal long.
+ *          - <b>p</b>, <b>P</b> void pointer in uppercase hexadecimal.
  *          - <b>o</b> octal integer.
  *          - <b>O</b> octal long.
  *          - <b>d</b> decimal signed integer.

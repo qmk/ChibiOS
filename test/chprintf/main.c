@@ -16,6 +16,7 @@
 
 #include <assert.h>
 #include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -39,6 +40,7 @@ static void check_format(const char *expected, const char *fmt, ...) {
 
 int main(void) {
   char expected[96];
+  void *ptr = expected;
 #if CHPRINTF_USE_LONGLONG
   char buf[5];
   unsigned i;
@@ -52,6 +54,13 @@ int main(void) {
                INT_MIN, LONG_MIN, ULONG_MAX, ULONG_MAX);
   check_format("-00042 +00017 ABCD", "%06i %+06D %X", -42, 17L, 0xABCDUL);
   check_format("-123 456", "%Ld %U", -123L, 456UL);
+
+  /* Pointers use uppercase hexadecimal digits without a prefix.*/
+  snprintf(expected, sizeof expected, "%lX", (unsigned long)(uintptr_t)ptr);
+  check_format(expected, "%p", ptr);
+  check_format(expected, "%P", ptr);
+  check_format(expected, "%lp", ptr);
+  check_format("0000 AB", "%04p %x", (void *)0, 0xABU);
 
 #if CHPRINTF_USE_LONGLONG
   check_format("0 0 0", "%llu %llo %llX", 0ULL, 0ULL, 0ULL);
