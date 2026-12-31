@@ -876,6 +876,9 @@ typedef struct {
   do {                                                                      \
     osalSysLock();                                                          \
     palDisablePadEventI(port, pad);                                         \
+    if (PAL_USE_WAIT == TRUE) {                                             \
+      osalOsRescheduleS();                                                  \
+    }                                                                       \
     osalSysUnlock();                                                        \
   } while (false)
 
@@ -939,6 +942,9 @@ typedef struct {
   do {                                                                      \
     osalSysLock();                                                          \
     palDisableLineEventI(line);                                             \
+    if (PAL_USE_WAIT == TRUE) {                                             \
+      osalOsRescheduleS();                                                  \
+    }                                                                       \
     osalSysUnlock();                                                        \
   } while (false)
 
