@@ -390,6 +390,9 @@
  *   Outside EP0, budget each IN maximum packet size and the larger of the
  *   two packet sizes for OUT, rounding each allocation up to four bytes.
  *   The demo sets `CH32_USB_USBHS_BUFFERS_SIZE` to 16 bytes.
+ * - **V407** uses the same driver on USBHS1, PA11 (D-) and PA12 (D+), as
+ *   `USBD1`. USBHS2 is not supported. The PLL reference is the undivided
+ *   HSE, which must be 20, 24, 25 or 32 MHz.
  * - **X035 HID1K** uses USBFS on PC17 (D+) and PC16 (D-). Match
  *   `CH32_USB_USBFS_VDD_5V` to MCU VDD. Use `TRUE` above 4 V as in the
  *   demo. `FALSE` is for 3.3 V and bypasses the regulator, which would
@@ -427,15 +430,16 @@
  * For a USB serial console, build one of the CDC tests below and look for
  * `XHAL USB CDC test` on the host serial port. All run at full speed.
  * In `source/usbcfg.c`, EP1 carries 64-byte packets in each direction
- * and EP2 IN carries 8-byte notifications. The V205 allocates 64 + 64 + 8
- * = 136 bytes. X035, CH592F, CH572D and CH570D allocate three fixed
- * 64-byte buffers, or 192 bytes. The board-specific `portab.c` files check
- * these budgets at build time. The CH592F and CH572D ones also require
+ * and EP2 IN carries 8-byte notifications. V205 and V407 allocate
+ * 64 + 64 + 8 = 136 bytes. X035, CH592F, CH572D and CH570D allocate three
+ * fixed 64-byte buffers, or 192 bytes. The board-specific `portab.c` files
+ * check these budgets at build time. The CH592F and CH572D ones also require
  * `CH5_USB_USBFS_SOF_NOTIFY`, because the serial driver flushes short
  * replies from that notification.
  *
  * @code{.sh}
  * make -C testxhal/USB_CDC -f make/ch32v205r_evt.make
+ * make -C testxhal/USB_CDC -f make/ch32v407v_evt.make
  * make -C testxhal/USB_CDC -f make/ch32x035f8u6.make
  * make -C testxhal/USB_CDC -f make/weact_ch592f.make
  * make -C testxhal/USB_CDC -f make/generic_ch572d.make CHIP=CH570D
@@ -454,6 +458,7 @@
  * | PAL | Ports A to E, EXTI lines | GPIOv1 | - |
  * | SIO | SIOD1 to SIOD10 | USARTv1 | - |
  * | TRNG | TRNGD1 | RNGv1 | - |
+ * | USB | USBD1 on USBHS1 | USBHSv2 | Own buffers |
  * | WDG | WDGD1 | IWDGv1 | - |
  *
  * Points to check in an application:

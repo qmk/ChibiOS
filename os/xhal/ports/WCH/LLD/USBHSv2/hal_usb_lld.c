@@ -853,7 +853,7 @@ void usb_lld_init(void) {
 #if CH32_USB_USE_USBHS == TRUE
   /* Driver initialization.*/
   usbObjectInit(&USBD1);
-  USBD1.usbhs   = (wch_usbhs_t *)USBHS_BASE;
+  USBD1.usbhs   = (wch_usbhs_t *)CH32_USBHS_BASE;
   USBD1.noffset = 0U;
 #endif
 }

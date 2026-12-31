@@ -33,6 +33,7 @@ include $(CHIBIOS)/os/xhal/ports/WCH/LLD/IWDGv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/RNGv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/TIMv1/driver.mk
 include $(CHIBIOS)/os/xhal/ports/WCH/LLD/USARTv1/driver.mk
+include $(CHIBIOS)/os/xhal/ports/WCH/LLD/USBHSv2/driver.mk
 
 # Shared variables
 ALLCSRC += $(PLATFORMSRC)
