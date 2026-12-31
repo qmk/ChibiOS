@@ -84,6 +84,24 @@
 #define CH32_CAN1_SCE_NUMBER                38U
 
 /*
+ * TIM units.
+ */
+#define CH32_TIM1_BRK_HANDLER               VectorA0
+#define CH32_TIM1_BRK_NUMBER                40U
+#define CH32_TIM1_UP_HANDLER                VectorA4
+#define CH32_TIM1_UP_NUMBER                 41U
+#define CH32_TIM1_TRGCO_HANDLER             VectorA8
+#define CH32_TIM1_TRGCO_NUMBER              42U
+#define CH32_TIM1_CC_HANDLER                VectorAC
+#define CH32_TIM1_CC_NUMBER                 43U
+#define CH32_TIM2_HANDLER                   VectorB0
+#define CH32_TIM2_NUMBER                    44U
+#define CH32_TIM3_HANDLER                   VectorB4
+#define CH32_TIM3_NUMBER                    45U
+#define CH32_TIM4_HANDLER                   VectorB8
+#define CH32_TIM4_NUMBER                    46U
+
+/*
  * USART units.
  */
 #define CH32_USART1_HANDLER                 VectorD4

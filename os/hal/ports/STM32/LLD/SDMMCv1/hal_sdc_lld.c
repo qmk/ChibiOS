@@ -145,7 +145,7 @@ __STATIC_FORCEINLINE uint32_t sdc_lld_get_timeout(SDCDriver *sdcp,
   else {
     div = (clkcr & SDMMC_CLKCR_CLKDIV_Msk) + 2U;
   }
-  return (((sdcp->clkfreq / (div * 2U)) / 1000U) * ms);
+  return (((sdcp->clkfreq / div) / 1000U) * ms);
 }
 
 /**

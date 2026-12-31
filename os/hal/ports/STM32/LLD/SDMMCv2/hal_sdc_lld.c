@@ -118,8 +118,14 @@ static uint32_t sdc_lld_clkdiv(SDCDriver *sdcp, uint32_t f) {
  */
 __STATIC_FORCEINLINE uint32_t sdc_lld_get_timeout(SDCDriver *sdcp,
                                                   uint32_t ms) {
-  uint32_t div = (sdcp->sdmmc->CLKCR & SDMMC_CLKCR_CLKDIV_Msk) + 1U;
-  return (((sdcp->clkfreq / (div * 2U)) / 1000U) * ms);
+  uint32_t div;
+
+  /* The kernel clock is divided by CLKDIV * 2, zero means not divided.*/
+  div = (sdcp->sdmmc->CLKCR & SDMMC_CLKCR_CLKDIV_Msk) * 2U;
+  if (div == 0U) {
+    div = 1U;
+  }
+  return (((sdcp->clkfreq / div) / 1000U) * ms);
 }
 
 /**
