@@ -177,7 +177,11 @@
 #define CH32_I2C1_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 6)
 
 /* ADC attributes. Channels 16 and 17 are the temperature sensor and the
-   internal reference, only ADC1 has them.*/
+   internal reference, only ADC1 has them. The sampling times of type 1 are from
+   1.5 to 239.5 cycles, those of type 2 from 3.5 to 239.5 cycles.*/
+#define CH32_ADC_BUS_CLOCK                  CH32_PCLK2
+#define CH32_ADC_SAMPLING_TYPE              1
+#define CH32_ADC_HAS_AUX                    TRUE
 #define CH32_HAS_ADC1                       TRUE
 #define CH32_ADC1_DMA_STREAM                CH32_DMA_STREAM_ID(1, 12)
 #define CH32_HAS_ADC2                       TRUE

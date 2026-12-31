@@ -87,6 +87,15 @@
 #if !defined(CH32_PCLK_MAX) || defined(__DOXYGEN__)
 #define CH32_PCLK_MAX           144000000U
 #endif
+
+/**
+ * @brief   Maximum ADC clock frequency.
+ * @note    Datasheet figure. The reference manual recommends up to 80MHz, the
+ *          limit can be raised from the configuration file.
+ */
+#if !defined(CH32_ADCCLK_MAX) || defined(__DOXYGEN__)
+#define CH32_ADCCLK_MAX         64000000U
+#endif
 /** @} */
 
 /**

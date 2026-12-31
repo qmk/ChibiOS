@@ -57,6 +57,7 @@
 /*
  * IRQ system settings.
  */
+#define CH32_IRQ_ADC1_PRIORITY              3
 #define CH32_IRQ_CAN1_PRIORITY              3
 #define CH32_IRQ_TIM1_UP_PRIORITY           3
 #define CH32_IRQ_TIM1_CC_PRIORITY           3
@@ -74,6 +75,13 @@
 #define CH32_IRQ_SPI1_PRIORITY              3
 #define CH32_IRQ_SPI2_PRIORITY              3
 #define CH32_IRQ_USBHS_PRIORITY             2
+
+/*
+ * ADC driver system settings.
+ */
+#define CH32_ADC_USE_ADC1                   FALSE
+#define CH32_ADC_ADCPRE                     CH32_ADC_ADCPRE_DIV8
+#define CH32_ADC_ADC1_DMA_PRIORITY          2
 
 /*
  * CAN driver system settings.

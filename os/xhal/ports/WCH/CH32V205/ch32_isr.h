@@ -72,6 +72,12 @@
 #define CH32_DMA2_CH8_NUMBER                84U
 
 /*
+ * ADC units.
+ */
+#define CH32_ADC1_HANDLER                   Vector88
+#define CH32_ADC1_NUMBER                    34U
+
+/*
  * CAN units.
  */
 #define CH32_CAN1_TX_HANDLER                Vector8C

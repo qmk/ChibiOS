@@ -103,6 +103,17 @@
 #define CH32_DMA1_NUM_CHANNELS              8
 #define CH32_DMA2_NUM_CHANNELS              8
 
+/* ADC attributes. There is a single unit, channels 16, 17 and 18 are the
+   temperature sensor, the internal reference and VDDA/2. The sampling times
+   are from 3.5 to 239.5 cycles. The stream is that of the reset value of the
+   EXTEND_CTR1 register.*/
+#define CH32_ADC_BUS_CLOCK                  CH32_PCLK2
+#define CH32_ADC_SAMPLING_TYPE              2
+#define CH32_ADC_HAS_AUX                    FALSE
+#define CH32_HAS_ADC1                       TRUE
+#define CH32_ADC1_DMA_STREAM                CH32_DMA_STREAM_ID(1, 1)
+#define CH32_HAS_ADC2                       FALSE
+
 /* SPI attributes. SPI1 is on the PB2 bus, SPI2 on PB1, there is no I2S. The
    streams are those of the reset value of the EXTEND_CTR1 register.*/
 #define CH32_HAS_SPI1                       TRUE
