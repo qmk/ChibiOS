@@ -18,9 +18,14 @@
  * @file    GPIOv1/hal_pal_lld.h
  * @brief   WCH PAL low level driver header.
  * @details The GPIO block has the mode registers of the STM32F1 one, with
- *          four configuration bits per pad, and in addition a four bits
- *          alternate function selector per pad, which is located in the
- *          AFIO block.
+ *          four configuration bits per pad.
+ *          Where @p CH32_GPIO_HAS_AFR is @p TRUE there is in addition a four
+ *          bits alternate function selector per pad, which is located in the
+ *          AFIO block. On the other devices the remapping fields of the AFIO
+ *          block move whole peripherals: that is a board matter, see
+ *          @p PCFR1 and @p PCFR2.
+ *          The pad events use the EXTI lines 0 to 15. A line serves the pads
+ *          of the same number of all the ports, one port at a time.
  *
  * @addtogroup PAL
  * @{
@@ -74,6 +79,7 @@
 #define PAL_CH32_PUPDR_PULLUP           (1U << 5U)
 #define PAL_CH32_PUPDR_PULLDOWN         (2U << 5U)
 
+#if (CH32_GPIO_HAS_AFR == TRUE) || defined(__DOXYGEN__)
 #define PAL_CH32_ALTERNATE_MASK         (15U << 7U)
 #define PAL_CH32_ALTERNATE(n)           ((n) << 7U)
 
@@ -106,6 +112,28 @@
  */
 #define PAL_MODE_ALTERNATE_INPUT(n)     (PAL_CH32_MODE_INPUT |              \
                                          PAL_CH32_ALTERNATE(n))
+
+#else /* CH32_GPIO_HAS_AFR != TRUE */
+/**
+ * @brief   Alternate function output, push-pull.
+ */
+#define PAL_MODE_ALTERNATE_PUSHPULL     (PAL_CH32_MODE_ALTERNATE |          \
+                                         PAL_CH32_OTYPE_PUSHPULL)
+
+/**
+ * @brief   Alternate function output, open drain.
+ */
+#define PAL_MODE_ALTERNATE_OPENDRAIN    (PAL_CH32_MODE_ALTERNATE |          \
+                                         PAL_CH32_OTYPE_OPENDRAIN)
+
+/**
+ * @brief   Alternate function input.
+ * @details Inputs of an alternate function are pads in input mode, a pull
+ *          resistor can be added by combining this mode with
+ *          @p PAL_CH32_PUPDR_PULLUP or @p PAL_CH32_PUPDR_PULLDOWN.
+ */
+#define PAL_MODE_ALTERNATE_INPUT        PAL_CH32_MODE_INPUT
+#endif /* CH32_GPIO_HAS_AFR != TRUE */
 /** @} */
 
 /**
@@ -249,8 +277,13 @@ typedef uint32_t iopadid_t;
 /* Derived constants and error checks.                                       */
 /*===========================================================================*/
 
-#if (PAL_USE_CALLBACKS == TRUE) || (PAL_USE_WAIT == TRUE)
-#error "PAL events are not implemented by this driver"
+#if !defined(CH32_GPIO_HAS_AFR)
+#error "CH32_GPIO_HAS_AFR not defined in registry"
+#endif
+
+#if ((PAL_USE_CALLBACKS == TRUE) || (PAL_USE_WAIT == TRUE)) &&              \
+    !defined(CH32_EXTI0_HANDLER)
+#error "PAL events are not supported on this device"
 #endif
 
 /*===========================================================================*/
@@ -413,7 +446,7 @@ typedef uint32_t iopadid_t;
  * @notapi
  */
 #define pal_lld_setgroupmode(port, mask, offset, mode)                      \
-  _pal_lld_setgroupmode(port, (mask) << (offset), mode)
+  _pal_lld_setgroupmode(port, (uint32_t)(mask) << (offset), mode)
 
 /**
  * @brief   Writes a logical state on an output pad.
@@ -427,6 +460,77 @@ typedef uint32_t iopadid_t;
  */
 #define pal_lld_writepad(port, pad, bit) pal_lld_writegroup(port, 1, pad, bit)
 
+#if (PAL_USE_WAIT == TRUE) || (PAL_USE_CALLBACKS == TRUE) ||                \
+    defined(__DOXYGEN__)
+/**
+ * @brief   Returns a PAL event structure associated to a pad.
+ *
+ * @param[in] port      port identifier
+ * @param[in] pad       pad number within the port
+ *
+ * @notapi
+ */
+#define pal_lld_get_pad_event(port, pad)                                    \
+  ((void)(port), &_pal_events[(pad) & 15U])
+
+/**
+ * @brief   Returns a PAL event structure associated to a line.
+ *
+ * @param[in] line      line identifier
+ *
+ * @notapi
+ */
+#define pal_lld_get_line_event(line) (&_pal_events[PAL_PAD(line)])
+
+/**
+ * @brief   Pad event enable.
+ * @note    The pad is not configured here, its mode must be an input one.
+ *
+ * @param[in] port      port identifier
+ * @param[in] pad       pad number within the port
+ * @param[in] mode      pad event mode
+ *
+ * @notapi
+ */
+#define pal_lld_enablepadevent(port, pad, mode)                             \
+  _pal_lld_enablepadevent(port, pad, mode)
+
+/**
+ * @brief   Pad event disable.
+ * @details This function disables previously programmed event callbacks.
+ *
+ * @param[in] port      port identifier
+ * @param[in] pad       pad number within the port
+ *
+ * @notapi
+ */
+#define pal_lld_disablepadevent(port, pad)                                  \
+  _pal_lld_disablepadevent(port, pad)
+
+/**
+ * @brief   Returns the enable state of a pad event.
+ *
+ * @param[in] port      port identifier
+ * @param[in] pad       pad number within the port
+ * @return              The pad event enable state.
+ * @retval false        if the pad event is disabled.
+ * @retval true         if the pad event is enabled.
+ *
+ * @notapi
+ */
+#define pal_lld_ispadeventenabled(port, pad)                                \
+  _pal_lld_ispadeventenabled(port, pad)
+#endif
+
+/*===========================================================================*/
+/* External declarations.                                                    */
+/*===========================================================================*/
+
+#if ((PAL_USE_WAIT == TRUE) || (PAL_USE_CALLBACKS == TRUE)) &&              \
+    !defined(__DOXYGEN__)
+extern palevent_t _pal_events[16];
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -434,6 +538,14 @@ extern "C" {
   void _pal_lld_setgroupmode(ioportid_t port,
                              ioportmask_t mask,
                              iomode_t mode);
+#if (PAL_USE_WAIT == TRUE) || (PAL_USE_CALLBACKS == TRUE)
+  void _pal_lld_enablepadevent(ioportid_t port,
+                               iopadid_t pad,
+                               ioeventmode_t mode);
+  void _pal_lld_disablepadevent(ioportid_t port, iopadid_t pad);
+  bool _pal_lld_ispadeventenabled(ioportid_t port, iopadid_t pad);
+  void _pal_lld_serve_interrupt(uint32_t lines);
+#endif
 #ifdef __cplusplus
 }
 #endif

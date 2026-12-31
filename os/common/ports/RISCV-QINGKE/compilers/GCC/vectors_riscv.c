@@ -63,6 +63,11 @@
 
 /**
  * @brief   Default handler for unhandled interrupts.
+ * @note    It is weak, an application can define its own. It has to be a plain
+ *          C function, as those written with @p CH_IRQ_HANDLER(), without an
+ *          interrupt attribute: the common interrupt entry calls it on the
+ *          interrupt stack. It can return, @p mcause holds the number of the
+ *          interrupt.
  */
 __attribute__((weak))
 void _unhandled_irq(void) {
@@ -71,147 +76,159 @@ void _unhandled_irq(void) {
   }
 }
 
+/**
+ * @brief   Target of the vectors without a handler.
+ * @details An alias is resolved in this file, to the function defined here:
+ *          the vectors are aliased to this call and not to
+ *          @p _unhandled_irq, or they would ignore a definition of it in
+ *          another file.
+ */
+static void vector_default(void) {
+
+  _unhandled_irq();
+}
+
 /*===========================================================================*/
 /* Weak VectorXX declarations.                                               */
-/* Each is aliased to _unhandled_irq so HAL drivers can override them.       */
+/* Each is aliased to vector_default so HAL drivers can override them.       */
 /*===========================================================================*/
 
-/* IRQ 12 */ void Vector30(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 13 */ void Vector34(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 14 */ void Vector38(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 16 */ void Vector40(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 17 */ void Vector44(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 18 */ void Vector48(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 19 */ void Vector4C(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 20 */ void Vector50(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 21 */ void Vector54(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 22 */ void Vector58(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 23 */ void Vector5C(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 24 */ void Vector60(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 25 */ void Vector64(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 26 */ void Vector68(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 27 */ void Vector6C(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 28 */ void Vector70(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 29 */ void Vector74(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 30 */ void Vector78(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 31 */ void Vector7C(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 32 */ void Vector80(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 33 */ void Vector84(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 34 */ void Vector88(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 35 */ void Vector8C(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 36 */ void Vector90(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 37 */ void Vector94(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 38 */ void Vector98(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 39 */ void Vector9C(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 40 */ void VectorA0(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 41 */ void VectorA4(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 42 */ void VectorA8(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 43 */ void VectorAC(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 44 */ void VectorB0(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 45 */ void VectorB4(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 46 */ void VectorB8(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 47 */ void VectorBC(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 48 */ void VectorC0(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 49 */ void VectorC4(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 50 */ void VectorC8(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 51 */ void VectorCC(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 52 */ void VectorD0(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 53 */ void VectorD4(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 54 */ void VectorD8(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 55 */ void VectorDC(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 56 */ void VectorE0(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 57 */ void VectorE4(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 58 */ void VectorE8(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 59 */ void VectorEC(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 60 */ void VectorF0(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 61 */ void VectorF4(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 62 */ void VectorF8(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 63 */ void VectorFC(void)  __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 64 */ void Vector100(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 65 */ void Vector104(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 66 */ void Vector108(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 67 */ void Vector10C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 68 */ void Vector110(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 69 */ void Vector114(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 70 */ void Vector118(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 71 */ void Vector11C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 72 */ void Vector120(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 73 */ void Vector124(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 74 */ void Vector128(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 75 */ void Vector12C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 76 */ void Vector130(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 77 */ void Vector134(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 78 */ void Vector138(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 79 */ void Vector13C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 80 */ void Vector140(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 81 */ void Vector144(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 82 */ void Vector148(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 83 */ void Vector14C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 84 */ void Vector150(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 85 */ void Vector154(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 86 */ void Vector158(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 87 */ void Vector15C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 88 */ void Vector160(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 89 */ void Vector164(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 90 */ void Vector168(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 91 */ void Vector16C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 92 */ void Vector170(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 93 */ void Vector174(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 94 */ void Vector178(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 95 */ void Vector17C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 96 */ void Vector180(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 97 */ void Vector184(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 98 */ void Vector188(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 99 */ void Vector18C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 100 */ void Vector190(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 101 */ void Vector194(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 102 */ void Vector198(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 103 */ void Vector19C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 104 */ void Vector1A0(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 105 */ void Vector1A4(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 106 */ void Vector1A8(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 107 */ void Vector1AC(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 108 */ void Vector1B0(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 109 */ void Vector1B4(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 110 */ void Vector1B8(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 111 */ void Vector1BC(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 112 */ void Vector1C0(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 113 */ void Vector1C4(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 114 */ void Vector1C8(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 115 */ void Vector1CC(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 116 */ void Vector1D0(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 117 */ void Vector1D4(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 118 */ void Vector1D8(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 119 */ void Vector1DC(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 120 */ void Vector1E0(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 121 */ void Vector1E4(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 122 */ void Vector1E8(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 123 */ void Vector1EC(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 124 */ void Vector1F0(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 125 */ void Vector1F4(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 126 */ void Vector1F8(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 127 */ void Vector1FC(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 128 */ void Vector200(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 129 */ void Vector204(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 130 */ void Vector208(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 131 */ void Vector20C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 132 */ void Vector210(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 133 */ void Vector214(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 134 */ void Vector218(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 135 */ void Vector21C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 136 */ void Vector220(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 137 */ void Vector224(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 138 */ void Vector228(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 139 */ void Vector22C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 140 */ void Vector230(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 141 */ void Vector234(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 142 */ void Vector238(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 143 */ void Vector23C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 144 */ void Vector240(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 145 */ void Vector244(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 146 */ void Vector248(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 147 */ void Vector24C(void) __attribute__((weak, alias("_unhandled_irq")));
-/* IRQ 148 */ void Vector250(void) __attribute__((weak, alias("_unhandled_irq")));
+/* IRQ 12 */ void Vector30(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 13 */ void Vector34(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 14 */ void Vector38(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 16 */ void Vector40(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 17 */ void Vector44(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 18 */ void Vector48(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 19 */ void Vector4C(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 20 */ void Vector50(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 21 */ void Vector54(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 22 */ void Vector58(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 23 */ void Vector5C(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 24 */ void Vector60(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 25 */ void Vector64(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 26 */ void Vector68(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 27 */ void Vector6C(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 28 */ void Vector70(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 29 */ void Vector74(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 30 */ void Vector78(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 31 */ void Vector7C(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 32 */ void Vector80(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 33 */ void Vector84(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 34 */ void Vector88(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 35 */ void Vector8C(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 36 */ void Vector90(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 37 */ void Vector94(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 38 */ void Vector98(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 39 */ void Vector9C(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 40 */ void VectorA0(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 41 */ void VectorA4(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 42 */ void VectorA8(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 43 */ void VectorAC(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 44 */ void VectorB0(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 45 */ void VectorB4(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 46 */ void VectorB8(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 47 */ void VectorBC(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 48 */ void VectorC0(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 49 */ void VectorC4(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 50 */ void VectorC8(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 51 */ void VectorCC(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 52 */ void VectorD0(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 53 */ void VectorD4(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 54 */ void VectorD8(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 55 */ void VectorDC(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 56 */ void VectorE0(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 57 */ void VectorE4(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 58 */ void VectorE8(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 59 */ void VectorEC(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 60 */ void VectorF0(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 61 */ void VectorF4(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 62 */ void VectorF8(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 63 */ void VectorFC(void)  __attribute__((weak, alias("vector_default")));
+/* IRQ 64 */ void Vector100(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 65 */ void Vector104(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 66 */ void Vector108(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 67 */ void Vector10C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 68 */ void Vector110(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 69 */ void Vector114(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 70 */ void Vector118(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 71 */ void Vector11C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 72 */ void Vector120(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 73 */ void Vector124(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 74 */ void Vector128(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 75 */ void Vector12C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 76 */ void Vector130(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 77 */ void Vector134(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 78 */ void Vector138(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 79 */ void Vector13C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 80 */ void Vector140(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 81 */ void Vector144(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 82 */ void Vector148(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 83 */ void Vector14C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 84 */ void Vector150(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 85 */ void Vector154(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 86 */ void Vector158(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 87 */ void Vector15C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 88 */ void Vector160(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 89 */ void Vector164(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 90 */ void Vector168(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 91 */ void Vector16C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 92 */ void Vector170(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 93 */ void Vector174(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 94 */ void Vector178(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 95 */ void Vector17C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 96 */ void Vector180(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 97 */ void Vector184(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 98 */ void Vector188(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 99 */ void Vector18C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 100 */ void Vector190(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 101 */ void Vector194(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 102 */ void Vector198(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 103 */ void Vector19C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 104 */ void Vector1A0(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 105 */ void Vector1A4(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 106 */ void Vector1A8(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 107 */ void Vector1AC(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 108 */ void Vector1B0(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 109 */ void Vector1B4(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 110 */ void Vector1B8(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 111 */ void Vector1BC(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 112 */ void Vector1C0(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 113 */ void Vector1C4(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 114 */ void Vector1C8(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 115 */ void Vector1CC(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 116 */ void Vector1D0(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 117 */ void Vector1D4(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 118 */ void Vector1D8(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 119 */ void Vector1DC(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 120 */ void Vector1E0(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 121 */ void Vector1E4(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 122 */ void Vector1E8(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 123 */ void Vector1EC(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 124 */ void Vector1F0(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 125 */ void Vector1F4(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 126 */ void Vector1F8(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 127 */ void Vector1FC(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 128 */ void Vector200(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 129 */ void Vector204(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 130 */ void Vector208(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 131 */ void Vector20C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 132 */ void Vector210(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 133 */ void Vector214(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 134 */ void Vector218(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 135 */ void Vector21C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 136 */ void Vector220(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 137 */ void Vector224(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 138 */ void Vector228(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 139 */ void Vector22C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 140 */ void Vector230(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 141 */ void Vector234(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 142 */ void Vector238(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 143 */ void Vector23C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 144 */ void Vector240(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 145 */ void Vector244(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 146 */ void Vector248(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 147 */ void Vector24C(void) __attribute__((weak, alias("vector_default")));
+/* IRQ 148 */ void Vector250(void) __attribute__((weak, alias("vector_default")));
 
 /*===========================================================================*/
 /* Software vector table.                                                    */

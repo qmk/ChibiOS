@@ -139,6 +139,24 @@
 #define CH32_SIO_USE_USART8                 FALSE
 #endif
 
+/**
+ * @brief   SIO driver 9 enable switch.
+ * @details If set to @p TRUE the support for USART9 is included.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(CH32_SIO_USE_USART9) || defined(__DOXYGEN__)
+#define CH32_SIO_USE_USART9                 FALSE
+#endif
+
+/**
+ * @brief   SIO driver 10 enable switch.
+ * @details If set to @p TRUE the support for USART10 is included.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(CH32_SIO_USE_USART10) || defined(__DOXYGEN__)
+#define CH32_SIO_USE_USART10                FALSE
+#endif
+
 /** @} */
 
 /*===========================================================================*/
@@ -177,10 +195,19 @@
 #error "USART8 not present in the selected device"
 #endif
 
+#if CH32_SIO_USE_USART9 && !CH32_HAS_USART9
+#error "USART9 not present in the selected device"
+#endif
+
+#if CH32_SIO_USE_USART10 && !CH32_HAS_USART10
+#error "USART10 not present in the selected device"
+#endif
+
 #if !CH32_SIO_USE_USART1 && !CH32_SIO_USE_USART2 &&                         \
     !CH32_SIO_USE_USART3 && !CH32_SIO_USE_USART4 &&                         \
     !CH32_SIO_USE_USART5 && !CH32_SIO_USE_USART6 &&                         \
-    !CH32_SIO_USE_USART7 && !CH32_SIO_USE_USART8
+    !CH32_SIO_USE_USART7 && !CH32_SIO_USE_USART8 &&                         \
+    !CH32_SIO_USE_USART9 && !CH32_SIO_USE_USART10
 #error "SIO driver activated but no USART peripheral assigned"
 #endif
 
@@ -257,6 +284,22 @@
 #endif
 #endif
 
+#if CH32_SIO_USE_USART9
+#if defined(CH32_USART9_IS_USED)
+#error "SIOD9 requires USART9 but it is already used"
+#else
+#define CH32_USART9_IS_USED
+#endif
+#endif
+
+#if CH32_SIO_USE_USART10
+#if defined(CH32_USART10_IS_USED)
+#error "SIOD10 requires USART10 but it is already used"
+#else
+#define CH32_USART10_IS_USED
+#endif
+#endif
+
 /*===========================================================================*/
 /* Driver data structures and types.                                         */
 /*===========================================================================*/
@@ -273,6 +316,8 @@
   USART_TypeDef             *usart;                                         \
   /* Clock frequency of the USART.*/                                        \
   uint32_t                  clock;                                          \
+  /* Interrupt vector number.*/                                             \
+  uint32_t                  irq;                                            \
   /* Events taken from the status register and not yet returned.*/          \
   sioevents_t               latched;                                        \
   /* Status flags taken already, to be cleared by a data read.*/            \
@@ -280,6 +325,8 @@
   /* Status flags whose interrupt has been served and is masked until the   \
      flag is cleared.*/                                                     \
   uint32_t                  delivered;                                      \
+  /* Awaited events taken before their interrupt, waiters to be woken.*/    \
+  sioevents_t               wakeups;                                        \
   /* The end of the last transmission has been acknowledged.*/              \
   bool                      txend_acked
 
@@ -408,6 +455,14 @@ extern SIODriver SIOD7;
 
 #if (CH32_SIO_USE_USART8 == TRUE) && !defined(__DOXYGEN__)
 extern SIODriver SIOD8;
+#endif
+
+#if (CH32_SIO_USE_USART9 == TRUE) && !defined(__DOXYGEN__)
+extern SIODriver SIOD9;
+#endif
+
+#if (CH32_SIO_USE_USART10 == TRUE) && !defined(__DOXYGEN__)
+extern SIODriver SIOD10;
 #endif
 
 #ifdef __cplusplus

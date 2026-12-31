@@ -30,7 +30,9 @@
  * that event belongs to the stopped transfer and must not be served.
  *
  * Finally the last channel is released from its own callback, after another
- * allocation raised the priority of the live vector.
+ * allocation raised the priority of the live vector, and channel 0 is
+ * released in quiet mode, which must not leave an interrupt for the next
+ * owner.
  *
  * Results are reported on UART0 (GPIO0/GPIO1) at 115200-8-N-1.
  */
@@ -394,6 +396,61 @@ static void test_release_from_callback(void) {
   }
 }
 
+/*===========================================================================*/
+/* Channel 0 released while its interrupts are quiet.                        */
+/*===========================================================================*/
+
+/*
+ * In quiet mode a zero written to a trigger register raises the channel
+ * interrupt. Releasing the channel must not do that, the next owner would
+ * be called for a transfer it never started. Only channel 0 is affected,
+ * the released state of the others is not zero. A second channel keeps the
+ * DMA block out of reset, a reset would clear the interrupt.
+ */
+
+static volatile uint32_t quiet_callbacks;
+
+static void quiet_cb(void *p, uint32_t ct) {
+
+  (void)p;
+  (void)ct;
+
+  quiet_callbacks++;
+}
+
+static void test_release_quiet(void) {
+  const rp_dma_channel_t *chp1, *chp2;
+  bool ok;
+
+  quiet_callbacks = 0U;
+  chp1 = dmaChannelAlloc(0U, 3U, NULL, NULL);
+  chp2 = dmaChannelAlloc(1U, 3U, NULL, NULL);
+  ok = (chp1 != NULL) && (chp2 != NULL);
+  report("quiet test channels allocated", ok);
+
+  if (ok) {
+    dmaChannelSetModeX(chp1, RST_MODE | DMA_CTRL_TRIG_IRQ_QUIET);
+    dmaChannelFree(chp1);
+    report("no interrupt left by the release",
+           (DMA->INTR & (1U << 0)) == 0U);
+
+    chp1 = dmaChannelAlloc(0U, 3U, quiet_cb, NULL);
+    ok = chp1 != NULL;
+    if (ok) {
+      dmaChannelEnableInterruptX(chp1);
+      chThdSleepMilliseconds(10);
+    }
+    report("next owner not called", ok && (quiet_callbacks == 0U));
+  }
+
+  if (chp1 != NULL) {
+    dmaChannelFree(chp1);
+  }
+  if (chp2 != NULL) {
+    dmaChannelFree(chp2);
+  }
+}
+
 int main(void) {
   uint32_t i, moved;
   bool ok;
@@ -478,6 +535,9 @@ int main(void) {
   /* Channel released from its callback, it must be the last one.*/
   dmaChannelFree(dmachp);
   test_release_from_callback();
+
+  /* Channel 0 released in quiet mode.*/
+  test_release_quiet();
 
   {
     char buf[80];

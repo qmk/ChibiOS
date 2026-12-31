@@ -577,20 +577,22 @@ static inline void __port_write_mstatus(uint32_t value) {
 
 /**
  * @brief   Set bits in mstatus CSR.
+ * @note    Constants up to 31 use the immediate form of the instruction.
  *
  * @param[in] bits      The bits to set.
  */
 static inline void __port_set_mstatus(uint32_t bits) {
-  __asm__ volatile ("csrs mstatus, %0" : : "r"(bits));
+  __asm__ volatile ("csrs%i0 mstatus, %0" : : "rK"(bits));
 }
 
 /**
  * @brief   Clear bits in mstatus CSR.
+ * @note    Constants up to 31 use the immediate form of the instruction.
  *
  * @param[in] bits      The bits to clear.
  */
 static inline void __port_clear_mstatus(uint32_t bits) {
-  __asm__ volatile ("csrc mstatus, %0" : : "r"(bits));
+  __asm__ volatile ("csrc%i0 mstatus, %0" : : "rK"(bits));
 }
 
 /**

@@ -16,8 +16,8 @@
 
 /**
  * @file    USBFSv2/hal_usb_lld.h
- * @brief   WCH USBFS (CH32X035 and CH592) USB subsystem low level driver
- *          header.
+ * @brief   WCH USBFS (CH32X035, CH592, CH572 and CH570) USB subsystem low
+ *          level driver header.
  * @details On CH32X035 starting USB takes over PC16 (D-) and PC17 (D+) and
  *          sets the transceiver supply and pull-up in AFIO. Stopping
  *          leaves both pads as floating inputs. Reconfigure them before
@@ -27,6 +27,13 @@
  *          and clears @p CH5_UDP_PU_EN in the same register so that the
  *          controller alone switches the D+ pull-up. Stopping clears both
  *          bits. The GPIO configuration of the two pads is not touched.
+ * @details On CH572 and CH570 the data lines are the debug pins, PA0 is
+ *          SWDIO and D-, PA1 is SWCLK and D+. Starting USB makes both pads
+ *          floating inputs, turns the debug interface off and gives the
+ *          pads to the transceiver in @p CH5_PIN_ALTERNATE. A debug probe
+ *          loses the device until the device is reset. Stopping leaves both
+ *          pads as floating inputs and the debug interface off, a host can
+ *          be attached. The application can set @p CH5_PIN_DEBUG_EN.
  * @note    Isochronous endpoints are unsupported. Check packet sizes and
  *          the endpoint buffer budget with assertions enabled.
  *
@@ -70,13 +77,17 @@
 /*===========================================================================*/
 
 #if (WCH_USBFS_CH5 == TRUE) && !defined(__DOXYGEN__)
-/* CH592 USB is clocked from the 480MHz PLL. Limit the EP0 guarded
-   stores to the two tested PLL profiles.*/
+/* USB is clocked from the PLL, which the PLL profiles of HCLK keep
+   powered. All of them run at 48MHz or more, fast enough for the endpoint
+   zero guarded stores, see usb_ep0_try_in().*/
 #if !CH5_HAS_USBFS || !CH5_USB_USE_USBFS
-#error "USB driver activated without CH592 USBFS"
+#error "USB driver activated without USBFS"
 #endif
-#if (CH5_HCLK != 48000000U) && (CH5_HCLK != 60000000U)
-#error "CH592 USBFS requires a 48MHz or 60MHz PLL profile"
+#if CH5_HCLK < 48000000U
+#error "USBFS requires a PLL profile of at least 48MHz"
+#endif
+#if !defined(WCH_USBFS_DEBUG_PINS)
+#error "WCH_USBFS_DEBUG_PINS not defined in registry"
 #endif
 #if !defined(WCH_USBFS_SRAM_SIZE)
 #error "WCH_USBFS_SRAM_SIZE not defined in registry"

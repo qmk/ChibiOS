@@ -16,13 +16,14 @@
 
 /**
  * @file    USBFSv2/hal_usb_lld.c
- * @brief   WCH USBFS (CH32X035 and CH592) USB subsystem low level driver
- *          source.
+ * @brief   WCH USBFS (CH32X035, CH592, CH572 and CH570) USB subsystem low
+ *          level driver source.
  * @details The controller reports one transaction at a time: the transfer
  *          flag, the endpoint and the token in @p INT_ST and the received
  *          size in @p RX_LEN all describe the last one, and with
  *          @p INT_BUSY set it answers NAK to the host until the flag has
- *          been cleared (CH32X035 section 18.2.1.1, CH592 section 17.2.1).
+ *          been cleared (CH32X035 section 18.2.1.1, CH592 section 17.2.1,
+ *          CH572 section 16.2.1).
  *          The interrupt handler serves the transaction and clears the
  *          flag last. A SETUP packet is not answered NAK: it is received
  *          in the endpoint zero buffer while the flag is set and is
@@ -388,6 +389,50 @@ static inline bool usb_setup_is_pending(hal_usb_driver_c *usbp) {
 
 #if WCH_USBFS_CH5 == TRUE
 /**
+ * @brief   Gives the data lines to the transceiver.
+ * @details The forced D+ pull-up is turned off, the controller alone
+ *          attaches the device. Data lines shared with the debug interface
+ *          are floating inputs before it releases them, CH572 tables 7-5
+ *          and 7-9. The controller is reset first, with its pull-up off, in
+ *          case earlier code left it running.
+ * @note    Called with the kernel locked, the registers are shared with the
+ *          PAL driver and the board code.
+ */
+static void usb_acquire_pins(void) {
+
+#if WCH_USBFS_DEBUG_PINS == TRUE
+  USBD1.usbfs->BASE_CTRL = (uint8_t)(USBFS_BASE_CTRL_RST_SIE |
+                                     USBFS_BASE_CTRL_CLR_ALL);
+  GPIOA->DIR &= ~CH5_USB_PADS;
+  GPIOA->PU &= ~CH5_USB_PADS;
+  GPIOA->PD_DRV &= ~CH5_USB_PADS;
+  /* The low bits turn off the digital input of the pad with that number.*/
+  CH5_PIN_ALTERNATE = (CH5_PIN_ALTERNATE &
+                       ~(CH5_PIN_DEBUG_EN | CH5_UDP_PU_EN | CH5_USB_PADS)) |
+                      CH5_PIN_USB_EN;
+#else
+  CH5_PIN_ANALOG_IE = (CH5_PIN_ANALOG_IE & ~CH5_UDP_PU_EN) | CH5_PIN_USB_IE;
+#endif
+}
+
+/**
+ * @brief   Takes the data lines back from the transceiver.
+ * @details The pull-downs of the controller also act on GPIO pads, they are
+ *          turned off as after a reset. The debug interface stays off, its
+ *          pull-up on D- shows a host a low-speed device.
+ * @note    Called with the kernel locked, see @p usb_acquire_pins().
+ */
+static void usb_release_pins(void) {
+
+#if WCH_USBFS_DEBUG_PINS == TRUE
+  USBD1.usbfs->UDEV_CTRL = (uint8_t)USBFS_UDEV_CTRL_PD_DIS;
+  CH5_PIN_ALTERNATE &= ~(CH5_PIN_USB_EN | CH5_UDP_PU_EN);
+#else
+  CH5_PIN_ANALOG_IE &= ~(CH5_PIN_USB_IE | CH5_UDP_PU_EN);
+#endif
+}
+
+/**
  * @brief   Starts driving the K state.
  *
  * @param[in] usbp      pointer to the @p hal_usb_driver_c object
@@ -470,11 +515,11 @@ static void usb_release_resume(hal_usb_driver_c *usbp) {
 
 /**
  * @brief   Discards the transfer latched at a bus boundary.
- * @details CH592 section 17.2.1. If SETUP arrived on top of another
- *          token, the first acknowledgement exposes that SETUP with
- *          the idle token. Only discard this particular successor.
- *          The CH32X035 was measured to do the same, there the exposed
- *          SETUP has its own token (section 18.2.1.6).
+ * @details CH592 section 17.2.1, CH572 section 16.2.1. If SETUP arrived on
+ *          top of another token, the first acknowledgement exposes that
+ *          SETUP with the idle token. Only discard this particular
+ *          successor. The CH32X035 was measured to do the same, there the
+ *          exposed SETUP has its own token (section 18.2.1.6).
  *
  * @param[in] u         pointer to the registers block
  * @param[in] flags     other interrupt flags to clear
@@ -1307,13 +1352,14 @@ msg_t usb_lld_start(hal_usb_driver_c *usbp) {
   else if (&USBD1 == usbp) {
 
 #if WCH_USBFS_CH5 == TRUE
-    /* The PLL is powered by the clock setup.
+    /* The PLL is powered by the clock setup and the clock gate of the
+       controller is open after a reset.
        The SIE controls the D+ pull-up, including during detach.*/
     chDbgAssert(usb_dma_valid(ep0_buffer, sizeof ep0_buffer) &&
                 usb_dma_valid(ep_buffers, sizeof ep_buffers),
                 "endpoint buffers outside the DMA window");
     sts = chSysGetStatusAndLockX();
-    CH5_PIN_ANALOG_IE = (CH5_PIN_ANALOG_IE & ~CH5_UDP_PU_EN) | CH5_PIN_USB_IE;
+    usb_acquire_pins();
     chSysRestoreStatusX(sts);
 #else
     /* The controller is clocked by the HSI, always on.*/
@@ -1424,7 +1470,7 @@ void usb_lld_stop(hal_usb_driver_c *usbp) {
 
 #if WCH_USBFS_CH5 == TRUE
     sts = chSysGetStatusAndLockX();
-    CH5_PIN_ANALOG_IE &= ~(CH5_PIN_USB_IE | CH5_UDP_PU_EN);
+    usb_release_pins();
     chSysRestoreStatusX(sts);
 #else
     /* The pads are given back as GPIO in their reset state: floating
@@ -2072,7 +2118,8 @@ void usb_lld_serve_interrupt(hal_usb_driver_c *usbp) {
     else if (ep <= (usbep_t)USB_MAX_ENDPOINTS) {
       /* CH5 leaves a completed token in place if SETUP_ACT arrives
          concurrently. Acknowledge this token first. The interrupt then
-         repeats with the idle token and SETUP_ACT (CH592 17.2.1).*/
+         repeats with the idle token and SETUP_ACT (CH592 17.2.1, CH572
+         16.2.1).*/
       switch (st & USBFS_INT_ST_TOKEN_MASK) {
       case USBFS_INT_ST_TOKEN_IN:
         usb_serve_in(usbp, ep);

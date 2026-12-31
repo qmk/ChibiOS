@@ -66,8 +66,148 @@
 #define CH32_USBHSPLLSRC                    ${doc.CH32_USBHSPLLSRC!"CH32_USBHSPLLSRC_HSE"}
 
 /*
+ * IRQ system settings.
+ */
+#define CH32_IRQ_EXTI0_PRIORITY             ${doc.CH32_IRQ_EXTI0_PRIORITY!"6"}
+#define CH32_IRQ_EXTI1_PRIORITY             ${doc.CH32_IRQ_EXTI1_PRIORITY!"6"}
+#define CH32_IRQ_EXTI2_PRIORITY             ${doc.CH32_IRQ_EXTI2_PRIORITY!"6"}
+#define CH32_IRQ_EXTI3_PRIORITY             ${doc.CH32_IRQ_EXTI3_PRIORITY!"6"}
+#define CH32_IRQ_EXTI4_PRIORITY             ${doc.CH32_IRQ_EXTI4_PRIORITY!"6"}
+#define CH32_IRQ_EXTI5_9_PRIORITY           ${doc.CH32_IRQ_EXTI5_9_PRIORITY!"6"}
+#define CH32_IRQ_EXTI10_15_PRIORITY         ${doc.CH32_IRQ_EXTI10_15_PRIORITY!"6"}
+#define CH32_IRQ_TIM1_UP_PRIORITY           ${doc.CH32_IRQ_TIM1_UP_PRIORITY!"6"}
+#define CH32_IRQ_TIM1_CC_PRIORITY           ${doc.CH32_IRQ_TIM1_CC_PRIORITY!"6"}
+#define CH32_IRQ_TIM2_PRIORITY              ${doc.CH32_IRQ_TIM2_PRIORITY!"6"}
+#define CH32_IRQ_TIM3_PRIORITY              ${doc.CH32_IRQ_TIM3_PRIORITY!"6"}
+#define CH32_IRQ_TIM4_PRIORITY              ${doc.CH32_IRQ_TIM4_PRIORITY!"6"}
+#define CH32_IRQ_TIM5_PRIORITY              ${doc.CH32_IRQ_TIM5_PRIORITY!"6"}
+#define CH32_IRQ_TIM6_PRIORITY              ${doc.CH32_IRQ_TIM6_PRIORITY!"6"}
+#define CH32_IRQ_TIM7_PRIORITY              ${doc.CH32_IRQ_TIM7_PRIORITY!"6"}
+#define CH32_IRQ_TIM8_UP_PRIORITY           ${doc.CH32_IRQ_TIM8_UP_PRIORITY!"6"}
+#define CH32_IRQ_TIM8_CC_PRIORITY           ${doc.CH32_IRQ_TIM8_CC_PRIORITY!"6"}
+#define CH32_IRQ_ADC1_2_PRIORITY            ${doc.CH32_IRQ_ADC1_2_PRIORITY!"6"}
+#define CH32_IRQ_CAN1_PRIORITY              ${doc.CH32_IRQ_CAN1_PRIORITY!"6"}
+#define CH32_IRQ_ETH_PRIORITY               ${doc.CH32_IRQ_ETH_PRIORITY!"6"}
+#define CH32_IRQ_USART1_PRIORITY            ${doc.CH32_IRQ_USART1_PRIORITY!"6"}
+#define CH32_IRQ_USART2_PRIORITY            ${doc.CH32_IRQ_USART2_PRIORITY!"6"}
+#define CH32_IRQ_USART3_PRIORITY            ${doc.CH32_IRQ_USART3_PRIORITY!"6"}
+#define CH32_IRQ_USART4_PRIORITY            ${doc.CH32_IRQ_USART4_PRIORITY!"6"}
+#define CH32_IRQ_USART5_PRIORITY            ${doc.CH32_IRQ_USART5_PRIORITY!"6"}
+#define CH32_IRQ_USART6_PRIORITY            ${doc.CH32_IRQ_USART6_PRIORITY!"6"}
+#define CH32_IRQ_USART7_PRIORITY            ${doc.CH32_IRQ_USART7_PRIORITY!"6"}
+#define CH32_IRQ_USART8_PRIORITY            ${doc.CH32_IRQ_USART8_PRIORITY!"6"}
+#define CH32_IRQ_USART9_PRIORITY            ${doc.CH32_IRQ_USART9_PRIORITY!"6"}
+#define CH32_IRQ_USART10_PRIORITY           ${doc.CH32_IRQ_USART10_PRIORITY!"6"}
+#define CH32_IRQ_SPI1_PRIORITY              ${doc.CH32_IRQ_SPI1_PRIORITY!"6"}
+#define CH32_IRQ_SPI2_PRIORITY              ${doc.CH32_IRQ_SPI2_PRIORITY!"6"}
+#define CH32_IRQ_SPI3_PRIORITY              ${doc.CH32_IRQ_SPI3_PRIORITY!"6"}
+#define CH32_IRQ_USBHS_PRIORITY             ${doc.CH32_IRQ_USBHS_PRIORITY!"5"}
+
+/*
+ * ADC driver system settings.
+ */
+#define CH32_ADC_USE_ADC1                   ${doc.CH32_ADC_USE_ADC1!"FALSE"}
+#define CH32_ADC_USE_ADC2                   ${doc.CH32_ADC_USE_ADC2!"FALSE"}
+#define CH32_ADC_ADCPRE                     ${doc.CH32_ADC_ADCPRE!"CH32_ADC_ADCPRE_DIV8"}
+#define CH32_ADC_ADC1_DMA_PRIORITY          ${doc.CH32_ADC_ADC1_DMA_PRIORITY!"2"}
+#define CH32_ADC_ADC2_DMA_PRIORITY          ${doc.CH32_ADC_ADC2_DMA_PRIORITY!"2"}
+
+/*
+ * CAN driver system settings.
+ */
+#define CH32_CAN_REPORT_ALL_ERRORS          ${doc.CH32_CAN_REPORT_ALL_ERRORS!"FALSE"}
+#define CH32_CAN_USE_CAN1                   ${doc.CH32_CAN_USE_CAN1!"FALSE"}
+
+/*
+ * ETH driver system settings.
+ */
+#define CH32_ETH_TRANSMIT_BUFFERS           ${doc.CH32_ETH_TRANSMIT_BUFFERS!"2"}
+#define CH32_ETH_RECEIVE_BUFFERS            ${doc.CH32_ETH_RECEIVE_BUFFERS!"4"}
+#define CH32_ETH_BUFFERS_SIZE               ${doc.CH32_ETH_BUFFERS_SIZE!"1524"}
+#define CH32_ETH_IP_CHECKSUM_OFFLOAD        ${doc.CH32_ETH_IP_CHECKSUM_OFFLOAD!"0"}
+#define CH32_ETH_ETH1_DEFAULT_MAC_ADDRESS   ${doc.CH32_ETH_ETH1_DEFAULT_MAC_ADDRESS!"{0xAA, 0x55, 0x13, 0x37, 0x01, 0x10}"}
+#define CH32_ETH_PHY_LINK_TYPE              ${doc.CH32_ETH_PHY_LINK_TYPE!"MAC_LINK_DYNAMIC"}
+
+/*
+ * GPT driver system settings.
+ */
+#define CH32_GPT_USE_TIM1                   ${doc.CH32_GPT_USE_TIM1!"FALSE"}
+#define CH32_GPT_USE_TIM2                   ${doc.CH32_GPT_USE_TIM2!"FALSE"}
+#define CH32_GPT_USE_TIM3                   ${doc.CH32_GPT_USE_TIM3!"FALSE"}
+#define CH32_GPT_USE_TIM4                   ${doc.CH32_GPT_USE_TIM4!"FALSE"}
+#define CH32_GPT_USE_TIM5                   ${doc.CH32_GPT_USE_TIM5!"FALSE"}
+#define CH32_GPT_USE_TIM6                   ${doc.CH32_GPT_USE_TIM6!"FALSE"}
+#define CH32_GPT_USE_TIM7                   ${doc.CH32_GPT_USE_TIM7!"FALSE"}
+#define CH32_GPT_USE_TIM8                   ${doc.CH32_GPT_USE_TIM8!"FALSE"}
+
+/*
+ * ICU driver system settings.
+ */
+#define CH32_ICU_USE_TIM1                   ${doc.CH32_ICU_USE_TIM1!"FALSE"}
+#define CH32_ICU_USE_TIM2                   ${doc.CH32_ICU_USE_TIM2!"FALSE"}
+#define CH32_ICU_USE_TIM3                   ${doc.CH32_ICU_USE_TIM3!"FALSE"}
+#define CH32_ICU_USE_TIM4                   ${doc.CH32_ICU_USE_TIM4!"FALSE"}
+#define CH32_ICU_USE_TIM5                   ${doc.CH32_ICU_USE_TIM5!"FALSE"}
+#define CH32_ICU_USE_TIM8                   ${doc.CH32_ICU_USE_TIM8!"FALSE"}
+
+/*
  * ST driver system settings.
  */
 #define QINGKE_ST_IRQ_PRIORITY              ${doc.QINGKE_ST_IRQ_PRIORITY!"5"}
+
+/*
+ * PWM driver system settings.
+ */
+#define CH32_PWM_USE_TIM1                   ${doc.CH32_PWM_USE_TIM1!"FALSE"}
+#define CH32_PWM_USE_TIM2                   ${doc.CH32_PWM_USE_TIM2!"FALSE"}
+#define CH32_PWM_USE_TIM3                   ${doc.CH32_PWM_USE_TIM3!"FALSE"}
+#define CH32_PWM_USE_TIM4                   ${doc.CH32_PWM_USE_TIM4!"FALSE"}
+#define CH32_PWM_USE_TIM5                   ${doc.CH32_PWM_USE_TIM5!"FALSE"}
+#define CH32_PWM_USE_TIM8                   ${doc.CH32_PWM_USE_TIM8!"FALSE"}
+
+/*
+ * SIO driver system settings.
+ */
+#define CH32_SIO_USE_USART1                 ${doc.CH32_SIO_USE_USART1!"FALSE"}
+#define CH32_SIO_USE_USART2                 ${doc.CH32_SIO_USE_USART2!"FALSE"}
+#define CH32_SIO_USE_USART3                 ${doc.CH32_SIO_USE_USART3!"FALSE"}
+#define CH32_SIO_USE_USART4                 ${doc.CH32_SIO_USE_USART4!"FALSE"}
+#define CH32_SIO_USE_USART5                 ${doc.CH32_SIO_USE_USART5!"FALSE"}
+#define CH32_SIO_USE_USART6                 ${doc.CH32_SIO_USE_USART6!"FALSE"}
+#define CH32_SIO_USE_USART7                 ${doc.CH32_SIO_USE_USART7!"FALSE"}
+#define CH32_SIO_USE_USART8                 ${doc.CH32_SIO_USE_USART8!"FALSE"}
+#define CH32_SIO_USE_USART9                 ${doc.CH32_SIO_USE_USART9!"FALSE"}
+#define CH32_SIO_USE_USART10                ${doc.CH32_SIO_USE_USART10!"FALSE"}
+
+/*
+ * SPI driver system settings.
+ */
+#define CH32_SPI_USE_SPI1                   ${doc.CH32_SPI_USE_SPI1!"FALSE"}
+#define CH32_SPI_USE_SPI2                   ${doc.CH32_SPI_USE_SPI2!"FALSE"}
+#define CH32_SPI_USE_SPI3                   ${doc.CH32_SPI_USE_SPI3!"FALSE"}
+#define CH32_SPI_SPI1_DMA_PRIORITY          ${doc.CH32_SPI_SPI1_DMA_PRIORITY!"1"}
+#define CH32_SPI_SPI2_DMA_PRIORITY          ${doc.CH32_SPI_SPI2_DMA_PRIORITY!"1"}
+#define CH32_SPI_SPI3_DMA_PRIORITY          ${doc.CH32_SPI_SPI3_DMA_PRIORITY!"1"}
+#define CH32_SPI_SELECT_MODE                ${doc.CH32_SPI_SELECT_MODE!"CH32_SPI_SELECT_MODE_LINE"}
+#define CH32_SPI_DMA_ERROR_HOOK(spip)       ${doc.CH32_SPI_DMA_ERROR_HOOK!"chSysHalt(\"DMA failure\")"}
+
+/*
+ * TRNG driver system settings.
+ */
+#define CH32_TRNG_USE_RNG1                  ${doc.CH32_TRNG_USE_RNG1!"FALSE"}
+
+/*
+ * USB driver system settings.
+ */
+#define CH32_USB_USE_USBHS                  ${doc.CH32_USB_USE_USBHS!"FALSE"}
+#define CH32_USB_USBHS_HIGH_SPEED           ${doc.CH32_USB_USBHS_HIGH_SPEED!"FALSE"}
+#define CH32_USB_USBHS_BUFFERS_SIZE         ${doc.CH32_USB_USBHS_BUFFERS_SIZE!"1536U"}
+#define CH32_USB_USBHS_SOF_INTERRUPT        ${doc.CH32_USB_USBHS_SOF_INTERRUPT!"TRUE"}
+#define CH32_USB_USBHS_NAK_STATISTICS       ${doc.CH32_USB_USBHS_NAK_STATISTICS!"FALSE"}
+
+/*
+ * WDG driver system settings.
+ */
+#define CH32_WDG_USE_IWDG                   ${doc.CH32_WDG_USE_IWDG!"FALSE"}
 
 #endif /* XMCUCONF_H */

@@ -143,6 +143,22 @@
 #endif
 
 /**
+ * @brief   Wait for STOP condition completion before waking master transfers.
+ * @details If set to @p TRUE, master transfers wait for the hardware STOPF
+ *          interrupt before returning, ensuring the physical STOP condition
+ *          has completed and both lines are released before @p i2cStop(),
+ *          GPIO reconfiguration, or low-power clock gating.
+ * @note    The default is @p FALSE.
+ * @note    Bus-free time (@p t_BUF) is enforced by hardware while the
+ *          peripheral remains enabled; callers that immediately call
+ *          @p i2cStop() and @p i2cStart() reset the peripheral and remain
+ *          responsible for observing @p t_BUF where required.
+ */
+#if !defined(STM32_I2C_WAIT_STOP) || defined(__DOXYGEN__)
+#define STM32_I2C_WAIT_STOP                 FALSE
+#endif
+
+/**
  * @brief   I2C1 DMA priority (0..3|lowest..highest).
  * @note    The priority level is used for both the TX and RX DMA streams but
  *          because of the streams ordering the RX stream has always priority
@@ -216,6 +232,10 @@
 #if !STM32_I2C_USE_I2C1 && !STM32_I2C_USE_I2C2 && !STM32_I2C_USE_I2C3 &&    \
     !STM32_I2C_USE_I2C4
 #error "I2C driver activated but no I2C peripheral assigned"
+#endif
+
+#if (STM32_I2C_WAIT_STOP != FALSE) && (STM32_I2C_WAIT_STOP != TRUE)
+#error "invalid STM32_I2C_WAIT_STOP value"
 #endif
 
 #if STM32_I2C_USE_I2C1 &&                                                   \

@@ -29,9 +29,14 @@
  */
 
 #include <limits.h>
+#include <stdint.h>
 
 #include "oop_chprintf.h"
 #include "oop_memstreams.h"
+
+#if UINTPTR_MAX > ULONG_MAX
+#error "Pointer formatting requires uintptr_t to fit in unsigned long"
+#endif
 
 /* Maximum number of octal digits, excluding the sign.*/
 #define LONG_DIGITS ((sizeof(unsigned long) * CHAR_BIT + 2U) / 3U)
@@ -142,6 +147,7 @@ static void write_block(sequential_stream_i *chp, const char *bp, size_t n) {
  *          The following parameter types (p) are supported:
  *          - <b>x</b> hexadecimal integer.
  *          - <b>X</b> hexadecimal long.
+ *          - <b>p</b>, <b>P</b> void pointer in uppercase hexadecimal.
  *          - <b>o</b> octal integer.
  *          - <b>O</b> octal long.
  *          - <b>d</b>, <b>i</b> decimal signed integer.
@@ -341,10 +347,12 @@ signed_common:
         *--s = '+';
       }
       break;
-    case 'X':
-    case 'x':
     case 'P':
     case 'p':
+      s = ch_ultoa(p, (unsigned long)(uintptr_t)va_arg(ap, void *), 16U, 0UL);
+      break;
+    case 'X':
+    case 'x':
       c = 16;
       goto unsigned_common;
     case 'U':

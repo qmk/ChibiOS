@@ -44,12 +44,14 @@
 #endif
 
 /* GPIO attributes. The ports exist on all the packages, the number of pads
-   bonded out depends on the package.*/
+   bonded out depends on the package. There is no alternate function selector
+   per pad, the AFIO block remaps whole peripherals.*/
 #define CH32_HAS_GPIOA                      TRUE
 #define CH32_HAS_GPIOB                      TRUE
 #define CH32_HAS_GPIOC                      TRUE
 #define CH32_HAS_GPIOD                      TRUE
 #define CH32_HAS_GPIOE                      TRUE
+#define CH32_GPIO_HAS_AFR                   FALSE
 
 /* USART attributes. USART1 is on the PB2 bus, all the others on PB1. The
    CH32V407KEU6 does not have USART4, USART6 and USART10.*/
@@ -87,43 +89,62 @@
 #define CH32_USART10_CLOCK                  CH32_PCLK1
 
 /* DMA attributes. There is no request multiplexer, each peripheral request is
-   wired to one channel, all the requests of a channel are in OR.*/
+   wired to one channel, all the requests of a channel are in OR. The channels
+   from 8 on are extended channels, with their own flags registers.*/
+#define CH32_DMA_HAS_EXTEM                  TRUE
 #define CH32_DMA1_NUM_CHANNELS              13
 #define CH32_DMA2_NUM_CHANNELS              11
 
-/* TIM attributes, all the counters have 16 bits.*/
+/* TIM attributes, all the counters have 16 bits. TIM1 and TIM8 are on the
+   PB2 bus, all the others on PB1.*/
 #define CH32_TIM_MAX_CHANNELS               4
 
 #define CH32_HAS_TIM1                       TRUE
+#define CH32_TIM1_CLOCK                     CH32_TIMCLK2
 #define CH32_TIM1_IS_32BITS                 FALSE
+#define CH32_TIM1_HAS_BDTR                  TRUE
 #define CH32_TIM1_CHANNELS                  4
 
 #define CH32_HAS_TIM2                       TRUE
+#define CH32_TIM2_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM2_IS_32BITS                 FALSE
+#define CH32_TIM2_HAS_BDTR                  FALSE
 #define CH32_TIM2_CHANNELS                  4
 
 #define CH32_HAS_TIM3                       TRUE
+#define CH32_TIM3_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM3_IS_32BITS                 FALSE
+#define CH32_TIM3_HAS_BDTR                  FALSE
 #define CH32_TIM3_CHANNELS                  4
 
 #define CH32_HAS_TIM4                       TRUE
+#define CH32_TIM4_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM4_IS_32BITS                 FALSE
+#define CH32_TIM4_HAS_BDTR                  FALSE
 #define CH32_TIM4_CHANNELS                  4
 
 #define CH32_HAS_TIM5                       TRUE
+#define CH32_TIM5_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM5_IS_32BITS                 FALSE
+#define CH32_TIM5_HAS_BDTR                  FALSE
 #define CH32_TIM5_CHANNELS                  4
 
 #define CH32_HAS_TIM6                       TRUE
+#define CH32_TIM6_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM6_IS_32BITS                 FALSE
+#define CH32_TIM6_HAS_BDTR                  FALSE
 #define CH32_TIM6_CHANNELS                  0
 
 #define CH32_HAS_TIM7                       TRUE
+#define CH32_TIM7_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM7_IS_32BITS                 FALSE
+#define CH32_TIM7_HAS_BDTR                  FALSE
 #define CH32_TIM7_CHANNELS                  0
 
 #define CH32_HAS_TIM8                       TRUE
+#define CH32_TIM8_CLOCK                     CH32_TIMCLK2
 #define CH32_TIM8_IS_32BITS                 FALSE
+#define CH32_TIM8_HAS_BDTR                  TRUE
 #define CH32_TIM8_CHANNELS                  4
 
 /* SPI attributes. SPI2 and SPI3 are also I2S units. The CH32V407KEU6 does not
@@ -156,7 +177,11 @@
 #define CH32_I2C1_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 6)
 
 /* ADC attributes. Channels 16 and 17 are the temperature sensor and the
-   internal reference, only ADC1 has them.*/
+   internal reference, only ADC1 has them. The sampling times of type 1 are from
+   1.5 to 239.5 cycles, those of type 2 from 3.5 to 239.5 cycles.*/
+#define CH32_ADC_BUS_CLOCK                  CH32_PCLK2
+#define CH32_ADC_SAMPLING_TYPE              1
+#define CH32_ADC_HAS_AUX                    TRUE
 #define CH32_HAS_ADC1                       TRUE
 #define CH32_ADC1_DMA_STREAM                CH32_DMA_STREAM_ID(1, 12)
 #define CH32_HAS_ADC2                       TRUE
@@ -168,9 +193,12 @@
 #define CH32_HAS_DAC1_CH2                   TRUE
 #define CH32_DAC1_CH2_DMA_STREAM            CH32_DMA_STREAM_ID(2, 4)
 
-/* CAN attributes.*/
+/* CAN attributes. The limits of the time segment 2 and of the jump width are in
+   time units, the fields of the register are wider.*/
 #define CH32_HAS_CAN1                       TRUE
 #define CH32_CAN_MAX_FILTERS                14
+#define CH32_CAN_MAX_TS2                    8
+#define CH32_CAN_MAX_SJW                    4
 
 /* RTC attributes. The RTC is a 32 bits counter with one alarm.*/
 #define CH32_HAS_RTC                        TRUE
@@ -192,6 +220,7 @@
 
 /* ETH attributes. 10/100 MAC with DMA and internal PHY.*/
 #define CH32_HAS_ETH                        TRUE
+#define CH32_ETH_FACTORY_MAC_ADDRESS        0x1FFFF7E8U
 
 /* USB attributes. There are two high speed controllers, which also operate
    at full speed: USBHS1 on PA11 (D-) and PA12 (D+), present on all the

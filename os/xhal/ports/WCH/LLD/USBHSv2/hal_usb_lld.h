@@ -18,12 +18,12 @@
  * @file    USBHSv2/hal_usb_lld.h
  * @brief   WCH USBHS (second generation) USB subsystem low level driver
  *          header.
- * @details Device mode driver for the high speed USB controller of CH32V205
- *          and related devices. The controller operates at high speed or at
- *          full speed and transfers packets directly from and to RAM: the
- *          driver gives it one buffer per endpoint direction, taken from a
- *          static pool, and copies the packets between those buffers and
- *          the transfer buffers.
+ * @details Device mode driver for the high speed USB controller of CH32V205,
+ *          CH32V407 and related devices. The controller operates at high
+ *          speed or at full speed and transfers packets directly from and to
+ *          RAM: the driver gives it one buffer per endpoint direction, taken
+ *          from a static pool, and copies the packets between those buffers
+ *          and the transfer buffers.
  * @note    The speed negotiated with the host is known some time after the
  *          bus reset, see @p usb_lld_is_high_speed(). An application that
  *          supports both speeds selects its descriptors when they are
@@ -185,10 +185,10 @@
 
 /* The controller is clocked by its own PLL.*/
 #if CH32_USBHSPLL_AVAILABLE == FALSE
-#error "the USBHS PLL reference must be 5, 8, 20 or 24MHz, see CH32_USBHSPLLDIV_VALUE"
+#error "unsupported USBHS PLL reference frequency, see CH32_USBHSPLLSRC"
 #endif
 
-/* The HSI can be 0.7% off from 0 to 70 degrees, 1% over the whole range,
+/* The HSI can be 1% off on the CH32V205, 2.2% off on the CH32V407, while
    USB allows 0.25% at full speed and 0.05% at high speed, and nothing trims
    it from the SOF packets.*/
 #if CH32_USBHSPLLSRC != CH32_USBHSPLLSRC_HSE

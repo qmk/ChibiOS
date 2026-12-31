@@ -19,9 +19,9 @@
  * @brief   RCC helper driver header.
  * @note    This file requires definitions from the device header
  *          @p ch32v205.h.
- * @note    The helpers modify registers shared by all the peripherals with
- *          read-modify-write sequences that are not atomic, as the STM32
- *          ones do: callers that can run concurrently must be serialized.
+ * @note    The generic operations modify registers shared by all the
+ *          peripherals, each one does it within a critical zone: different
+ *          drivers can be started and stopped by concurrent threads.
  *
  * @addtogroup CH32V205_RCC
  * @{
@@ -64,8 +64,11 @@
  * @api
  */
 #define rccEnablePB1(mask, lp) {                                            \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB1PCENR |= (mask);                                                  \
   (void)RCC->PB1PCENR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
   (void)(lp);                                                               \
 }
 
@@ -77,8 +80,11 @@
  * @api
  */
 #define rccDisablePB1(mask) {                                               \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB1PCENR &= ~(mask);                                                 \
   (void)RCC->PB1PCENR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 
 /**
@@ -89,9 +95,12 @@
  * @api
  */
 #define rccResetPB1(mask) {                                                 \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB1PRSTR |= (mask);                                                  \
   RCC->PB1PRSTR &= ~(mask);                                                 \
   (void)RCC->PB1PRSTR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 
 /**
@@ -104,8 +113,11 @@
  * @api
  */
 #define rccEnablePB2(mask, lp) {                                            \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB2PCENR |= (mask);                                                  \
   (void)RCC->PB2PCENR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
   (void)(lp);                                                               \
 }
 
@@ -117,8 +129,11 @@
  * @api
  */
 #define rccDisablePB2(mask) {                                               \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB2PCENR &= ~(mask);                                                 \
   (void)RCC->PB2PCENR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 
 /**
@@ -129,9 +144,12 @@
  * @api
  */
 #define rccResetPB2(mask) {                                                 \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB2PRSTR |= (mask);                                                  \
   RCC->PB2PRSTR &= ~(mask);                                                 \
   (void)RCC->PB2PRSTR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 
 /**
@@ -144,8 +162,11 @@
  * @api
  */
 #define rccEnableHB(mask, lp) {                                             \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->HBPCENR |= (mask);                                                   \
   (void)RCC->HBPCENR;                                                       \
+  chSysRestoreStatusX(rcc_sts);                                             \
   (void)(lp);                                                               \
 }
 
@@ -157,8 +178,11 @@
  * @api
  */
 #define rccDisableHB(mask) {                                                \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->HBPCENR &= ~(mask);                                                  \
   (void)RCC->HBPCENR;                                                       \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 /** @} */
 
@@ -175,6 +199,168 @@
   rccEnablePB2(RCC_PB2PCENR_AFIOEN | RCC_PB2PCENR_IOPAEN |                  \
                RCC_PB2PCENR_IOPBEN | RCC_PB2PCENR_IOPCEN |                  \
                RCC_PB2PCENR_IOPDEN | RCC_PB2PCENR_IOPEEN, lp)
+/** @} */
+
+/**
+ * @name    DMA peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the DMA1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableDMA1(lp) rccEnableHB(RCC_HBPCENR_DMA1EN, lp)
+
+/**
+ * @brief   Disables the DMA1 clock.
+ *
+ * @api
+ */
+#define rccDisableDMA1() rccDisableHB(RCC_HBPCENR_DMA1EN)
+
+/**
+ * @brief   Enables the DMA2 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableDMA2(lp) rccEnableHB(RCC_HBPCENR_DMA2EN, lp)
+
+/**
+ * @brief   Disables the DMA2 clock.
+ *
+ * @api
+ */
+#define rccDisableDMA2() rccDisableHB(RCC_HBPCENR_DMA2EN)
+/** @} */
+
+/**
+ * @name    ADC peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the ADC1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableADC1(lp) rccEnablePB2(RCC_PB2PCENR_ADCEN, lp)
+
+/**
+ * @brief   Disables the ADC1 clock.
+ *
+ * @api
+ */
+#define rccDisableADC1() rccDisablePB2(RCC_PB2PCENR_ADCEN)
+
+/**
+ * @brief   Resets the ADC1 peripheral.
+ *
+ * @api
+ */
+#define rccResetADC1() rccResetPB2(RCC_PB2PRSTR_ADCRST)
+/** @} */
+
+/**
+ * @name    TIM peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the TIM1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableTIM1(lp) rccEnablePB2(RCC_PB2PCENR_TIM1EN, lp)
+
+/**
+ * @brief   Disables the TIM1 clock.
+ *
+ * @api
+ */
+#define rccDisableTIM1() rccDisablePB2(RCC_PB2PCENR_TIM1EN)
+
+/**
+ * @brief   Resets the TIM1 peripheral.
+ *
+ * @api
+ */
+#define rccResetTIM1() rccResetPB2(RCC_PB2PRSTR_TIM1RST)
+
+/**
+ * @brief   Enables the TIM2 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableTIM2(lp) rccEnablePB1(RCC_PB1PCENR_TIM2EN, lp)
+
+/**
+ * @brief   Disables the TIM2 clock.
+ *
+ * @api
+ */
+#define rccDisableTIM2() rccDisablePB1(RCC_PB1PCENR_TIM2EN)
+
+/**
+ * @brief   Resets the TIM2 peripheral.
+ *
+ * @api
+ */
+#define rccResetTIM2() rccResetPB1(RCC_PB1PRSTR_TIM2RST)
+
+/**
+ * @brief   Enables the TIM3 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableTIM3(lp) rccEnablePB1(RCC_PB1PCENR_TIM3EN, lp)
+
+/**
+ * @brief   Disables the TIM3 clock.
+ *
+ * @api
+ */
+#define rccDisableTIM3() rccDisablePB1(RCC_PB1PCENR_TIM3EN)
+
+/**
+ * @brief   Resets the TIM3 peripheral.
+ *
+ * @api
+ */
+#define rccResetTIM3() rccResetPB1(RCC_PB1PRSTR_TIM3RST)
+
+/**
+ * @brief   Enables the TIM4 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableTIM4(lp) rccEnablePB1(RCC_PB1PCENR_TIM4EN, lp)
+
+/**
+ * @brief   Disables the TIM4 clock.
+ *
+ * @api
+ */
+#define rccDisableTIM4() rccDisablePB1(RCC_PB1PCENR_TIM4EN)
+
+/**
+ * @brief   Resets the TIM4 peripheral.
+ *
+ * @api
+ */
+#define rccResetTIM4() rccResetPB1(RCC_PB1PRSTR_TIM4RST)
 /** @} */
 
 /**
@@ -365,6 +551,85 @@
  */
 #define rccResetUSART8() rccResetPB1(RCC_PB1PRSTR_USART8RST)
 
+/** @} */
+
+/**
+ * @name    SPI peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the SPI1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableSPI1(lp) rccEnablePB2(RCC_PB2PCENR_SPI1EN, lp)
+
+/**
+ * @brief   Disables the SPI1 clock.
+ *
+ * @api
+ */
+#define rccDisableSPI1() rccDisablePB2(RCC_PB2PCENR_SPI1EN)
+
+/**
+ * @brief   Resets the SPI1 peripheral.
+ *
+ * @api
+ */
+#define rccResetSPI1() rccResetPB2(RCC_PB2PRSTR_SPI1RST)
+
+/**
+ * @brief   Enables the SPI2 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableSPI2(lp) rccEnablePB1(RCC_PB1PCENR_SPI2EN, lp)
+
+/**
+ * @brief   Disables the SPI2 clock.
+ *
+ * @api
+ */
+#define rccDisableSPI2() rccDisablePB1(RCC_PB1PCENR_SPI2EN)
+
+/**
+ * @brief   Resets the SPI2 peripheral.
+ *
+ * @api
+ */
+#define rccResetSPI2() rccResetPB1(RCC_PB1PRSTR_SPI2RST)
+/** @} */
+
+/**
+ * @name    CAN peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the CAN1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableCAN1(lp) rccEnablePB1(RCC_PB1PCENR_CANEN, lp)
+
+/**
+ * @brief   Disables the CAN1 clock.
+ *
+ * @api
+ */
+#define rccDisableCAN1() rccDisablePB1(RCC_PB1PCENR_CANEN)
+
+/**
+ * @brief   Resets the CAN1 peripheral.
+ *
+ * @api
+ */
+#define rccResetCAN1() rccResetPB1(RCC_PB1PRSTR_CANRST)
 /** @} */
 
 /**

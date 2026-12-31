@@ -103,6 +103,24 @@
 #endif
 #endif
 
+#if CH32_SIO_USE_USART9 == TRUE
+#if !defined(CH32_IRQ_USART9_PRIORITY)
+#error "CH32_IRQ_USART9_PRIORITY not defined in xmcuconf.h"
+#endif
+#if !CH_IRQ_IS_VALID_KERNEL_PRIORITY(CH32_IRQ_USART9_PRIORITY)
+#error "Invalid IRQ priority assigned to CH32_IRQ_USART9_PRIORITY"
+#endif
+#endif
+
+#if CH32_SIO_USE_USART10 == TRUE
+#if !defined(CH32_IRQ_USART10_PRIORITY)
+#error "CH32_IRQ_USART10_PRIORITY not defined in xmcuconf.h"
+#endif
+#if !CH_IRQ_IS_VALID_KERNEL_PRIORITY(CH32_IRQ_USART10_PRIORITY)
+#error "Invalid IRQ priority assigned to CH32_IRQ_USART10_PRIORITY"
+#endif
+#endif
+
 #endif /* HAL_USE_SIO == TRUE */
 
 /*===========================================================================*/
@@ -144,6 +162,12 @@ static inline void ch32_usart_irq_init(void) {
 #if CH32_SIO_USE_USART8 == TRUE
   pficEnableVector(CH32_USART8_NUMBER, CH32_IRQ_USART8_PRIORITY);
 #endif
+#if CH32_SIO_USE_USART9 == TRUE
+  pficEnableVector(CH32_USART9_NUMBER, CH32_IRQ_USART9_PRIORITY);
+#endif
+#if CH32_SIO_USE_USART10 == TRUE
+  pficEnableVector(CH32_USART10_NUMBER, CH32_IRQ_USART10_PRIORITY);
+#endif
 #endif
 }
 
@@ -173,6 +197,12 @@ static inline void ch32_usart_irq_deinit(void) {
 #endif
 #if CH32_SIO_USE_USART8 == TRUE
   pficDisableVector(CH32_USART8_NUMBER);
+#endif
+#if CH32_SIO_USE_USART9 == TRUE
+  pficDisableVector(CH32_USART9_NUMBER);
+#endif
+#if CH32_SIO_USE_USART10 == TRUE
+  pficDisableVector(CH32_USART10_NUMBER);
 #endif
 #endif
 }
@@ -305,6 +335,38 @@ CH_IRQ_HANDLER(CH32_USART8_HANDLER) {
   CH_IRQ_PROLOGUE();
 
   sio_lld_serve_interrupt(&SIOD8);
+
+  CH_IRQ_EPILOGUE();
+}
+#endif
+
+#if (CH32_SIO_USE_USART9 == TRUE) || defined(__DOXYGEN__)
+/**
+ * @brief   USART9 interrupt handler.
+ *
+ * @isr
+ */
+CH_IRQ_HANDLER(CH32_USART9_HANDLER) {
+
+  CH_IRQ_PROLOGUE();
+
+  sio_lld_serve_interrupt(&SIOD9);
+
+  CH_IRQ_EPILOGUE();
+}
+#endif
+
+#if (CH32_SIO_USE_USART10 == TRUE) || defined(__DOXYGEN__)
+/**
+ * @brief   USART10 interrupt handler.
+ *
+ * @isr
+ */
+CH_IRQ_HANDLER(CH32_USART10_HANDLER) {
+
+  CH_IRQ_PROLOGUE();
+
+  sio_lld_serve_interrupt(&SIOD10);
 
   CH_IRQ_EPILOGUE();
 }

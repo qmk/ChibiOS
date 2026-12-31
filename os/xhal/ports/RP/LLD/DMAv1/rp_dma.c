@@ -558,7 +558,11 @@ void dmaChannelFreeI(const rp_dma_channel_t *dmachp) {
   /* Putting the stream in a known state.*/
   dmaChannelDisableInterruptX(dmachp);
   dmaChannelDisableX(dmachp);
-  dmaChannelSetModeX(dmachp, 0U);
+
+  /* Written through the alias that is not a trigger: for channel 0 the
+     value is zero, a zero written to CTRL_TRIG in IRQ_QUIET mode raises the
+     channel interrupt and the next owner of the channel would get it.*/
+  dmachp->channel->AL1_CTRL = DMA_CTRL_TRIG_CHAIN_TO(dmachp->chnidx);
 
   /* The owner core is derived from the recorded allocation masks, using
      SIO->CPUID here would leak the channel when the free is performed by

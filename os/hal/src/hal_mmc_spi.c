@@ -212,7 +212,9 @@ static bool mmc_write(void *instance, uint32_t startblk,
       n--;
     }
 
-    if (mmcStopSequentialWrite(mmcp)) {
+    /* Always attempt to stop the sequence. A successful stop must not hide a
+       failed block write.*/
+    if (mmcStopSequentialWrite(mmcp) || (n > 0U)) {
       break;
     }
 

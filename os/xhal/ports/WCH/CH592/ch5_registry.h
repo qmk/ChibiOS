@@ -58,6 +58,7 @@
 #define CH5_HAS_USBFS               TRUE
 #define WCH_USBFS_CH5               TRUE
 #define WCH_USBFS_SRAM_SIZE         (26U * 1024U)
+#define WCH_USBFS_DEBUG_PINS        FALSE
 
 /* Radio attributes. The type selects the register layout and the settings,
    the base address is the one of the memory that the radio can access.*/

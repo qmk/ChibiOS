@@ -23,20 +23,35 @@ volatile uint32_t can_test_failure;
 volatile uint32_t can_test_result;
 static volatile unsigned callbacks;
 
+#if defined(CH32_CAN_USE_CAN1)
+/* WCH naming of the same registers.*/
+#define TEST_CAN_IDE                CAN_TXMIR_IDE
+#define canTestSetFilters           canCH32SetFilters
+
+static const hal_can_config_t config = {
+  .ctlr = CAN_CTLR_ABOM | CAN_CTLR_AWUM,
+  .btimr = CAN_BTIMR_SILM | CAN_BTIMR_LBKM | CAN_BTIMR_BRP(7U) |
+           CAN_BTIMR_TS1(12U) | CAN_BTIMR_TS2(1U) | CAN_BTIMR_SJW(1U)
+};
+#else
+#define TEST_CAN_IDE                CAN_TI0R_IDE
+#define canTestSetFilters           canSTM32SetFilters
+
 static const hal_can_config_t config = {
   .mcr = CAN_MCR_ABOM | CAN_MCR_AWUM,
   .btr = CAN_BTR_SILM | CAN_BTR_LBKM | CAN_BTR_BRP(7U) |
          CAN_BTR_TS1(12U) | CAN_BTR_TS2(1U) | CAN_BTR_SJW(1U)
 };
+#endif
 
 /* Match identifier and format, allowing both data and remote frames.*/
 static const CANFilter filters[] = {
   {.filter = 0U, .mode = 0U, .scale = 1U, .assignment = 0U,
    .register1 = 0x123U << 21U,
-   .register2 = (0x7FFU << 21U) | CAN_TI0R_IDE},
+   .register2 = (0x7FFU << 21U) | TEST_CAN_IDE},
   {.filter = 1U, .mode = 0U, .scale = 1U, .assignment = 1U,
-   .register1 = (0x1234567U << 3U) | CAN_TI0R_IDE,
-   .register2 = (0x1FFFFFFFU << 3U) | CAN_TI0R_IDE}
+   .register1 = (0x1234567U << 3U) | TEST_CAN_IDE,
+   .register2 = (0x1FFFFFFFU << 3U) | TEST_CAN_IDE}
 };
 
 static void check(bool condition, unsigned failure) {
@@ -95,7 +110,7 @@ int main(void) {
   for (cycle = 0U; cycle < 2U; cycle++) {
     can_test_stage = cycle * 3U + 1U;
     check(drvStart(&CAND1, &config) == HAL_RET_SUCCESS, 7U);
-    canSTM32SetFilters(&CAND1, 2U, filters);
+    canTestSetFilters(&CAND1, 2U, filters);
     for (mailbox = CAN_ANY_MAILBOX; mailbox <= CAN_TX_MAILBOXES; mailbox++) {
       for (dlc = 0U; dlc <= 8U; dlc++) {
         roundtrip(mailbox, false, false, dlc);

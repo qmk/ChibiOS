@@ -53,6 +53,8 @@ endif
 #
 
 # Enables the use of FPU (no, softfp, hard).
+# Note, this demo does not need the FPU. It is enabled here in order to have an
+# SMP build which runs the FPU context switch code.
 ifeq ($(USE_FPU),)
   USE_FPU = softfp
 endif

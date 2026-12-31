@@ -167,19 +167,24 @@ void st_lld_serve_interrupt(void) {
      reached yet. An interrupt served late serves all the ticks it has
      missed and the next one is on the original grid again. A match on a
      deadline skipped here requests an interrupt which finds nothing to
-     do.*/
+     do.
+     A good deadline is at most one period and the margin ahead of the
+     counter. Anything else is behind it, by up to a whole counter wrap: a
+     signed comparison would take a deadline missed by 2^31 cycles or more
+     for one ahead of the counter.*/
   ticks = 0U;
 #if RISCV_QINGKE_STK_64BIT == 1
   {
     uint32_t hi, lo;
     uint64_t lag;
 
-    /* An interrupt late by 2^31 cycles or more, after a debug halt with
-       the counter running for example, finds a 32 bits deadline that looks
-       ahead of the counter, and the 64 bits compare left behind it would
-       not match again: the lag is measured on 64 bits against the armed
-       compare and, beyond the bound, one tick is served and the grid
-       restarts one period after the counter. The missed ticks are lost.*/
+    /* An interrupt late by nearly a whole wrap of the lower word, or by
+       some of them, after a debug halt with the counter running for
+       example, can find a 32 bits deadline that looks ahead of the
+       counter, and the 64 bits compare left behind it would not match
+       again: the lag is measured on 64 bits against the armed compare and,
+       beyond the bound, one tick is served and the grid restarts one
+       period after the counter. The missed ticks are lost.*/
     do {
       hi = QINGKE_STK(QINGKE_STK_CNTH);
       lo = QINGKE_STK(QINGKE_STK_CNT);
@@ -194,8 +199,8 @@ void st_lld_serve_interrupt(void) {
     }
   }
 #endif
-  while ((int32_t)(st_deadline - QINGKE_STK(QINGKE_STK_CNT)) <=
-         (int32_t)QINGKE_ST_COMPARE_MARGIN) {
+  while ((st_deadline - QINGKE_STK(QINGKE_STK_CNT) -
+          (QINGKE_ST_COMPARE_MARGIN + 1U)) >= ST_PERIOD) {
     st_deadline += ST_PERIOD;
     qingke_stk_set_compare(st_deadline);
     ticks++;
