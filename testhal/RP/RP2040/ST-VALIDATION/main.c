@@ -363,6 +363,10 @@ static THD_FUNCTION(Thread1, arg) {
 /* About 40 minutes at 1MHz, more than 2^31 ticks ahead.*/
 #define FAR_DELAY            0x90000000U
 
+/* Above VT_MAX_DELAY, the margin to TIME_MAX_INTERVAL covers the time passed
+   since the last list update when another timer is armed.*/
+#define NEAR_MAX_DELAY       0xFFFFF000U
+
 static virtual_timer_t vt_far, vt_short;
 static volatile bool far_fired;
 
@@ -448,7 +452,7 @@ static void short_cb(virtual_timer_t *vtp, void *arg) {
 }
 
 /* Busy loop iterations in 100ms, timed on the raw counter.*/
-static uint32_t spin_100ms(void) {
+CC_NO_INLINE static uint32_t spin_100ms(void) {
   uint32_t start = TIMER0->TIMERAWL, n = 0U;
 
   while ((TIMER0->TIMERAWL - start) < 100000U) {
@@ -469,22 +473,27 @@ static uint32_t spin_100ms(void) {
  * -O0 with the debug checks the tick handler cannot keep up and the
  * system livelocks, the line printed before the check is then the last
  * output.
+ *
+ * A delay near the maximum is above what the alarm can be programmed for,
+ * the kernel has to split it.
  */
-static bool test_far_timer_load(void) {
+static bool test_far_timer_load(sysinterval_t delay) {
   uint32_t none, first, next;
 
   chVTObjectInit(&vt_far);
   chVTObjectInit(&vt_short);
   far_fired = false;
 
+  /* The first pass is discarded, it can run at a different speed.*/
+  (void) spin_100ms();
   none = spin_100ms();
 
-  chVTSet(&vt_far, (sysinterval_t)FAR_DELAY, far_cb, NULL);
+  chVTSet(&vt_far, delay, far_cb, NULL);
   first = spin_100ms();
   chVTReset(&vt_far);
 
   chVTSet(&vt_short, TIME_MS2I(1), short_cb, NULL);
-  chVTSet(&vt_far, (sysinterval_t)FAR_DELAY, far_cb, NULL);
+  chVTSet(&vt_far, delay, far_cb, NULL);
   next = spin_100ms();
   chVTReset(&vt_far);
   chVTReset(&vt_short);
@@ -500,7 +509,7 @@ static bool test_far_timer_load(void) {
 
 int main(void) {
   uint32_t reason;
-  bool far_load_ok;
+  bool far_load_ok, max_load_ok;
   unsigned i, batch_fail = 0U, total_miss = 0U;
   uint32_t batch_maxlat = 0U;
   bool ok, dismissed;
@@ -519,7 +528,8 @@ int main(void) {
 
   /* Before any other timer is armed, the result is reported in phase 3.*/
   chprintf(chp, "\r\n  Far-future timer check...\r\n");
-  far_load_ok = test_far_timer_load();
+  far_load_ok = test_far_timer_load((sysinterval_t)FAR_DELAY);
+  max_load_ok = test_far_timer_load((sysinterval_t)NEAR_MAX_DELAY);
 
   chSemObjectInit(&d2_sem, 0);
   chVTObjectInit(&vt1);
@@ -614,6 +624,7 @@ int main(void) {
   report("st_lld_start_alarm_n keeps far-future deadline", ok);
 
   report("far-future virtual timer does not load the CPU", far_load_ok);
+  report("near-maximum virtual timer does not load the CPU", max_load_ok);
 
   chprintf(chp, "\r\n========================================\r\n");
   chprintf(chp, "  Results: %u pass, %u fail\r\n", pass_count, fail_count);

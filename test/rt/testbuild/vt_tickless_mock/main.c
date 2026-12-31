@@ -679,6 +679,52 @@ static void run_overrun_test(systime_t callback_time,
          "deferred dispatch reprogrammed alarm");
 }
 
+/*
+ * A delay above VT_MAX_DELAY is split, the alarm must never be programmed
+ * further than that and the timer must still trigger at its deadline.
+ */
+static void run_max_delay_test(systime_t start, sysinterval_t delay,
+                               bool first) {
+  transition_context_t ctx;
+  virtual_timer_t timer, other;
+  sysinterval_t clamped;
+
+  reset_fixture();
+  chVTObjectInit(&timer);
+  chVTObjectInit(&other);
+  ctx.callbacks = 0U;
+  test_time = start;
+  clamped = (delay > VT_MAX_DELAY) ? VT_MAX_DELAY : delay;
+
+  /* The timer is inserted in an empty list or it becomes the first one.*/
+  chVTDoSetI(&timer, delay, transition_count_cb, &ctx);
+  if (!first) {
+    chVTDoSetI(&other, (sysinterval_t)10, empty_cb, NULL);
+    chVTDoResetI(&other);
+  }
+  expect(chTimeDiffX(start, test_alarm) == clamped, "maximum delay alarm");
+  expect(timer.dlist.delta == delay, "maximum delay changed");
+
+  test_time = test_alarm;
+  chVTDoTickI();
+  if (clamped < delay) {
+    expect(ctx.callbacks == 0U, "maximum delay timer triggered early");
+    expect(chVTIsArmedI(&timer), "maximum delay timer disarmed");
+    expect(chTimeDiffX(test_time, test_alarm) == delay - clamped,
+           "maximum delay remainder");
+    expect(test_instance.vtlist.lasttime == test_time, "maximum delay time base");
+    expect(timer.dlist.delta == delay - clamped, "maximum delay delta");
+    expect(chVTGetRemainingIntervalI(&timer) == delay - clamped,
+           "maximum delay remaining interval");
+    test_time = test_alarm;
+    chVTDoTickI();
+  }
+  expect(ctx.callbacks == 1U, "maximum delay callback count");
+  expect(test_time == chTimeAddX(start, delay), "maximum delay deadline");
+  expect(!test_alarm_active, "maximum delay alarm still active");
+  expect(test_faults == 0U, "maximum delay fault reported");
+}
+
 int main(void) {
 
   /* No retry, exact-boundary retry, repeated retries and counter wrap.*/
@@ -694,6 +740,12 @@ int main(void) {
                              2U, (sysinterval_t)3);
   run_first_alarm_retry_test(UINT32_MAX - (systime_t)1, (sysinterval_t)3,
                              3U, (sysinterval_t)4);
+  run_max_delay_test((systime_t)5, VT_MAX_DELAY, true);
+  run_max_delay_test((systime_t)5, VT_MAX_DELAY, false);
+  run_max_delay_test((systime_t)5, VT_MAX_DELAY + (sysinterval_t)2, true);
+  run_max_delay_test((systime_t)5, VT_MAX_DELAY + (sysinterval_t)2, false);
+  run_max_delay_test((systime_t)5, TIME_INFINITE - (sysinterval_t)1, true);
+  run_max_delay_test((systime_t)5, TIME_INFINITE - (sysinterval_t)1, false);
   test_foreign_armed_access();
   test_callback_owner_lifecycle();
   run_foreign_callback_test(foreign_rearm_cb,

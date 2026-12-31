@@ -101,13 +101,13 @@ static void vt_set_alarm(virtual_timers_list_t *vtlp,
        going to set before the alarm is actually set.*/
     delay = currdelta;
   }
-#if CH_CFG_INTERVALS_SIZE > CH_CFG_ST_RESOLUTION
-  else if (delay > VT_MAX_DELAY) {
-    /* The delta could be too large for the physical timer to handle
-       this can happen when: sizeof (systime_t) < sizeof (sysinterval_t).*/
+  else if (unlikely(delay > VT_MAX_DELAY)) {
+    /* The delta does not fit in the physical timer or it leaves too little
+       headroom: a timer driver could take an alarm that far away for one
+       that has just been missed. The remaining time is programmed when the
+       alarm triggers.*/
     delay = VT_MAX_DELAY;
   }
-#endif
 
   /* Deadline skip detection and correction loop.*/
   while (true) {
@@ -179,13 +179,13 @@ static void vt_insert_first(virtual_timers_list_t *vtlp,
        going to set before the alarm is actually set.*/
     delay = currdelta;
   }
-#if CH_CFG_INTERVALS_SIZE > CH_CFG_ST_RESOLUTION
-  else if (delay > VT_MAX_DELAY) {
-    /* The delta could be too large for the physical timer to handle
-       this can happen when: sizeof (systime_t) < sizeof (sysinterval_t).*/
+  else if (unlikely(delay > VT_MAX_DELAY)) {
+    /* The delta does not fit in the physical timer or it leaves too little
+       headroom: a timer driver could take an alarm that far away for one
+       that has just been missed. The remaining time is programmed when the
+       alarm triggers.*/
     delay = VT_MAX_DELAY;
   }
-#endif
 
   /* Being the first element inserted in the list the alarm timer
      is started.*/
