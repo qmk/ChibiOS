@@ -138,8 +138,14 @@ static bool sdc_lld_wait_for_transfer_state(hal_sdc_driver_c *sdcp) {
 
 __STATIC_FORCEINLINE uint32_t sdc_lld_get_timeout(hal_sdc_driver_c *sdcp,
                                                   uint32_t ms) {
-  uint32_t div = (sdcp->sdmmc->CLKCR & SDMMC_CLKCR_CLKDIV_Msk) + 1U;
-  return (((sdcp->clkfreq / (div * 2U)) / 1000U) * ms);
+  uint32_t div;
+
+  /* The kernel clock is divided by CLKDIV * 2, zero means not divided.*/
+  div = (sdcp->sdmmc->CLKCR & SDMMC_CLKCR_CLKDIV_Msk) * 2U;
+  if (div == 0U) {
+    div = 1U;
+  }
+  return (((sdcp->clkfreq / div) / 1000U) * ms);
 }
 
 static void sdc_lld_collect_errors(hal_sdc_driver_c *sdcp, uint32_t sta) {

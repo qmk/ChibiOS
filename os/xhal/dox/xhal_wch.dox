@@ -307,6 +307,14 @@
  * - **CANv1 on V205** drives CAN1 as `CAND1`. Parts whose lot number has a
  *   zero as fifth digit have no CAN. The time segment 2 and the jump width
  *   go up to 16 time units, on the V407 up to 8 and 4.
+ * - **SPIv1 on V205 and X035** drives SPI1 and SPI2 as `SPID1` and `SPID2`
+ *   on the V205, SPI1 as `SPID1` on the X035. SPI1 takes the DMA1 channels 2
+ *   and 3, SPI2 the channels 4 and 5. On the V205 the signals are AF5, inputs
+ *   included: use `PAL_MODE_ALTERNATE_INPUT(5)` for them. The V205 has the
+ *   interrupt priorities 0 to 3 only, set `CH32_IRQ_SPI1_PRIORITY` and
+ *   `CH32_IRQ_SPI2_PRIORITY` in `xmcuconf.h`, the driver defaults do not fit.
+ *   WCH requires CPOL=1, SPI mode 2 or 3, on both devices for a slave that
+ *   transmits, a slave that only receives can use any mode.
  * - **UARTv1 on CH5xx** has an eight-byte FIFO with a four-byte receive
  *   trigger. `MCR` gates interrupt output. Reading `LSR` consumes error
  *   flags, so the driver saves them even when checking TX. `THRE` signals
@@ -468,6 +476,7 @@
  * | PAL | Ports A to E, EXTI lines | GPIOv1 | - |
  * | PWM | PWMD1 to PWMD5, PWMD8 on TIM1 to TIM5, TIM8 | TIMv1 | - |
  * | SIO | SIOD1 to SIOD10 | USARTv1 | - |
+ * | SPI | SPID1 to SPID3 | SPIv1 | DMA1 2 to 5, DMA2 1 and 2 |
  * | TRNG | TRNGD1 | RNGv1 | - |
  * | USB | USBD1 on USBHS1 | USBHSv2 | Own buffers |
  * | WDG | WDGD1 | IWDGv1 | - |
@@ -477,6 +486,11 @@
  * - **ETH** uses the internal PHY and needs a 25 MHz HSE. The buffers and
  *   the descriptors are in RAM and are sized by the `CH32_ETH_xxx` settings.
  *   `ethCH32GetFactoryAddressX()` returns the address programmed by WCH.
+ * - **SPI master** divides PCLK in another way when `SPI_HSCR_HSRXEN` is set
+ *   in the `hscr` field: the codes of the `BR` field give 2, 3, 4 and so on up
+ *   to 9, not the powers of two of the `SPI_CTLR1_BR_DIV_xxx` names. Without
+ *   the bit the data read at 50 MHz is wrong, at 25 MHz it is right.
+ * - **SPI** divides PCLK by 256 at most, 781 kHz with a 200 MHz PCLK.
  * - **WDG** cannot be stopped once it is started.
  *
  * The low power modes, the window watchdog, the backup registers, the
