@@ -309,6 +309,14 @@
  *   The X035 has TIM1 to TIM3, TIM2 is an advanced timer like TIM1 with its
  *   own update and compare vectors, TIM3 has two channels only. The ICU
  *   measures on channel 1 or 2. A timer is used by one driver at a time.
+ * - **ADCv1 on V205** drives the only ADC as `ADCD1`, with the DMA1 channel 1.
+ *   The clock is PCLK2 divided by `CH32_ADC_ADCPRE`, at most 64 MHz. At a
+ *   PCLK2 of 144 MHz the divider 2 is too fast. Channel 16 is the temperature
+ *   sensor and 17 the internal reference, both need `tsvrefe`. Channel 18,
+ *   VDDA/2, ignored its sampling time on the tested device, contrary to the
+ *   manual, and did not settle, do not use it.
+ *   The interrupt priorities are 0 to 3 only, set `CH32_IRQ_ADC1_PRIORITY` in
+ *   `xmcuconf.h`. The injected groups are not supported.
  * - **CANv1 on V205** drives CAN1 as `CAND1`. Parts whose lot number has a
  *   zero as fifth digit have no CAN. The time segment 2 and the jump width
  *   go up to 16 time units, on the V407 up to 8 and 4.

@@ -239,6 +239,34 @@
 /** @} */
 
 /**
+ * @name    ADC peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the ADC1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableADC1(lp) rccEnablePB2(RCC_PB2PCENR_ADCEN, lp)
+
+/**
+ * @brief   Disables the ADC1 clock.
+ *
+ * @api
+ */
+#define rccDisableADC1() rccDisablePB2(RCC_PB2PCENR_ADCEN)
+
+/**
+ * @brief   Resets the ADC1 peripheral.
+ *
+ * @api
+ */
+#define rccResetADC1() rccResetPB2(RCC_PB2PRSTR_ADCRST)
+/** @} */
+
+/**
  * @name    TIM peripherals specific RCC operations
  * @{
  */
