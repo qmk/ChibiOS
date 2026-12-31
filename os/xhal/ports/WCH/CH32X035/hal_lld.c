@@ -71,6 +71,11 @@ void hal_lld_init(void) {
 
   /* IRQ subsystem initialization.*/
   irqInit();
+
+#if defined(CH32_DMA_REQUIRED)
+  /* DMA subsystem initialization.*/
+  dmaInit();
+#endif
 }
 
 /**
