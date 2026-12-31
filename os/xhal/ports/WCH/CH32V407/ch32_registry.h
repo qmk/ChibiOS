@@ -203,6 +203,7 @@
 
 /* ETH attributes. 10/100 MAC with DMA and internal PHY.*/
 #define CH32_HAS_ETH                        TRUE
+#define CH32_ETH_FACTORY_MAC_ADDRESS        0x1FFFF7E8U
 
 /* USB attributes. There are two high speed controllers, which also operate
    at full speed: USBHS1 on PA11 (D-) and PA12 (D+), present on all the
