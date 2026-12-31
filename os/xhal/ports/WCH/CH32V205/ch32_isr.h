@@ -72,6 +72,18 @@
 #define CH32_DMA2_CH8_NUMBER                84U
 
 /*
+ * CAN units.
+ */
+#define CH32_CAN1_TX_HANDLER                Vector8C
+#define CH32_CAN1_TX_NUMBER                 35U
+#define CH32_CAN1_RX0_HANDLER               Vector90
+#define CH32_CAN1_RX0_NUMBER                36U
+#define CH32_CAN1_RX1_HANDLER               Vector94
+#define CH32_CAN1_RX1_NUMBER                37U
+#define CH32_CAN1_SCE_HANDLER               Vector98
+#define CH32_CAN1_SCE_NUMBER                38U
+
+/*
  * USART units.
  */
 #define CH32_USART1_HANDLER                 VectorD4

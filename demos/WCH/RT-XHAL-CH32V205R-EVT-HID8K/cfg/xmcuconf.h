@@ -57,6 +57,7 @@
 /*
  * IRQ system settings.
  */
+#define CH32_IRQ_CAN1_PRIORITY              3
 #define CH32_IRQ_USART1_PRIORITY            3
 #define CH32_IRQ_USART2_PRIORITY            3
 #define CH32_IRQ_USART3_PRIORITY            3
@@ -66,6 +67,12 @@
 #define CH32_IRQ_USART7_PRIORITY            3
 #define CH32_IRQ_USART8_PRIORITY            3
 #define CH32_IRQ_USBHS_PRIORITY             2
+
+/*
+ * CAN driver system settings.
+ */
+#define CH32_CAN_REPORT_ALL_ERRORS          FALSE
+#define CH32_CAN_USE_CAN1                   FALSE
 
 /*
  * ST driver system settings.
