@@ -70,6 +70,22 @@
 #define CH32_DMA1_NUM_CHANNELS              8
 #define CH32_DMA2_NUM_CHANNELS              8
 
+/* SPI attributes. SPI1 is on the PB2 bus, SPI2 on PB1, there is no I2S. The
+   streams are those of the reset value of the EXTEND_CTR1 register.*/
+#define CH32_HAS_SPI1                       TRUE
+#define CH32_SPI1_SUPPORTS_I2S              FALSE
+#define CH32_SPI1_CLOCK                     CH32_PCLK2
+#define CH32_SPI1_RX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 2)
+#define CH32_SPI1_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 3)
+
+#define CH32_HAS_SPI2                       TRUE
+#define CH32_SPI2_SUPPORTS_I2S              FALSE
+#define CH32_SPI2_CLOCK                     CH32_PCLK1
+#define CH32_SPI2_RX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 4)
+#define CH32_SPI2_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 5)
+
+#define CH32_HAS_SPI3                       FALSE
+
 /* CAN attributes. The limits of the time segment 2 and of the jump width are
    those of the register fields.*/
 #define CH32_HAS_CAN1                       TRUE
