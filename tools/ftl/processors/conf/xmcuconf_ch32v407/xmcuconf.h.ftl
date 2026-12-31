@@ -82,6 +82,11 @@
 #define QINGKE_ST_IRQ_PRIORITY              ${doc.QINGKE_ST_IRQ_PRIORITY!"5"}
 
 /*
+ * TRNG driver system settings.
+ */
+#define CH32_TRNG_USE_RNG1                  ${doc.CH32_TRNG_USE_RNG1!"FALSE"}
+
+/*
  * WDG driver system settings.
  */
 #define CH32_WDG_USE_IWDG                   ${doc.CH32_WDG_USE_IWDG!"FALSE"}
