@@ -316,6 +316,8 @@
   USART_TypeDef             *usart;                                         \
   /* Clock frequency of the USART.*/                                        \
   uint32_t                  clock;                                          \
+  /* Interrupt vector number.*/                                             \
+  uint32_t                  irq;                                            \
   /* Events taken from the status register and not yet returned.*/          \
   sioevents_t               latched;                                        \
   /* Status flags taken already, to be cleared by a data read.*/            \
@@ -323,6 +325,8 @@
   /* Status flags whose interrupt has been served and is masked until the   \
      flag is cleared.*/                                                     \
   uint32_t                  delivered;                                      \
+  /* Awaited events taken before their interrupt, waiters to be woken.*/    \
+  sioevents_t               wakeups;                                        \
   /* The end of the last transmission has been acknowledged.*/              \
   bool                      txend_acked
 
