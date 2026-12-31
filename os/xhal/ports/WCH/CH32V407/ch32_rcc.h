@@ -19,9 +19,9 @@
  * @brief   RCC helper driver header.
  * @note    This file requires definitions from the device header
  *          @p ch32v407.h.
- * @note    The helpers modify registers shared by all the peripherals with
- *          read-modify-write sequences that are not atomic, as the STM32
- *          ones do: callers that can run concurrently must be serialized.
+ * @note    The generic operations modify registers shared by all the
+ *          peripherals, each one does it within a critical zone: different
+ *          drivers can be started and stopped by concurrent threads.
  *
  * @addtogroup CH32V407_RCC
  * @{
@@ -64,8 +64,11 @@
  * @api
  */
 #define rccEnablePB1(mask, lp) {                                            \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB1PCENR |= (mask);                                                  \
   (void)RCC->PB1PCENR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
   (void)(lp);                                                               \
 }
 
@@ -77,8 +80,11 @@
  * @api
  */
 #define rccDisablePB1(mask) {                                               \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB1PCENR &= ~(mask);                                                 \
   (void)RCC->PB1PCENR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 
 /**
@@ -89,9 +95,12 @@
  * @api
  */
 #define rccResetPB1(mask) {                                                 \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB1PRSTR |= (mask);                                                  \
   RCC->PB1PRSTR &= ~(mask);                                                 \
   (void)RCC->PB1PRSTR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 
 /**
@@ -104,8 +113,11 @@
  * @api
  */
 #define rccEnablePB2(mask, lp) {                                            \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB2PCENR |= (mask);                                                  \
   (void)RCC->PB2PCENR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
   (void)(lp);                                                               \
 }
 
@@ -117,8 +129,11 @@
  * @api
  */
 #define rccDisablePB2(mask) {                                               \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB2PCENR &= ~(mask);                                                 \
   (void)RCC->PB2PCENR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 
 /**
@@ -129,9 +144,12 @@
  * @api
  */
 #define rccResetPB2(mask) {                                                 \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->PB2PRSTR |= (mask);                                                  \
   RCC->PB2PRSTR &= ~(mask);                                                 \
   (void)RCC->PB2PRSTR;                                                      \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 
 /**
@@ -144,8 +162,11 @@
  * @api
  */
 #define rccEnableHB(mask, lp) {                                             \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->HBPCENR |= (mask);                                                   \
   (void)RCC->HBPCENR;                                                       \
+  chSysRestoreStatusX(rcc_sts);                                             \
   (void)(lp);                                                               \
 }
 
@@ -157,8 +178,11 @@
  * @api
  */
 #define rccDisableHB(mask) {                                                \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->HBPCENR &= ~(mask);                                                  \
   (void)RCC->HBPCENR;                                                       \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 
 /**
@@ -170,9 +194,12 @@
  * @api
  */
 #define rccResetHB(mask) {                                                  \
+  syssts_t rcc_sts = chSysGetStatusAndLockX();                              \
+                                                                            \
   RCC->HBRSTR |= (mask);                                                    \
   RCC->HBRSTR &= ~(mask);                                                   \
   (void)RCC->HBRSTR;                                                        \
+  chSysRestoreStatusX(rcc_sts);                                             \
 }
 /** @} */
 
