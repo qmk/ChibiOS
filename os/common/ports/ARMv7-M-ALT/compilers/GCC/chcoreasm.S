@@ -184,7 +184,7 @@
 #endif
 #if PORT_SWITCHED_REGIONS_NUMBER == 3
                 ldr     r2, =MPU_RNR
-                mov     r3, #0
+                mov     r1, #0
                 ldmia   r0!, {r3, r12}
                 stm     r2, {r1, r3, r12}   /* RNR, RBAR0, RASR0 */
                 mov     r1, #1
@@ -196,7 +196,7 @@
 #endif
 #if PORT_SWITCHED_REGIONS_NUMBER == 4
                 ldr     r2, =MPU_RNR
-                mov     r3, #0
+                mov     r1, #0
                 ldmia   r0!, {r3, r12}
                 stm     r2, {r1, r3, r12}   /* RNR, RBAR0, RASR0 */
                 mov     r1, #1
