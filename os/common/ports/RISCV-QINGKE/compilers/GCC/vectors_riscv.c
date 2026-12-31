@@ -19,7 +19,7 @@
 /**
  * @file    RISCV-QINGKE/compilers/GCC/vectors_riscv.c
  * @brief   Software vector table for the QingKe PFIC.
- * @details 135 weak VectorXX symbols (ARM NVIC naming for HAL compatibility,
+ * @details 136 weak VectorXX symbols (ARM NVIC naming for HAL compatibility,
  *          XX is four times the interrupt number in hexadecimal) and the
  *          dispatch table used by the common interrupt entry
  *          @p __port_irq_entry in chcoreasm.S.

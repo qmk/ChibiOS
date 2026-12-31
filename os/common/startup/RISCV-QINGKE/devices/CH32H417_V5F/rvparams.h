@@ -235,8 +235,9 @@
 
 /**
  * @brief   QingKe custom CSR addresses.
- * @note    The reference manual (9.2.4.1) gives @p GINTENR as writable only
- *          when @p CORECFGR_IE_REMAP_EN is set, and as a read only copy of
+ * @note    The reference manual gives @p GINTENR, there UACCES_MSTATUS
+ *          (4.2.1.20), as writable only when @p CORECFGR_IE_REMAP_EN, there
+ *          non_usta (4.2.3.7), is set, and as a read only copy of
  *          @p mstatus otherwise.
  */
 #define CSR_GINTENR                 0x800   /* Mirror of MIE and MPIE       */
