@@ -436,6 +436,7 @@
  * | ----- | ------- | ---------------- | --- |
  * | PAL | Ports A to E, EXTI lines | GPIOv1 | - |
  * | SIO | SIOD1 to SIOD10 | USARTv1 | - |
+ * | TRNG | TRNGD1 | RNGv1 | - |
  * | WDG | WDGD1 | IWDGv1 | - |
  *
  * Points to check in an application:
@@ -448,8 +449,9 @@
  *
  * Test applications for the CH32V407V EVT board are in the
  * `cfg/ch32v407v_evt` directories of `testxhal`, the pins are set in each
- * `portab.c`. The board has no user button, connect PB1 to 3.3V where a test
- * waits for one.
+ * `portab.c`. LED1, LED2 and the user key S2 of the board are not wired to
+ * the MCU, they are brought to the header P1. Connect LED1 to PA0 to see it
+ * blink, in the demo and in the tests. No test needs the key.
  *
  * @section wch_refs Hardware references
  *
