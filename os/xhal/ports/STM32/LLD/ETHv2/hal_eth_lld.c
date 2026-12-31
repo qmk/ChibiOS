@@ -351,7 +351,7 @@ void eth_lld_init(void) {
 
   /* PHY address setup.*/
 #if defined(BOARD_PHY_ADDRESS)
-  ethp->phyaddr = BOARD_PHY_ADDRESS << 11;
+  ethp->phyaddr = BOARD_PHY_ADDRESS << ETH_MACMDIOAR_PA_Pos;
 #else
   mii_find_phy(ethp);
 #endif
