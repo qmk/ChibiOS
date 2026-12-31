@@ -63,6 +63,13 @@
 #define CH32_HAS_USART9                     FALSE
 #define CH32_HAS_USART10                    FALSE
 
+/* DMA attributes. There is no request multiplexer, each peripheral request is
+   wired to one channel, all the requests of a channel are in OR. Some
+   requests can be moved to another channel in the EXTEND_CTR1 register.*/
+#define CH32_DMA_HAS_EXTEM                  FALSE
+#define CH32_DMA1_NUM_CHANNELS              8
+#define CH32_DMA2_NUM_CHANNELS              8
+
 /* USB attributes. The high speed controller, which also operates at full
    speed, is on PB6 (D+) and PB7 (D-).*/
 #define CH32_HAS_USBHS                      TRUE

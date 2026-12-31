@@ -441,6 +441,26 @@ typedef struct {
   __IO uint16_t  DMA;  /* 0x10 PD buffer start address register. */
 } USBPD_TypeDef;
 
+/**
+ * @brief   DMA channel registers.
+ */
+typedef struct {
+  __IO uint32_t  CFGR;  /* 0x00 DMA channel configuration register. */
+  __IO uint32_t  CNTR;  /* 0x04 DMA channel number of data register. */
+  __IO uint32_t  PADDR;  /* 0x08 DMA channel peripheral address register. */
+  __IO uint32_t  MADDR;  /* 0x0C DMA channel memory address register. */
+       uint32_t  RESERVED0;
+} DMA_CH_TypeDef;
+
+/**
+ * @brief   DMA controller (8 channels).
+ */
+typedef struct {
+  __I  uint32_t  INTFR;  /* 0x00 DMA interrupt status register (DMA_INTFR). */
+  __O  uint32_t  INTFCR;  /* 0x04 DMA interrupt flag clear register (DMA_INTFCR). */
+       DMA_CH_TypeDef CH[8];
+} DMA_TypeDef;
+
 /*===========================================================================*/
 /* Peripherals.                                                              */
 /*===========================================================================*/
@@ -462,6 +482,7 @@ typedef struct {
 #define TIM1_BASE                               0x40012C00U
 #define SPI1_BASE                               0x40013000U
 #define USART1_BASE                             0x40013800U
+#define DMA1_BASE                               0x40020000U
 #define RCC_BASE                                0x40021000U
 #define FLASH_BASE                              0x40022000U
 #define USBFS_BASE                              0x40023400U
@@ -487,6 +508,7 @@ typedef struct {
 #define TIM1                                    ((ADTM_TypeDef *)TIM1_BASE)
 #define SPI1                                    ((SPI_TypeDef *)SPI1_BASE)
 #define USART1                                  ((USART_TypeDef *)USART1_BASE)
+#define DMA1                                    ((DMA_TypeDef *)DMA1_BASE)
 #define RCC                                     ((RCC_TypeDef *)RCC_BASE)
 #define FLASH                                   ((FLASH_TypeDef *)FLASH_BASE)
 #define USBFS                                   ((USB_TypeDef *)USBFS_BASE)
@@ -821,6 +843,249 @@ typedef struct {
 #define AWU_PSC_TBR_DIV4096                     (13U << AWU_PSC_TBR_Pos)
 #define AWU_PSC_TBR_DIV10240                    (14U << AWU_PSC_TBR_Pos)
 #define AWU_PSC_TBR_DIV61440                    (15U << AWU_PSC_TBR_Pos)
+
+/*===========================================================================*/
+/* DMA (x0) fields.                                                          */
+/*===========================================================================*/
+
+/* DMA_INTFR */
+#define DMA_INTFR_GIF1_Pos                      0U
+#define DMA_INTFR_GIF1_Msk                      (0x1U << DMA_INTFR_GIF1_Pos)
+#define DMA_INTFR_GIF1                          DMA_INTFR_GIF1_Msk
+#define DMA_INTFR_TCIF1_Pos                     1U
+#define DMA_INTFR_TCIF1_Msk                     (0x1U << DMA_INTFR_TCIF1_Pos)
+#define DMA_INTFR_TCIF1                         DMA_INTFR_TCIF1_Msk
+#define DMA_INTFR_HTIF1_Pos                     2U
+#define DMA_INTFR_HTIF1_Msk                     (0x1U << DMA_INTFR_HTIF1_Pos)
+#define DMA_INTFR_HTIF1                         DMA_INTFR_HTIF1_Msk
+#define DMA_INTFR_TEIF1_Pos                     3U
+#define DMA_INTFR_TEIF1_Msk                     (0x1U << DMA_INTFR_TEIF1_Pos)
+#define DMA_INTFR_TEIF1                         DMA_INTFR_TEIF1_Msk
+#define DMA_INTFR_GIF2_Pos                      4U
+#define DMA_INTFR_GIF2_Msk                      (0x1U << DMA_INTFR_GIF2_Pos)
+#define DMA_INTFR_GIF2                          DMA_INTFR_GIF2_Msk
+#define DMA_INTFR_TCIF2_Pos                     5U
+#define DMA_INTFR_TCIF2_Msk                     (0x1U << DMA_INTFR_TCIF2_Pos)
+#define DMA_INTFR_TCIF2                         DMA_INTFR_TCIF2_Msk
+#define DMA_INTFR_HTIF2_Pos                     6U
+#define DMA_INTFR_HTIF2_Msk                     (0x1U << DMA_INTFR_HTIF2_Pos)
+#define DMA_INTFR_HTIF2                         DMA_INTFR_HTIF2_Msk
+#define DMA_INTFR_TEIF2_Pos                     7U
+#define DMA_INTFR_TEIF2_Msk                     (0x1U << DMA_INTFR_TEIF2_Pos)
+#define DMA_INTFR_TEIF2                         DMA_INTFR_TEIF2_Msk
+#define DMA_INTFR_GIF3_Pos                      8U
+#define DMA_INTFR_GIF3_Msk                      (0x1U << DMA_INTFR_GIF3_Pos)
+#define DMA_INTFR_GIF3                          DMA_INTFR_GIF3_Msk
+#define DMA_INTFR_TCIF3_Pos                     9U
+#define DMA_INTFR_TCIF3_Msk                     (0x1U << DMA_INTFR_TCIF3_Pos)
+#define DMA_INTFR_TCIF3                         DMA_INTFR_TCIF3_Msk
+#define DMA_INTFR_HTIF3_Pos                     10U
+#define DMA_INTFR_HTIF3_Msk                     (0x1U << DMA_INTFR_HTIF3_Pos)
+#define DMA_INTFR_HTIF3                         DMA_INTFR_HTIF3_Msk
+#define DMA_INTFR_TEIF3_Pos                     11U
+#define DMA_INTFR_TEIF3_Msk                     (0x1U << DMA_INTFR_TEIF3_Pos)
+#define DMA_INTFR_TEIF3                         DMA_INTFR_TEIF3_Msk
+#define DMA_INTFR_GIF4_Pos                      12U
+#define DMA_INTFR_GIF4_Msk                      (0x1U << DMA_INTFR_GIF4_Pos)
+#define DMA_INTFR_GIF4                          DMA_INTFR_GIF4_Msk
+#define DMA_INTFR_TCIF4_Pos                     13U
+#define DMA_INTFR_TCIF4_Msk                     (0x1U << DMA_INTFR_TCIF4_Pos)
+#define DMA_INTFR_TCIF4                         DMA_INTFR_TCIF4_Msk
+#define DMA_INTFR_HTIF4_Pos                     14U
+#define DMA_INTFR_HTIF4_Msk                     (0x1U << DMA_INTFR_HTIF4_Pos)
+#define DMA_INTFR_HTIF4                         DMA_INTFR_HTIF4_Msk
+#define DMA_INTFR_TEIF4_Pos                     15U
+#define DMA_INTFR_TEIF4_Msk                     (0x1U << DMA_INTFR_TEIF4_Pos)
+#define DMA_INTFR_TEIF4                         DMA_INTFR_TEIF4_Msk
+#define DMA_INTFR_GIF5_Pos                      16U
+#define DMA_INTFR_GIF5_Msk                      (0x1U << DMA_INTFR_GIF5_Pos)
+#define DMA_INTFR_GIF5                          DMA_INTFR_GIF5_Msk
+#define DMA_INTFR_TCIF5_Pos                     17U
+#define DMA_INTFR_TCIF5_Msk                     (0x1U << DMA_INTFR_TCIF5_Pos)
+#define DMA_INTFR_TCIF5                         DMA_INTFR_TCIF5_Msk
+#define DMA_INTFR_HTIF5_Pos                     18U
+#define DMA_INTFR_HTIF5_Msk                     (0x1U << DMA_INTFR_HTIF5_Pos)
+#define DMA_INTFR_HTIF5                         DMA_INTFR_HTIF5_Msk
+#define DMA_INTFR_TEIF5_Pos                     19U
+#define DMA_INTFR_TEIF5_Msk                     (0x1U << DMA_INTFR_TEIF5_Pos)
+#define DMA_INTFR_TEIF5                         DMA_INTFR_TEIF5_Msk
+#define DMA_INTFR_GIF6_Pos                      20U
+#define DMA_INTFR_GIF6_Msk                      (0x1U << DMA_INTFR_GIF6_Pos)
+#define DMA_INTFR_GIF6                          DMA_INTFR_GIF6_Msk
+#define DMA_INTFR_TCIF6_Pos                     21U
+#define DMA_INTFR_TCIF6_Msk                     (0x1U << DMA_INTFR_TCIF6_Pos)
+#define DMA_INTFR_TCIF6                         DMA_INTFR_TCIF6_Msk
+#define DMA_INTFR_HTIF6_Pos                     22U
+#define DMA_INTFR_HTIF6_Msk                     (0x1U << DMA_INTFR_HTIF6_Pos)
+#define DMA_INTFR_HTIF6                         DMA_INTFR_HTIF6_Msk
+#define DMA_INTFR_TEIF6_Pos                     23U
+#define DMA_INTFR_TEIF6_Msk                     (0x1U << DMA_INTFR_TEIF6_Pos)
+#define DMA_INTFR_TEIF6                         DMA_INTFR_TEIF6_Msk
+#define DMA_INTFR_GIF7_Pos                      24U
+#define DMA_INTFR_GIF7_Msk                      (0x1U << DMA_INTFR_GIF7_Pos)
+#define DMA_INTFR_GIF7                          DMA_INTFR_GIF7_Msk
+#define DMA_INTFR_TCIF7_Pos                     25U
+#define DMA_INTFR_TCIF7_Msk                     (0x1U << DMA_INTFR_TCIF7_Pos)
+#define DMA_INTFR_TCIF7                         DMA_INTFR_TCIF7_Msk
+#define DMA_INTFR_HTIF7_Pos                     26U
+#define DMA_INTFR_HTIF7_Msk                     (0x1U << DMA_INTFR_HTIF7_Pos)
+#define DMA_INTFR_HTIF7                         DMA_INTFR_HTIF7_Msk
+#define DMA_INTFR_TEIF7_Pos                     27U
+#define DMA_INTFR_TEIF7_Msk                     (0x1U << DMA_INTFR_TEIF7_Pos)
+#define DMA_INTFR_TEIF7                         DMA_INTFR_TEIF7_Msk
+#define DMA_INTFR_GIF8_Pos                      28U
+#define DMA_INTFR_GIF8_Msk                      (0x1U << DMA_INTFR_GIF8_Pos)
+#define DMA_INTFR_GIF8                          DMA_INTFR_GIF8_Msk
+#define DMA_INTFR_TCIF8_Pos                     29U
+#define DMA_INTFR_TCIF8_Msk                     (0x1U << DMA_INTFR_TCIF8_Pos)
+#define DMA_INTFR_TCIF8                         DMA_INTFR_TCIF8_Msk
+#define DMA_INTFR_HTIF8_Pos                     30U
+#define DMA_INTFR_HTIF8_Msk                     (0x1U << DMA_INTFR_HTIF8_Pos)
+#define DMA_INTFR_HTIF8                         DMA_INTFR_HTIF8_Msk
+#define DMA_INTFR_TEIF8_Pos                     31U
+#define DMA_INTFR_TEIF8_Msk                     (0x1U << DMA_INTFR_TEIF8_Pos)
+#define DMA_INTFR_TEIF8                         DMA_INTFR_TEIF8_Msk
+
+/* DMA_INTFCR */
+#define DMA_INTFCR_CGIF1_Pos                    0U
+#define DMA_INTFCR_CGIF1_Msk                    (0x1U << DMA_INTFCR_CGIF1_Pos)
+#define DMA_INTFCR_CGIF1                        DMA_INTFCR_CGIF1_Msk
+#define DMA_INTFCR_CTCIF1_Pos                   1U
+#define DMA_INTFCR_CTCIF1_Msk                   (0x1U << DMA_INTFCR_CTCIF1_Pos)
+#define DMA_INTFCR_CTCIF1                       DMA_INTFCR_CTCIF1_Msk
+#define DMA_INTFCR_CHTIF1_Pos                   2U
+#define DMA_INTFCR_CHTIF1_Msk                   (0x1U << DMA_INTFCR_CHTIF1_Pos)
+#define DMA_INTFCR_CHTIF1                       DMA_INTFCR_CHTIF1_Msk
+#define DMA_INTFCR_CTEIF1_Pos                   3U
+#define DMA_INTFCR_CTEIF1_Msk                   (0x1U << DMA_INTFCR_CTEIF1_Pos)
+#define DMA_INTFCR_CTEIF1                       DMA_INTFCR_CTEIF1_Msk
+#define DMA_INTFCR_CGIF2_Pos                    4U
+#define DMA_INTFCR_CGIF2_Msk                    (0x1U << DMA_INTFCR_CGIF2_Pos)
+#define DMA_INTFCR_CGIF2                        DMA_INTFCR_CGIF2_Msk
+#define DMA_INTFCR_CTCIF2_Pos                   5U
+#define DMA_INTFCR_CTCIF2_Msk                   (0x1U << DMA_INTFCR_CTCIF2_Pos)
+#define DMA_INTFCR_CTCIF2                       DMA_INTFCR_CTCIF2_Msk
+#define DMA_INTFCR_CHTIF2_Pos                   6U
+#define DMA_INTFCR_CHTIF2_Msk                   (0x1U << DMA_INTFCR_CHTIF2_Pos)
+#define DMA_INTFCR_CHTIF2                       DMA_INTFCR_CHTIF2_Msk
+#define DMA_INTFCR_CTEIF2_Pos                   7U
+#define DMA_INTFCR_CTEIF2_Msk                   (0x1U << DMA_INTFCR_CTEIF2_Pos)
+#define DMA_INTFCR_CTEIF2                       DMA_INTFCR_CTEIF2_Msk
+#define DMA_INTFCR_CGIF3_Pos                    8U
+#define DMA_INTFCR_CGIF3_Msk                    (0x1U << DMA_INTFCR_CGIF3_Pos)
+#define DMA_INTFCR_CGIF3                        DMA_INTFCR_CGIF3_Msk
+#define DMA_INTFCR_CTCIF3_Pos                   9U
+#define DMA_INTFCR_CTCIF3_Msk                   (0x1U << DMA_INTFCR_CTCIF3_Pos)
+#define DMA_INTFCR_CTCIF3                       DMA_INTFCR_CTCIF3_Msk
+#define DMA_INTFCR_CHTIF3_Pos                   10U
+#define DMA_INTFCR_CHTIF3_Msk                   (0x1U << DMA_INTFCR_CHTIF3_Pos)
+#define DMA_INTFCR_CHTIF3                       DMA_INTFCR_CHTIF3_Msk
+#define DMA_INTFCR_CTEIF3_Pos                   11U
+#define DMA_INTFCR_CTEIF3_Msk                   (0x1U << DMA_INTFCR_CTEIF3_Pos)
+#define DMA_INTFCR_CTEIF3                       DMA_INTFCR_CTEIF3_Msk
+#define DMA_INTFCR_CGIF4_Pos                    12U
+#define DMA_INTFCR_CGIF4_Msk                    (0x1U << DMA_INTFCR_CGIF4_Pos)
+#define DMA_INTFCR_CGIF4                        DMA_INTFCR_CGIF4_Msk
+#define DMA_INTFCR_CTCIF4_Pos                   13U
+#define DMA_INTFCR_CTCIF4_Msk                   (0x1U << DMA_INTFCR_CTCIF4_Pos)
+#define DMA_INTFCR_CTCIF4                       DMA_INTFCR_CTCIF4_Msk
+#define DMA_INTFCR_CHTIF4_Pos                   14U
+#define DMA_INTFCR_CHTIF4_Msk                   (0x1U << DMA_INTFCR_CHTIF4_Pos)
+#define DMA_INTFCR_CHTIF4                       DMA_INTFCR_CHTIF4_Msk
+#define DMA_INTFCR_CTEIF4_Pos                   15U
+#define DMA_INTFCR_CTEIF4_Msk                   (0x1U << DMA_INTFCR_CTEIF4_Pos)
+#define DMA_INTFCR_CTEIF4                       DMA_INTFCR_CTEIF4_Msk
+#define DMA_INTFCR_CGIF5_Pos                    16U
+#define DMA_INTFCR_CGIF5_Msk                    (0x1U << DMA_INTFCR_CGIF5_Pos)
+#define DMA_INTFCR_CGIF5                        DMA_INTFCR_CGIF5_Msk
+#define DMA_INTFCR_CTCIF5_Pos                   17U
+#define DMA_INTFCR_CTCIF5_Msk                   (0x1U << DMA_INTFCR_CTCIF5_Pos)
+#define DMA_INTFCR_CTCIF5                       DMA_INTFCR_CTCIF5_Msk
+#define DMA_INTFCR_CHTIF5_Pos                   18U
+#define DMA_INTFCR_CHTIF5_Msk                   (0x1U << DMA_INTFCR_CHTIF5_Pos)
+#define DMA_INTFCR_CHTIF5                       DMA_INTFCR_CHTIF5_Msk
+#define DMA_INTFCR_CTEIF5_Pos                   19U
+#define DMA_INTFCR_CTEIF5_Msk                   (0x1U << DMA_INTFCR_CTEIF5_Pos)
+#define DMA_INTFCR_CTEIF5                       DMA_INTFCR_CTEIF5_Msk
+#define DMA_INTFCR_CGIF6_Pos                    20U
+#define DMA_INTFCR_CGIF6_Msk                    (0x1U << DMA_INTFCR_CGIF6_Pos)
+#define DMA_INTFCR_CGIF6                        DMA_INTFCR_CGIF6_Msk
+#define DMA_INTFCR_CTCIF6_Pos                   21U
+#define DMA_INTFCR_CTCIF6_Msk                   (0x1U << DMA_INTFCR_CTCIF6_Pos)
+#define DMA_INTFCR_CTCIF6                       DMA_INTFCR_CTCIF6_Msk
+#define DMA_INTFCR_CHTIF6_Pos                   22U
+#define DMA_INTFCR_CHTIF6_Msk                   (0x1U << DMA_INTFCR_CHTIF6_Pos)
+#define DMA_INTFCR_CHTIF6                       DMA_INTFCR_CHTIF6_Msk
+#define DMA_INTFCR_CTEIF6_Pos                   23U
+#define DMA_INTFCR_CTEIF6_Msk                   (0x1U << DMA_INTFCR_CTEIF6_Pos)
+#define DMA_INTFCR_CTEIF6                       DMA_INTFCR_CTEIF6_Msk
+#define DMA_INTFCR_CGIF7_Pos                    24U
+#define DMA_INTFCR_CGIF7_Msk                    (0x1U << DMA_INTFCR_CGIF7_Pos)
+#define DMA_INTFCR_CGIF7                        DMA_INTFCR_CGIF7_Msk
+#define DMA_INTFCR_CTCIF7_Pos                   25U
+#define DMA_INTFCR_CTCIF7_Msk                   (0x1U << DMA_INTFCR_CTCIF7_Pos)
+#define DMA_INTFCR_CTCIF7                       DMA_INTFCR_CTCIF7_Msk
+#define DMA_INTFCR_CHTIF7_Pos                   26U
+#define DMA_INTFCR_CHTIF7_Msk                   (0x1U << DMA_INTFCR_CHTIF7_Pos)
+#define DMA_INTFCR_CHTIF7                       DMA_INTFCR_CHTIF7_Msk
+#define DMA_INTFCR_CTEIF7_Pos                   27U
+#define DMA_INTFCR_CTEIF7_Msk                   (0x1U << DMA_INTFCR_CTEIF7_Pos)
+#define DMA_INTFCR_CTEIF7                       DMA_INTFCR_CTEIF7_Msk
+#define DMA_INTFCR_CGIF8_Pos                    28U
+#define DMA_INTFCR_CGIF8_Msk                    (0x1U << DMA_INTFCR_CGIF8_Pos)
+#define DMA_INTFCR_CGIF8                        DMA_INTFCR_CGIF8_Msk
+#define DMA_INTFCR_CTCIF8_Pos                   29U
+#define DMA_INTFCR_CTCIF8_Msk                   (0x1U << DMA_INTFCR_CTCIF8_Pos)
+#define DMA_INTFCR_CTCIF8                       DMA_INTFCR_CTCIF8_Msk
+#define DMA_INTFCR_CHTIF8_Pos                   30U
+#define DMA_INTFCR_CHTIF8_Msk                   (0x1U << DMA_INTFCR_CHTIF8_Pos)
+#define DMA_INTFCR_CHTIF8                       DMA_INTFCR_CHTIF8_Msk
+#define DMA_INTFCR_CTEIF8_Pos                   31U
+#define DMA_INTFCR_CTEIF8_Msk                   (0x1U << DMA_INTFCR_CTEIF8_Pos)
+#define DMA_INTFCR_CTEIF8                       DMA_INTFCR_CTEIF8_Msk
+
+/* DMA_CH_CFGR */
+#define DMA_CH_CFGR_EN_Pos                      0U
+#define DMA_CH_CFGR_EN_Msk                      (0x1U << DMA_CH_CFGR_EN_Pos)
+#define DMA_CH_CFGR_EN                          DMA_CH_CFGR_EN_Msk
+#define DMA_CH_CFGR_TCIE_Pos                    1U
+#define DMA_CH_CFGR_TCIE_Msk                    (0x1U << DMA_CH_CFGR_TCIE_Pos)
+#define DMA_CH_CFGR_TCIE                        DMA_CH_CFGR_TCIE_Msk
+#define DMA_CH_CFGR_HTIE_Pos                    2U
+#define DMA_CH_CFGR_HTIE_Msk                    (0x1U << DMA_CH_CFGR_HTIE_Pos)
+#define DMA_CH_CFGR_HTIE                        DMA_CH_CFGR_HTIE_Msk
+#define DMA_CH_CFGR_TEIE_Pos                    3U
+#define DMA_CH_CFGR_TEIE_Msk                    (0x1U << DMA_CH_CFGR_TEIE_Pos)
+#define DMA_CH_CFGR_TEIE                        DMA_CH_CFGR_TEIE_Msk
+#define DMA_CH_CFGR_DIR_Pos                     4U
+#define DMA_CH_CFGR_DIR_Msk                     (0x1U << DMA_CH_CFGR_DIR_Pos)
+#define DMA_CH_CFGR_DIR                         DMA_CH_CFGR_DIR_Msk
+#define DMA_CH_CFGR_CIRC_Pos                    5U
+#define DMA_CH_CFGR_CIRC_Msk                    (0x1U << DMA_CH_CFGR_CIRC_Pos)
+#define DMA_CH_CFGR_CIRC                        DMA_CH_CFGR_CIRC_Msk
+#define DMA_CH_CFGR_PINC_Pos                    6U
+#define DMA_CH_CFGR_PINC_Msk                    (0x1U << DMA_CH_CFGR_PINC_Pos)
+#define DMA_CH_CFGR_PINC                        DMA_CH_CFGR_PINC_Msk
+#define DMA_CH_CFGR_MINC_Pos                    7U
+#define DMA_CH_CFGR_MINC_Msk                    (0x1U << DMA_CH_CFGR_MINC_Pos)
+#define DMA_CH_CFGR_MINC                        DMA_CH_CFGR_MINC_Msk
+#define DMA_CH_CFGR_PSIZE_Pos                   8U
+#define DMA_CH_CFGR_PSIZE_Msk                   (0x3U << DMA_CH_CFGR_PSIZE_Pos)
+#define DMA_CH_CFGR_PSIZE                       DMA_CH_CFGR_PSIZE_Msk
+#define DMA_CH_CFGR_MSIZE_Pos                   10U
+#define DMA_CH_CFGR_MSIZE_Msk                   (0x3U << DMA_CH_CFGR_MSIZE_Pos)
+#define DMA_CH_CFGR_MSIZE                       DMA_CH_CFGR_MSIZE_Msk
+#define DMA_CH_CFGR_PL_Pos                      12U
+#define DMA_CH_CFGR_PL_Msk                      (0x3U << DMA_CH_CFGR_PL_Pos)
+#define DMA_CH_CFGR_PL                          DMA_CH_CFGR_PL_Msk
+#define DMA_CH_CFGR_MEM2MEM_Pos                 14U
+#define DMA_CH_CFGR_MEM2MEM_Msk                 (0x1U << DMA_CH_CFGR_MEM2MEM_Pos)
+#define DMA_CH_CFGR_MEM2MEM                     DMA_CH_CFGR_MEM2MEM_Msk
+
+/* DMA_CH_CNTR */
+#define DMA_CH_CNTR_NDT_Pos                     0U
+#define DMA_CH_CNTR_NDT_Msk                     (0xFFFFU << DMA_CH_CNTR_NDT_Pos)
+#define DMA_CH_CNTR_NDT                         DMA_CH_CNTR_NDT_Msk
 
 /*===========================================================================*/
 /* EXTI (common) fields.                                                     */

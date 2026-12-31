@@ -50,66 +50,95 @@
 #define CH32_DMA2_STREAMS_MASK      (((1U << CH32_DMA2_NUM_CHANNELS) -      \
                                       1U) << CH32_DMA1_NUM_CHANNELS)
 
+/**
+ * @brief   Registers block of a channel.
+ * @note    The channels are 0x14 bytes apart, except the extended ones.
+ */
+#define DMA_CHANNEL(dma, n)                                                 \
+  ((DMA_CH_TypeDef *)(DMA##dma##_BASE + 0x08U + (((n) - 1U) * 0x14U)))
+
+/**
+ * @brief   Descriptor of a channel with its flags in the main registers.
+ */
+#define DMA_STREAM(dma, n)                                                  \
+  {&DMA##dma->INTFR, &DMA##dma->INTFCR, DMA_CHANNEL(dma, n),                \
+   ((n) - 1U) * 4U, CH32_DMA_STREAM_ID(dma, n),                             \
+   CH32_DMA##dma##_CH##n##_NUMBER}
+
+/**
+ * @brief   Descriptor of an extended channel, from channel 8 on.
+ */
+#define DMA_STREAM_EXTEM(dma, n)                                            \
+  {&DMA##dma->EXTEM_INTFR, &DMA##dma->EXTEM_INTFCR,                         \
+   &DMA##dma->ECH[(n) - 8U], ((n) - 8U) * 4U,                               \
+   CH32_DMA_STREAM_ID(dma, n), CH32_DMA##dma##_CH##n##_NUMBER}
+
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
 
 /**
  * @brief   DMA streams descriptors.
- * @details The channels from 8 on have their own flags registers, channel 8
- *          is at bit zero.
+ * @details On the devices with extended channels the channels from 8 on have
+ *          their own flags registers, channel 8 is at bit zero there.
  * @note    Don't use this array directly, use the appropriate wrapper macros
  *          instead: @p CH32_DMA1_STREAM1, @p CH32_DMA1_STREAM2 etc.
  */
 const ch32_dma_stream_t _ch32_dma_streams[CH32_DMA_STREAMS] = {
-  {&DMA1->INTFR, &DMA1->INTFCR, &DMA1->CH0, 0U, 0U,
-   CH32_DMA1_CH1_NUMBER},
-  {&DMA1->INTFR, &DMA1->INTFCR, &DMA1->CH1, 4U, 1U,
-   CH32_DMA1_CH2_NUMBER},
-  {&DMA1->INTFR, &DMA1->INTFCR, &DMA1->CH2, 8U, 2U,
-   CH32_DMA1_CH3_NUMBER},
-  {&DMA1->INTFR, &DMA1->INTFCR, &DMA1->CH3, 12U, 3U,
-   CH32_DMA1_CH4_NUMBER},
-  {&DMA1->INTFR, &DMA1->INTFCR, &DMA1->CH4, 16U, 4U,
-   CH32_DMA1_CH5_NUMBER},
-  {&DMA1->INTFR, &DMA1->INTFCR, &DMA1->CH5, 20U, 5U,
-   CH32_DMA1_CH6_NUMBER},
-  {&DMA1->INTFR, &DMA1->INTFCR, &DMA1->CH6, 24U, 6U,
-   CH32_DMA1_CH7_NUMBER},
-  {&DMA1->EXTEM_INTFR, &DMA1->EXTEM_INTFCR, &DMA1->ECH[0], 0U, 7U,
-   CH32_DMA1_CH8_NUMBER},
-  {&DMA1->EXTEM_INTFR, &DMA1->EXTEM_INTFCR, &DMA1->ECH[1], 4U, 8U,
-   CH32_DMA1_CH9_NUMBER},
-  {&DMA1->EXTEM_INTFR, &DMA1->EXTEM_INTFCR, &DMA1->ECH[2], 8U, 9U,
-   CH32_DMA1_CH10_NUMBER},
-  {&DMA1->EXTEM_INTFR, &DMA1->EXTEM_INTFCR, &DMA1->ECH[3], 12U, 10U,
-   CH32_DMA1_CH11_NUMBER},
-  {&DMA1->EXTEM_INTFR, &DMA1->EXTEM_INTFCR, &DMA1->ECH[4], 16U, 11U,
-   CH32_DMA1_CH12_NUMBER},
-  {&DMA1->EXTEM_INTFR, &DMA1->EXTEM_INTFCR, &DMA1->ECH[5], 20U, 12U,
-   CH32_DMA1_CH13_NUMBER},
-  {&DMA2->INTFR, &DMA2->INTFCR, &DMA2->CH0, 0U, 13U,
-   CH32_DMA2_CH1_NUMBER},
-  {&DMA2->INTFR, &DMA2->INTFCR, &DMA2->CH1, 4U, 14U,
-   CH32_DMA2_CH2_NUMBER},
-  {&DMA2->INTFR, &DMA2->INTFCR, &DMA2->CH2, 8U, 15U,
-   CH32_DMA2_CH3_NUMBER},
-  {&DMA2->INTFR, &DMA2->INTFCR, &DMA2->CH3, 12U, 16U,
-   CH32_DMA2_CH4_NUMBER},
-  {&DMA2->INTFR, &DMA2->INTFCR, &DMA2->CH4, 16U, 17U,
-   CH32_DMA2_CH5_NUMBER},
-  {&DMA2->INTFR, &DMA2->INTFCR, &DMA2->CH5, 20U, 18U,
-   CH32_DMA2_CH6_NUMBER},
-  {&DMA2->INTFR, &DMA2->INTFCR, &DMA2->CH6, 24U, 19U,
-   CH32_DMA2_CH7_NUMBER},
-  {&DMA2->EXTEM_INTFR, &DMA2->EXTEM_INTFCR, &DMA2->ECH[0], 0U, 20U,
-   CH32_DMA2_CH8_NUMBER},
-  {&DMA2->EXTEM_INTFR, &DMA2->EXTEM_INTFCR, &DMA2->ECH[1], 4U, 21U,
-   CH32_DMA2_CH9_NUMBER},
-  {&DMA2->EXTEM_INTFR, &DMA2->EXTEM_INTFCR, &DMA2->ECH[2], 8U, 22U,
-   CH32_DMA2_CH10_NUMBER},
-  {&DMA2->EXTEM_INTFR, &DMA2->EXTEM_INTFCR, &DMA2->ECH[3], 12U, 23U,
-   CH32_DMA2_CH11_NUMBER}
+  DMA_STREAM(1, 1),
+  DMA_STREAM(1, 2),
+  DMA_STREAM(1, 3),
+  DMA_STREAM(1, 4),
+  DMA_STREAM(1, 5),
+  DMA_STREAM(1, 6),
+  DMA_STREAM(1, 7),
+#if CH32_DMA_HAS_EXTEM == TRUE
+#if CH32_DMA1_NUM_CHANNELS >= 8
+  DMA_STREAM_EXTEM(1, 8),
+#endif
+#if CH32_DMA1_NUM_CHANNELS >= 9
+  DMA_STREAM_EXTEM(1, 9),
+#endif
+#if CH32_DMA1_NUM_CHANNELS >= 10
+  DMA_STREAM_EXTEM(1, 10),
+#endif
+#if CH32_DMA1_NUM_CHANNELS >= 11
+  DMA_STREAM_EXTEM(1, 11),
+#endif
+#if CH32_DMA1_NUM_CHANNELS >= 12
+  DMA_STREAM_EXTEM(1, 12),
+#endif
+#if CH32_DMA1_NUM_CHANNELS >= 13
+  DMA_STREAM_EXTEM(1, 13),
+#endif
+#elif CH32_DMA1_NUM_CHANNELS >= 8
+  DMA_STREAM(1, 8),
+#endif
+#if CH32_DMA2_NUM_CHANNELS > 0
+  DMA_STREAM(2, 1),
+  DMA_STREAM(2, 2),
+  DMA_STREAM(2, 3),
+  DMA_STREAM(2, 4),
+  DMA_STREAM(2, 5),
+  DMA_STREAM(2, 6),
+  DMA_STREAM(2, 7),
+#if CH32_DMA_HAS_EXTEM == TRUE
+#if CH32_DMA2_NUM_CHANNELS >= 8
+  DMA_STREAM_EXTEM(2, 8),
+#endif
+#if CH32_DMA2_NUM_CHANNELS >= 9
+  DMA_STREAM_EXTEM(2, 9),
+#endif
+#if CH32_DMA2_NUM_CHANNELS >= 10
+  DMA_STREAM_EXTEM(2, 10),
+#endif
+#if CH32_DMA2_NUM_CHANNELS >= 11
+  DMA_STREAM_EXTEM(2, 11),
+#endif
+#elif CH32_DMA2_NUM_CHANNELS >= 8
+  DMA_STREAM(2, 8),
+#endif
+#endif
 };
 
 /*===========================================================================*/
@@ -245,6 +274,7 @@ CH_IRQ_HANDLER(CH32_DMA1_CH7_HANDLER) {
   CH_IRQ_EPILOGUE();
 }
 
+#if (CH32_DMA1_NUM_CHANNELS >= 8) || defined(__DOXYGEN__)
 /**
  * @brief   DMA1 channel 8 interrupt handler.
  *
@@ -258,7 +288,9 @@ CH_IRQ_HANDLER(CH32_DMA1_CH8_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
+#if (CH32_DMA1_NUM_CHANNELS >= 9) || defined(__DOXYGEN__)
 /**
  * @brief   DMA1 channel 9 interrupt handler.
  *
@@ -272,7 +304,9 @@ CH_IRQ_HANDLER(CH32_DMA1_CH9_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
+#if (CH32_DMA1_NUM_CHANNELS >= 10) || defined(__DOXYGEN__)
 /**
  * @brief   DMA1 channel 10 interrupt handler.
  *
@@ -286,7 +320,9 @@ CH_IRQ_HANDLER(CH32_DMA1_CH10_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
+#if (CH32_DMA1_NUM_CHANNELS >= 11) || defined(__DOXYGEN__)
 /**
  * @brief   DMA1 channel 11 interrupt handler.
  *
@@ -300,7 +336,9 @@ CH_IRQ_HANDLER(CH32_DMA1_CH11_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
+#if (CH32_DMA1_NUM_CHANNELS >= 12) || defined(__DOXYGEN__)
 /**
  * @brief   DMA1 channel 12 interrupt handler.
  *
@@ -314,7 +352,9 @@ CH_IRQ_HANDLER(CH32_DMA1_CH12_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
+#if (CH32_DMA1_NUM_CHANNELS >= 13) || defined(__DOXYGEN__)
 /**
  * @brief   DMA1 channel 13 interrupt handler.
  *
@@ -328,7 +368,9 @@ CH_IRQ_HANDLER(CH32_DMA1_CH13_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
+#if (CH32_DMA2_NUM_CHANNELS > 0) || defined(__DOXYGEN__)
 /**
  * @brief   DMA2 channel 1 interrupt handler.
  *
@@ -426,7 +468,9 @@ CH_IRQ_HANDLER(CH32_DMA2_CH7_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
+#if (CH32_DMA2_NUM_CHANNELS >= 8) || defined(__DOXYGEN__)
 /**
  * @brief   DMA2 channel 8 interrupt handler.
  *
@@ -440,7 +484,9 @@ CH_IRQ_HANDLER(CH32_DMA2_CH8_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
+#if (CH32_DMA2_NUM_CHANNELS >= 9) || defined(__DOXYGEN__)
 /**
  * @brief   DMA2 channel 9 interrupt handler.
  *
@@ -454,7 +500,9 @@ CH_IRQ_HANDLER(CH32_DMA2_CH9_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
+#if (CH32_DMA2_NUM_CHANNELS >= 10) || defined(__DOXYGEN__)
 /**
  * @brief   DMA2 channel 10 interrupt handler.
  *
@@ -468,7 +516,9 @@ CH_IRQ_HANDLER(CH32_DMA2_CH10_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
+#if (CH32_DMA2_NUM_CHANNELS >= 11) || defined(__DOXYGEN__)
 /**
  * @brief   DMA2 channel 11 interrupt handler.
  *
@@ -482,6 +532,7 @@ CH_IRQ_HANDLER(CH32_DMA2_CH11_HANDLER) {
 
   CH_IRQ_EPILOGUE();
 }
+#endif
 
 /*===========================================================================*/
 /* Driver exported functions.                                                */
@@ -504,13 +555,17 @@ void dmaInit(void) {
   /* The controllers have no reset bit, the channels are stopped one by one:
      a bootloader could have left them running.*/
   rccEnableDMA1(true);
+#if CH32_DMA2_NUM_CHANNELS > 0
   rccEnableDMA2(true);
+#endif
   for (i = 0U; i < CH32_DMA_STREAMS; i++) {
     _ch32_dma_streams[i].channel->CFGR = CH32_DMA_CFGR_RESET_VALUE;
     *_ch32_dma_streams[i].intfcr = 0xFU << _ch32_dma_streams[i].shift;
   }
   rccDisableDMA1();
+#if CH32_DMA2_NUM_CHANNELS > 0
   rccDisableDMA2();
+#endif
 }
 
 /**
@@ -557,9 +612,11 @@ const ch32_dma_stream_t *dmaStreamAllocI(uint32_t id,
   if ((CH32_DMA1_STREAMS_MASK & mask) != 0U) {
     rccEnableDMA1(true);
   }
+#if CH32_DMA2_NUM_CHANNELS > 0
   else {
     rccEnableDMA2(true);
   }
+#endif
 
   /* Putting the stream in a known state.*/
   dmaStreamDisable(dmastp);
@@ -643,9 +700,11 @@ void dmaStreamFreeI(const ch32_dma_stream_t *dmastp) {
   if ((dma.allocated_mask & CH32_DMA1_STREAMS_MASK) == 0U) {
     rccDisableDMA1();
   }
+#if CH32_DMA2_NUM_CHANNELS > 0
   if ((dma.allocated_mask & CH32_DMA2_STREAMS_MASK) == 0U) {
     rccDisableDMA2();
   }
+#endif
 }
 
 /**

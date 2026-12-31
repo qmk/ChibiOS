@@ -122,12 +122,25 @@
 #define CH32_DMA1_STREAM5           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(1, 5))
 #define CH32_DMA1_STREAM6           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(1, 6))
 #define CH32_DMA1_STREAM7           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(1, 7))
+#if (CH32_DMA1_NUM_CHANNELS >= 8) || defined(__DOXYGEN__)
 #define CH32_DMA1_STREAM8           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(1, 8))
+#endif
+#if (CH32_DMA1_NUM_CHANNELS >= 9) || defined(__DOXYGEN__)
 #define CH32_DMA1_STREAM9           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(1, 9))
+#endif
+#if (CH32_DMA1_NUM_CHANNELS >= 10) || defined(__DOXYGEN__)
 #define CH32_DMA1_STREAM10          CH32_DMA_STREAM(CH32_DMA_STREAM_ID(1, 10))
+#endif
+#if (CH32_DMA1_NUM_CHANNELS >= 11) || defined(__DOXYGEN__)
 #define CH32_DMA1_STREAM11          CH32_DMA_STREAM(CH32_DMA_STREAM_ID(1, 11))
+#endif
+#if (CH32_DMA1_NUM_CHANNELS >= 12) || defined(__DOXYGEN__)
 #define CH32_DMA1_STREAM12          CH32_DMA_STREAM(CH32_DMA_STREAM_ID(1, 12))
+#endif
+#if (CH32_DMA1_NUM_CHANNELS >= 13) || defined(__DOXYGEN__)
 #define CH32_DMA1_STREAM13          CH32_DMA_STREAM(CH32_DMA_STREAM_ID(1, 13))
+#endif
+#if (CH32_DMA2_NUM_CHANNELS > 0) || defined(__DOXYGEN__)
 #define CH32_DMA2_STREAM1           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(2, 1))
 #define CH32_DMA2_STREAM2           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(2, 2))
 #define CH32_DMA2_STREAM3           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(2, 3))
@@ -135,14 +148,27 @@
 #define CH32_DMA2_STREAM5           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(2, 5))
 #define CH32_DMA2_STREAM6           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(2, 6))
 #define CH32_DMA2_STREAM7           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(2, 7))
+#endif
+#if (CH32_DMA2_NUM_CHANNELS >= 8) || defined(__DOXYGEN__)
 #define CH32_DMA2_STREAM8           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(2, 8))
+#endif
+#if (CH32_DMA2_NUM_CHANNELS >= 9) || defined(__DOXYGEN__)
 #define CH32_DMA2_STREAM9           CH32_DMA_STREAM(CH32_DMA_STREAM_ID(2, 9))
+#endif
+#if (CH32_DMA2_NUM_CHANNELS >= 10) || defined(__DOXYGEN__)
 #define CH32_DMA2_STREAM10          CH32_DMA_STREAM(CH32_DMA_STREAM_ID(2, 10))
+#endif
+#if (CH32_DMA2_NUM_CHANNELS >= 11) || defined(__DOXYGEN__)
 #define CH32_DMA2_STREAM11          CH32_DMA_STREAM(CH32_DMA_STREAM_ID(2, 11))
+#endif
 /** @} */
 
 /**
  * @name    CFGR register constants
+ * @note    The 64 bits sizes do not exist on all the devices. On the CH32V407
+ *          a 64 bits access to the non-zero wait area of the flash only works
+ *          on chips whose fifth digit from the end of the lot number is above
+ *          zero.
  * @{
  */
 #define CH32_DMA_CFGR_RESET_VALUE   0x00000000U
@@ -158,15 +184,19 @@
 #define CH32_DMA_CR_PINC            DMA_CH_CFGR_PINC
 #define CH32_DMA_CR_MINC            DMA_CH_CFGR_MINC
 #define CH32_DMA_CR_PSIZE_MASK      DMA_CH_CFGR_PSIZE
-#define CH32_DMA_CR_PSIZE_BYTE      DMA_CH_CFGR_PSIZE_Bits8
-#define CH32_DMA_CR_PSIZE_HWORD     DMA_CH_CFGR_PSIZE_Bits16
-#define CH32_DMA_CR_PSIZE_WORD      DMA_CH_CFGR_PSIZE_Bits32
+#define CH32_DMA_CR_PSIZE_BYTE      (0U << DMA_CH_CFGR_PSIZE_Pos)
+#define CH32_DMA_CR_PSIZE_HWORD     (1U << DMA_CH_CFGR_PSIZE_Pos)
+#define CH32_DMA_CR_PSIZE_WORD      (2U << DMA_CH_CFGR_PSIZE_Pos)
+#if defined(DMA_CH_CFGR_PSIZE_Bits64) || defined(__DOXYGEN__)
 #define CH32_DMA_CR_PSIZE_DWORD     DMA_CH_CFGR_PSIZE_Bits64
+#endif
 #define CH32_DMA_CR_MSIZE_MASK      DMA_CH_CFGR_MSIZE
-#define CH32_DMA_CR_MSIZE_BYTE      DMA_CH_CFGR_MSIZE_Bits8
-#define CH32_DMA_CR_MSIZE_HWORD     DMA_CH_CFGR_MSIZE_Bits16
-#define CH32_DMA_CR_MSIZE_WORD      DMA_CH_CFGR_MSIZE_Bits32
+#define CH32_DMA_CR_MSIZE_BYTE      (0U << DMA_CH_CFGR_MSIZE_Pos)
+#define CH32_DMA_CR_MSIZE_HWORD     (1U << DMA_CH_CFGR_MSIZE_Pos)
+#define CH32_DMA_CR_MSIZE_WORD      (2U << DMA_CH_CFGR_MSIZE_Pos)
+#if defined(DMA_CH_CFGR_MSIZE_Bits64) || defined(__DOXYGEN__)
 #define CH32_DMA_CR_MSIZE_DWORD     DMA_CH_CFGR_MSIZE_Bits64
+#endif
 #define CH32_DMA_CR_SIZE_MASK       (CH32_DMA_CR_PSIZE_MASK |               \
                                      CH32_DMA_CR_MSIZE_MASK)
 #define CH32_DMA_CR_PL_MASK         DMA_CH_CFGR_PL
@@ -177,9 +207,9 @@
  * @name    Status flags passed to the ISR callbacks
  * @{
  */
-#define CH32_DMA_ISR_TEIF           DMA_INTFR_TEIF_Msk(0U)
-#define CH32_DMA_ISR_HTIF           DMA_INTFR_HTIF_Msk(0U)
-#define CH32_DMA_ISR_TCIF           DMA_INTFR_TCIF_Msk(0U)
+#define CH32_DMA_ISR_TEIF           (1U << 3)
+#define CH32_DMA_ISR_HTIF           (1U << 2)
+#define CH32_DMA_ISR_TCIF           (1U << 1)
 /** @} */
 
 /*===========================================================================*/
@@ -198,8 +228,22 @@
 #error "CH32_DMA2_NUM_CHANNELS not defined in registry"
 #endif
 
-#if (CH32_DMA1_NUM_CHANNELS != 13) || (CH32_DMA2_NUM_CHANNELS != 11)
+#if !defined(CH32_DMA_HAS_EXTEM)
+#error "CH32_DMA_HAS_EXTEM not defined in registry"
+#endif
+
+#if CH32_DMA_HAS_EXTEM == TRUE
+#if (CH32_DMA1_NUM_CHANNELS < 7) || (CH32_DMA1_NUM_CHANNELS > 13) ||        \
+    ((CH32_DMA2_NUM_CHANNELS != 0) && (CH32_DMA2_NUM_CHANNELS < 7)) ||      \
+    (CH32_DMA2_NUM_CHANNELS > 11)
 #error "unsupported channels configuration"
+#endif
+#else
+#if (CH32_DMA1_NUM_CHANNELS < 7) || (CH32_DMA1_NUM_CHANNELS > 8) ||         \
+    ((CH32_DMA2_NUM_CHANNELS != 0) && (CH32_DMA2_NUM_CHANNELS < 7)) ||      \
+    (CH32_DMA2_NUM_CHANNELS > 8)
+#error "unsupported channels configuration"
+#endif
 #endif
 
 /*===========================================================================*/

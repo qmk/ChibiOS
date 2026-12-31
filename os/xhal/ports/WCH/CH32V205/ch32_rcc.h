@@ -178,6 +178,43 @@
 /** @} */
 
 /**
+ * @name    DMA peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the DMA1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableDMA1(lp) rccEnableHB(RCC_HBPCENR_DMA1EN, lp)
+
+/**
+ * @brief   Disables the DMA1 clock.
+ *
+ * @api
+ */
+#define rccDisableDMA1() rccDisableHB(RCC_HBPCENR_DMA1EN)
+
+/**
+ * @brief   Enables the DMA2 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableDMA2(lp) rccEnableHB(RCC_HBPCENR_DMA2EN, lp)
+
+/**
+ * @brief   Disables the DMA2 clock.
+ *
+ * @api
+ */
+#define rccDisableDMA2() rccDisableHB(RCC_HBPCENR_DMA2EN)
+/** @} */
+
+/**
  * @name    USART peripherals specific RCC operations
  * @{
  */
