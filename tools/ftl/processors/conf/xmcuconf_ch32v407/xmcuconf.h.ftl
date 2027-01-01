@@ -116,6 +116,7 @@
 #define CH32_IRQ_SPI2_PRIORITY              ${doc.CH32_IRQ_SPI2_PRIORITY!"6"}
 #define CH32_IRQ_SPI3_PRIORITY              ${doc.CH32_IRQ_SPI3_PRIORITY!"6"}
 #define CH32_IRQ_USBHS_PRIORITY             ${doc.CH32_IRQ_USBHS_PRIORITY!"5"}
+#define CH32_IRQ_USBHS2_PRIORITY            ${doc.CH32_IRQ_USBHS2_PRIORITY!"5"}
 
 /*
  * ADC driver system settings.
@@ -234,6 +235,7 @@
  * USB driver system settings.
  */
 #define CH32_USB_USE_USBHS                  ${doc.CH32_USB_USE_USBHS!"FALSE"}
+#define CH32_USB_USE_USBHS2                 ${doc.CH32_USB_USE_USBHS2!"FALSE"}
 #define CH32_USB_USBHS_HIGH_SPEED           ${doc.CH32_USB_USBHS_HIGH_SPEED!"FALSE"}
 #define CH32_USB_USBHS_BUFFERS_SIZE         ${doc.CH32_USB_USBHS_BUFFERS_SIZE!"1536U"}
 #define CH32_USB_USBHS_SOF_INTERRUPT        ${doc.CH32_USB_USBHS_SOF_INTERRUPT!"TRUE"}

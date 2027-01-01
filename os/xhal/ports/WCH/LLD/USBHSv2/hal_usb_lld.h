@@ -92,6 +92,17 @@
 #endif
 
 /**
+ * @brief   USB driver 2 enable switch.
+ * @details If set to @p TRUE the support for the second USBHS controller is
+ *          included, in the devices which have one. The other options apply
+ *          to both the controllers.
+ * @note    The default is @p FALSE.
+ */
+#if !defined(CH32_USB_USE_USBHS2) || defined(__DOXYGEN__)
+#define CH32_USB_USE_USBHS2                 FALSE
+#endif
+
+/**
  * @brief   High speed operation enable switch.
  * @details If set to @p TRUE the controller negotiates high speed and
  *          falls back to full speed when the host does not support it. If
@@ -118,7 +129,7 @@
 #endif
 
 /**
- * @brief   Size of the endpoint buffers pool in bytes.
+ * @brief   Size of the endpoint buffers pool in bytes, for each controller.
  * @details Each direction of each endpoint other than endpoint zero takes a
  *          buffer when the endpoint is initialized: of the maximum packet
  *          size for the IN direction, of the largest of the two maximum
@@ -163,24 +174,41 @@
 #error "CH32_HAS_USBHS not defined in registry"
 #endif
 
+#if !defined(CH32_HAS_USBHS2)
+#error "CH32_HAS_USBHS2 not defined in registry"
+#endif
+
 /* Device selection checks.*/
 #if CH32_USB_USE_USBHS && !CH32_HAS_USBHS
 #error "USBHS not present in the selected device"
 #endif
 
-#if !CH32_USB_USE_USBHS
+#if CH32_USB_USE_USBHS2 && !CH32_HAS_USBHS2
+#error "USBHS2 not present in the selected device"
+#endif
+
+#if !CH32_USB_USE_USBHS && !CH32_USB_USE_USBHS2
 #error "USB driver activated but no USB peripheral assigned"
 #endif
 
 /* IRQ priority checks. The USB vector handler interacts with the kernel,
    therefore a kernel-compatible priority is required.*/
-#if !defined(CH32_IRQ_USBHS_PRIORITY)
+#if CH32_USB_USE_USBHS && !defined(CH32_IRQ_USBHS_PRIORITY)
 #error "CH32_IRQ_USBHS_PRIORITY not defined in xmcuconf.h"
 #endif
 
 #if CH32_USB_USE_USBHS &&                                                   \
     !CH_IRQ_IS_VALID_KERNEL_PRIORITY(CH32_IRQ_USBHS_PRIORITY)
 #error "Invalid IRQ priority assigned to USBHS"
+#endif
+
+#if CH32_USB_USE_USBHS2 && !defined(CH32_IRQ_USBHS2_PRIORITY)
+#error "CH32_IRQ_USBHS2_PRIORITY not defined in xmcuconf.h"
+#endif
+
+#if CH32_USB_USE_USBHS2 &&                                                  \
+    !CH_IRQ_IS_VALID_KERNEL_PRIORITY(CH32_IRQ_USBHS2_PRIORITY)
+#error "Invalid IRQ priority assigned to USBHS2"
 #endif
 
 /* The controller is clocked by its own PLL.*/
@@ -431,6 +459,10 @@ typedef struct {
 
 #if (CH32_USB_USE_USBHS == TRUE) && !defined(__DOXYGEN__)
 extern hal_usb_driver_c USBD1;
+#endif
+
+#if (CH32_USB_USE_USBHS2 == TRUE) && !defined(__DOXYGEN__)
+extern hal_usb_driver_c USBD2;
 #endif
 
 #if (USB_USE_CONFIGURATIONS == TRUE) && !defined(__DOXYGEN__)
