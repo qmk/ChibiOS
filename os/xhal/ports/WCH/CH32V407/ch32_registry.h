@@ -175,10 +175,16 @@
 #define CH32_SPI3_RX_DMA_STREAM             CH32_DMA_STREAM_ID(2, 1)
 #define CH32_SPI3_TX_DMA_STREAM             CH32_DMA_STREAM_ID(2, 2)
 
-/* I2C attributes.*/
+/* I2C attributes, there is only one unit.*/
+#define CH32_I2C_HAS_RTR                    TRUE
+#define CH32_I2C_HAS_SMBUS                  TRUE
 #define CH32_HAS_I2C1                       TRUE
+#define CH32_I2C1_BASE                      I2C_BASE
+#define CH32_I2C1_CLOCK                     CH32_PCLK1
 #define CH32_I2C1_RX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 7)
 #define CH32_I2C1_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 6)
+
+#define CH32_HAS_I2C2                       FALSE
 
 /* ADC attributes. Channels 16 and 17 are the temperature sensor and the
    internal reference, only ADC1 has them. The sampling times of type 1 are from

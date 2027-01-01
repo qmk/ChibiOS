@@ -56,6 +56,14 @@
 #define CH32_DMA1_CH8_NUMBER                44U
 
 /*
+ * I2C units.
+ */
+#define CH32_I2C1_EVENT_HANDLER             Vector78
+#define CH32_I2C1_EVENT_NUMBER              30U
+#define CH32_I2C1_ERROR_HANDLER             Vector7C
+#define CH32_I2C1_ERROR_NUMBER              31U
+
+/*
  * TIM units.
  */
 #define CH32_TIM1_BRK_HANDLER               Vector88

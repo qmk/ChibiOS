@@ -409,6 +409,34 @@
 /** @} */
 
 /**
+ * @name    I2C peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the I2C1 clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableI2C1(lp) rccEnablePB1(RCC_APB1PCENR_I2C1EN, lp)
+
+/**
+ * @brief   Disables the I2C1 clock.
+ *
+ * @api
+ */
+#define rccDisableI2C1() rccDisablePB1(RCC_APB1PCENR_I2C1EN)
+
+/**
+ * @brief   Resets the I2C1 peripheral.
+ *
+ * @api
+ */
+#define rccResetI2C1() rccResetPB1(RCC_APB1PRSTR_I2C1RST)
+/** @} */
+
+/**
  * @name    SPI peripherals specific RCC operations
  * @{
  */

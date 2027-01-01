@@ -90,6 +90,18 @@
 #define CH32_CAN1_SCE_NUMBER                38U
 
 /*
+ * I2C units.
+ */
+#define CH32_I2C1_EVENT_HANDLER             VectorBC
+#define CH32_I2C1_EVENT_NUMBER              47U
+#define CH32_I2C1_ERROR_HANDLER             VectorC0
+#define CH32_I2C1_ERROR_NUMBER              48U
+#define CH32_I2C2_EVENT_HANDLER             VectorC4
+#define CH32_I2C2_EVENT_NUMBER              49U
+#define CH32_I2C2_ERROR_HANDLER             VectorC8
+#define CH32_I2C2_ERROR_NUMBER              50U
+
+/*
  * TIM units.
  */
 #define CH32_TIM1_BRK_HANDLER               VectorA0

@@ -51,6 +51,7 @@
 #define CH32_IRQ_USART2_PRIORITY            6
 #define CH32_IRQ_USART3_PRIORITY            6
 #define CH32_IRQ_USART4_PRIORITY            6
+#define CH32_IRQ_I2C1_PRIORITY              6
 #define CH32_IRQ_SPI1_PRIORITY              6
 #define CH32_IRQ_USBFS_PRIORITY             5
 
@@ -60,6 +61,12 @@
 #define CH32_GPT_USE_TIM1                   FALSE
 #define CH32_GPT_USE_TIM2                   FALSE
 #define CH32_GPT_USE_TIM3                   FALSE
+
+/*
+ * I2C driver system settings.
+ */
+#define CH32_I2C_USE_I2C1                   FALSE
+#define CH32_I2C_I2C1_DMA_PRIORITY          1
 
 /*
  * ICU driver system settings.
