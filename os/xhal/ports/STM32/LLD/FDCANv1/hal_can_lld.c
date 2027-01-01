@@ -207,6 +207,19 @@ static bool fdcan_active_mode(hal_can_driver_c *canp) {
   return false;
 }
 
+/* Classic DLC 9..15 means eight bytes, also on an FD-capable controller.
+   A remote frame has no data field.*/
+static unsigned fdcan_payload_size(uint32_t dlc, bool fd, bool remote) {
+
+  if (remote) {
+    return 0U;
+  }
+  if (!fd && (dlc > 8U)) {
+    return 8U;
+  }
+  return dlc_to_bytes[dlc];
+}
+
 /*===========================================================================*/
 /* Driver interrupt handlers.                                                */
 /*===========================================================================*/
@@ -517,6 +530,8 @@ void can_lld_transmit(hal_can_driver_c *canp,
                       const CANTxFrame *ctfp) {
   uint32_t put_index = 0;
   uint32_t *tx_address = 0;
+  bool fd = ctfp->FDF != 0U;
+  unsigned bytes;
 
   (void)mailbox;
 
@@ -525,12 +540,14 @@ void can_lld_transmit(hal_can_driver_c *canp,
   /* Retrieve the TX FIFO put index.*/
   put_index = ((canp->fdcan->TXFQS & FDCAN_TXFQS_TFQPI) >> FDCAN_TXFQS_TFQPI_Pos);
 
+  bytes = fdcan_payload_size(ctfp->DLC, fd, !fd && (ctfp->common.RTR != 0U));
+
   /* Writing frame. */
   tx_address = canp->ram_base + (SRAMCAN_TBSA + (put_index * canp->word_size));
 
   *tx_address++ = ctfp->header32[0];
   *tx_address++ = ctfp->header32[1];
-  for (unsigned i = 0U; i < dlc_to_bytes[ctfp->DLC]; i += 4U) {
+  for (unsigned i = 0U; i < bytes; i += 4U) {
     *tx_address++ = ctfp->data32[i / 4U];
   }
 
@@ -578,6 +595,8 @@ bool can_lld_is_rx_nonempty(hal_can_driver_c *canp, canmbx_t mailbox) {
 void can_lld_receive(hal_can_driver_c *canp, canmbx_t mailbox, CANRxFrame *crfp) {
   uint32_t get_index;
   uint32_t *rx_address;
+  unsigned bytes;
+  bool fd;
 
   if (mailbox == CAN_ANY_MAILBOX) {
     if (can_lld_is_rx_nonempty(canp, 1U)) {
@@ -604,10 +623,12 @@ void can_lld_receive(hal_can_driver_c *canp, canmbx_t mailbox, CANRxFrame *crfp)
 
   crfp->header32[0] = *rx_address++;
   crfp->header32[1] = *rx_address++;
+  fd = crfp->FDF != 0U;
+  bytes = fdcan_payload_size(crfp->DLC, fd, !fd && (crfp->common.RTR != 0U));
 
   /* Copy message from FDCAN peripheral's SRAM to structure. RAM is restricted
      to word aligned accesses, so up to 3 extra bytes may be copied.*/
-  for (unsigned i = 0U; i < dlc_to_bytes[crfp->DLC]; i += 4U) {
+  for (unsigned i = 0U; i < bytes; i += 4U) {
     crfp->data32[i / 4U] = *rx_address++;
   }
 
