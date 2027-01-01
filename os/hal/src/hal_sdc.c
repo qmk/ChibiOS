@@ -488,7 +488,8 @@ static bool mmc_set_bus_width(SDCDriver *sdcp) {
  *
  * @param[in] sdcp      pointer to the @p SDCDriver object
  * @param[in] crc_check CRC check flag
-
+ * @param[in] timeout   maximum waiting time in milliseconds
+ *
  * @return              The operation status.
  * @retval HAL_SUCCESS  operation succeeded.
  * @retval HAL_FAILED   operation failed.
@@ -496,11 +497,20 @@ static bool mmc_set_bus_width(SDCDriver *sdcp) {
  * @notapi
  */
 static bool _sdc_wait_for_transfer_state_internal(SDCDriver *sdcp,
-                                                  bool crc_check) {
+                                                  bool crc_check,
+                                                  uint32_t timeout) {
+  systime_t last = osalOsGetSystemTimeX();
+  uint64_t elapsed = 0U;
   uint32_t resp[1];
   bool cmd_fail;
 
   while (true) {
+    systime_t now = osalOsGetSystemTimeX();
+
+    /* Accumulated because the timeout can exceed the system time range.*/
+    elapsed += (uint64_t)osalTimeDiffX(last, now);
+    last = now;
+
     if (crc_check) {
       cmd_fail = sdc_lld_send_cmd_short_crc(sdcp, MMCSD_CMD_SEND_STATUS, sdcp->rca, resp);
     }
@@ -518,6 +528,10 @@ static bool _sdc_wait_for_transfer_state_internal(SDCDriver *sdcp,
     case MMCSD_STS_DATA:
     case MMCSD_STS_RCV:
     case MMCSD_STS_PRG:
+      if ((elapsed * 1000U) > ((uint64_t)timeout * OSAL_ST_FREQUENCY)) {
+        sdcp->errors |= SDC_DATA_TIMEOUT;
+        return HAL_FAILED;
+      }
 #if SDC_NICE_WAITING == TRUE
       osalThreadSleepMilliseconds(1);
 #endif
@@ -547,7 +561,8 @@ static bool _sdc_wait_for_transfer_state_internal(SDCDriver *sdcp,
  */
 bool _sdc_wait_for_transfer_state(SDCDriver *sdcp) {
 
-  return _sdc_wait_for_transfer_state_internal(sdcp, true);
+  return _sdc_wait_for_transfer_state_internal(sdcp, true,
+                                               SDC_TRANSFER_STATE_TIMEOUT);
 }
 
 /**
@@ -563,7 +578,8 @@ bool _sdc_wait_for_transfer_state(SDCDriver *sdcp) {
  */
 bool _sdc_wait_for_transfer_state_nocrc(SDCDriver *sdcp) {
 
-  return _sdc_wait_for_transfer_state_internal(sdcp, false);
+  return _sdc_wait_for_transfer_state_internal(sdcp, false,
+                                               SDC_TRANSFER_STATE_TIMEOUT);
 }
 
 /**
@@ -739,17 +755,6 @@ bool sdcConnect(SDCDriver *sdcp) {
     goto failed;
   }
 
-  /* Switches to high speed.*/
-  if (detect_bus_clk(sdcp, &clk) != HAL_SUCCESS) {
-    goto failed;
-  }
-  sdc_lld_set_data_clk(sdcp, clk);
-
-  /* Not checking CRC here according to JEDEC Standard No. 84-B51 6.6.2 */
-  if (_sdc_wait_for_transfer_state_nocrc(sdcp) != HAL_SUCCESS) {
-    goto failed;
-  }
-
   /* Reads extended CSD if needed and possible.*/
   if (SDC_MODE_CARDTYPE_MMC == (sdcp->cardmode & SDC_MODE_CARDTYPE_MASK)) {
 
@@ -773,6 +778,22 @@ bool sdcConnect(SDCDriver *sdcp) {
     /* The card is an SDC, capacity from the normal CSD.*/
     sdcp->capacity = _mmcsd_get_capacity(sdcp->csd);
   }
+
+  /* Switches to high speed.*/
+  if (detect_bus_clk(sdcp, &clk) != HAL_SUCCESS) {
+    goto failed;
+  }
+
+  /* The MMC switch is an R1b command, the card is busy until the switch is
+     done. Not checking CRC here according to JEDEC Standard No. 84-B51
+     6.6.2.*/
+  if (_sdc_wait_for_transfer_state_nocrc(sdcp) != HAL_SUCCESS) {
+    goto failed;
+  }
+
+  /* The clock is changed when the card is not busy anymore, some peripherals
+     ignore the setting before that.*/
+  sdc_lld_set_data_clk(sdcp, clk);
 
   /* Block length fixed at 512 bytes.*/
   if (sdc_lld_send_cmd_short_crc(sdcp, MMCSD_CMD_SET_BLOCKLEN,
@@ -1014,6 +1035,7 @@ bool sdcGetInfo(SDCDriver *sdcp, BlockDeviceInfo *bdip) {
  * @api
  */
 bool sdcErase(SDCDriver *sdcp, uint32_t startblk, uint32_t endblk) {
+  uint32_t timeout = SDC_TRANSFER_STATE_TIMEOUT;
   uint32_t resp[1];
 
   osalDbgCheck((sdcp != NULL));
@@ -1024,6 +1046,14 @@ bool sdcErase(SDCDriver *sdcp, uint32_t startblk, uint32_t endblk) {
       (endblk < startblk)) {
     sdcp->errors |= SDC_OVERFLOW_ERROR;
     return HAL_FAILED;
+  }
+
+  /* An erase can take much longer than a write, it depends on its size.*/
+  if ((endblk - startblk) >= (0xFFFFFFFFU / SDC_ERASE_BLOCK_TIMEOUT)) {
+    timeout = 0xFFFFFFFFU;
+  }
+  else if (((endblk - startblk + 1U) * SDC_ERASE_BLOCK_TIMEOUT) > timeout) {
+    timeout = (endblk - startblk + 1U) * SDC_ERASE_BLOCK_TIMEOUT;
   }
 
   /* Erase operation in progress.*/
@@ -1061,7 +1091,7 @@ bool sdcErase(SDCDriver *sdcp, uint32_t startblk, uint32_t endblk) {
   /* CHTODO: ??????????????????????????? */
 
   /* Wait for it to return to transfer state to indicate it has finished erasing */
-  if (_sdc_wait_for_transfer_state(sdcp)) {
+  if (_sdc_wait_for_transfer_state_internal(sdcp, true, timeout)) {
     goto failed;
   }
 

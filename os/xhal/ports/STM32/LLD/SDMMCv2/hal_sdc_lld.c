@@ -107,10 +107,26 @@ static uint32_t sdc_lld_clkdiv(hal_sdc_driver_c *sdcp, uint32_t f) {
          ((sdcp->clkfreq + (f * 2U) - 1U) / (f * 2U));
 }
 
+/* Checks if a timeout in milliseconds has elapsed. The elapsed time is
+   accumulated across calls because it can exceed the system time range.*/
+static bool sdc_lld_timed_out(systime_t *lastp, uint64_t *elapsedp,
+                              uint32_t ms) {
+  systime_t now = chVTGetSystemTimeX();
+
+  *elapsedp += (uint64_t)chTimeDiffX(*lastp, now);
+  *lastp = now;
+
+  return (*elapsedp * 1000U) > ((uint64_t)ms * CH_CFG_ST_FREQUENCY);
+}
+
 static bool sdc_lld_wait_for_transfer_state(hal_sdc_driver_c *sdcp) {
+  systime_t last = chVTGetSystemTimeX();
+  uint64_t elapsed = 0U;
   uint32_t resp[1];
+  bool expired;
 
   while (true) {
+    expired = sdc_lld_timed_out(&last, &elapsed, SDC_TRANSFER_STATE_TIMEOUT);
     if (sdc_lld_send_cmd_short_crc(sdcp, MMCSD_CMD_SEND_STATUS, sdcp->rca,
                                    resp)) {
       return HAL_FAILED;
@@ -124,6 +140,10 @@ static bool sdc_lld_wait_for_transfer_state(hal_sdc_driver_c *sdcp) {
     case MMCSD_STS_DATA:
     case MMCSD_STS_RCV:
     case MMCSD_STS_PRG:
+      if (expired) {
+        sdcp->errors |= SDC_DATA_TIMEOUT;
+        return HAL_FAILED;
+      }
 #if SDC_NICE_WAITING == TRUE
       chThdSleepMilliseconds(1);
 #endif
@@ -540,8 +560,36 @@ void sdc_lld_set_callback(hal_sdc_driver_c *sdcp, drv_cb_t cb) {
 }
 
 void sdc_lld_start_clk(hal_sdc_driver_c *sdcp) {
+
+  /* A data path left active by a busy timeout ignores the clock setting and
+     the next transfer. All the settings are written again after the reset.*/
+  if ((sdcp->sdmmc->STA & SDMMC_STA_DPSMACT) != 0U) {
+    /* On some devices both units share a reset register.*/
+    chSysLock();
+#if STM32_SDC_USE_SDMMC1
+    if (&SDCD1 == sdcp) {
+      rccResetSDMMC1();
+    }
+#endif
+#if STM32_SDC_USE_SDMMC2
+    if (&SDCD2 == sdcp) {
+      rccResetSDMMC2();
+    }
+#endif
+    chSysUnlock();
+  }
+
+  /* The error flags of a busy timeout are not cleared by the commands, the
+     first command with a long response would fail because of them.*/
+  sdcp->sdmmc->ICR = SDMMC_ICR_ALL_FLAGS;
+
   sdcp->sdmmc->CLKCR  = sdc_lld_clkdiv(sdcp, 400000U);
   sdcp->sdmmc->POWER |= SDMMC_POWER_PWRCTRL_0 | SDMMC_POWER_PWRCTRL_1;
+
+  /* The limit for the busy time after a command, it must be written before
+     the command and it depends on the bus clock.*/
+  sdcp->sdmmc->DTIMER = sdc_lld_get_timeout(sdcp,
+                                            STM32_SDC_SDMMC_WRITE_TIMEOUT);
   chThdSleep(TIME_MS2I(STM32_SDC_SDMMC_CLOCK_DELAY));
 }
 
@@ -565,6 +613,11 @@ void sdc_lld_set_data_clk(hal_sdc_driver_c *sdcp, sdcbusclk_t clk) {
                          sdc_lld_clkdiv(sdcp, 25000000U);
 #endif
   }
+
+  /* The limit for the busy time after a command, it must be written before
+     the command and it depends on the bus clock.*/
+  sdcp->sdmmc->DTIMER = sdc_lld_get_timeout(sdcp,
+                                            STM32_SDC_SDMMC_WRITE_TIMEOUT);
 }
 
 void sdc_lld_stop_clk(hal_sdc_driver_c *sdcp) {

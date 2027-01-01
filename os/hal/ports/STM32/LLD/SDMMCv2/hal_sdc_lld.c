@@ -39,6 +39,29 @@
    SDMMC_STA_CTIMEOUT | SDMMC_STA_DTIMEOUT |                                \
    SDMMC_STA_TXUNDERR | SDMMC_STA_RXOVERR)
 
+/* Conditions ending a data transfer with an error. An IDMA error can be set
+   together with DATAEND.*/
+#define SDMMC_STA_DATA_ERRORS                                               \
+  (SDMMC_STA_DCRCFAIL | SDMMC_STA_DTIMEOUT |                                \
+   SDMMC_STA_TXUNDERR | SDMMC_STA_RXOVERR | SDMMC_STA_IDMATE)
+
+/* Bound for the CPSM to complete a command, a missing card response is
+   detected by the hardware before this.*/
+#define SDMMC_CMD_TIMEOUT       100U
+
+/* Bound for the DPSM to become idle after the card released the bus.*/
+#define SDMMC_DPSM_TIMEOUT      100U
+
+/* Bound for a data transfer making no progress, longer than any DTIMER
+   setting so that the hardware timeout is the first one if the DPSM is
+   running.*/
+#define SDMMC_DATA_TIMEOUT                                                  \
+  (((STM32_SDC_SDMMC_READ_TIMEOUT > STM32_SDC_SDMMC_WRITE_TIMEOUT) ?        \
+    STM32_SDC_SDMMC_READ_TIMEOUT : STM32_SDC_SDMMC_WRITE_TIMEOUT) + 1000U)
+
+/* Interval between progress checks, it must fit a 16 bits system time.*/
+#define SDMMC_DATA_POLLING      10U
+
 /* Fix for devices with single IDMABASEx register.*/
 #if defined(STM32H5XX) || defined(STM32U3XX)
 #define IDMABASE0 IDMABASER
@@ -129,6 +152,117 @@ __STATIC_FORCEINLINE uint32_t sdc_lld_get_timeout(SDCDriver *sdcp,
 }
 
 /**
+ * @brief   Checks if a timeout has elapsed.
+ * @details The elapsed time is accumulated across calls because a timeout can
+ *          exceed the system time range.
+ *
+ * @param[in,out] lastp system time of the previous call
+ * @param[in,out] elapsedp ticks elapsed so far
+ * @param[in] ms        timeout in milliseconds
+ * @return              The timeout state.
+ * @retval false        the timeout has not elapsed.
+ * @retval true         the timeout has elapsed.
+ */
+static bool sdc_lld_timed_out(systime_t *lastp, uint64_t *elapsedp,
+                              uint32_t ms) {
+  systime_t now = osalOsGetSystemTimeX();
+
+  *elapsedp += (uint64_t)osalTimeDiffX(*lastp, now);
+  *lastp = now;
+
+  return (*elapsedp * 1000U) > ((uint64_t)ms * OSAL_ST_FREQUENCY);
+}
+
+/**
+ * @brief   Resets the peripheral keeping its settings.
+ * @details The data path registers can only be written while the DPSM is idle.
+ *          A DPSM left active by an error or by a busy timeout returns to idle
+ *          after an abort or a reset, the latter does not require a command.
+ *
+ * @param[in] sdcp      pointer to the @p SDCDriver object
+ */
+static void sdc_lld_reset(SDCDriver *sdcp) {
+  uint32_t clkcr  = sdcp->sdmmc->CLKCR;
+  uint32_t power  = sdcp->sdmmc->POWER;
+  uint32_t dtimer = sdcp->sdmmc->DTIMER;
+
+  /* On some devices both units share a reset register.*/
+  osalSysLock();
+#if STM32_SDC_USE_SDMMC1
+  if (&SDCD1 == sdcp) {
+    rccResetSDMMC1();
+  }
+#endif
+#if STM32_SDC_USE_SDMMC2
+  if (&SDCD2 == sdcp) {
+    rccResetSDMMC2();
+  }
+#endif
+  osalSysUnlock();
+
+  sdcp->sdmmc->CLKCR  = clkcr;
+  sdcp->sdmmc->POWER  = power;
+  sdcp->sdmmc->DTIMER = dtimer;
+
+  /* The SDMMC is still disabled for 74 clock cycles after the power-on, no
+     command can be sent before.*/
+  osalThreadSleep(OSAL_MS2I(STM32_SDC_SDMMC_CLOCK_DELAY));
+}
+
+/**
+ * @brief   Makes sure that the DPSM is idle before a data transfer.
+ * @details After a command with a busy response the DPSM is active until the
+ *          card releases the bus, it stays active after a busy timeout. This
+ *          function must be called with the card in transfer state.
+ *
+ * @param[in] sdcp      pointer to the @p SDCDriver object
+ */
+static void sdc_lld_wait_dpsm_idle(SDCDriver *sdcp) {
+  systime_t last = osalOsGetSystemTimeX();
+  uint64_t elapsed = 0U;
+
+  while ((sdcp->sdmmc->STA & SDMMC_STA_DPSMACT) != 0U) {
+    if (sdc_lld_timed_out(&last, &elapsed, SDMMC_DPSM_TIMEOUT)) {
+      sdc_lld_reset(sdcp);
+      return;
+    }
+#if SDC_NICE_WAITING == TRUE
+    osalThreadSleepMilliseconds(1);
+#endif
+  }
+}
+
+/**
+ * @brief   Waits for the CPSM to complete a command.
+ *
+ * @param[in] sdcp      pointer to the @p SDCDriver object
+ * @param[in] flags     STA flags ending the command
+ * @return              The STA value, @p SDMMC_STA_CTIMEOUT if the command
+ *                      has not been completed.
+ */
+static uint32_t sdc_lld_wait_cmd(SDCDriver *sdcp, uint32_t flags) {
+  systime_t last = osalOsGetSystemTimeX();
+  uint64_t elapsed = 0U;
+  uint32_t sta;
+  bool expired;
+
+  /* The time is checked before reading the status, else a command could be
+     considered lost because the thread has been preempted in between.*/
+  do {
+    expired = sdc_lld_timed_out(&last, &elapsed, SDMMC_CMD_TIMEOUT);
+    sta = sdcp->sdmmc->STA;
+    if ((sta & flags) != 0U) {
+      sdcp->sdmmc->ICR = sta & flags;
+      return sta;
+    }
+  } while (!expired);
+
+  sdc_lld_reset(sdcp);
+
+  return SDMMC_STA_CTIMEOUT;
+}
+
+/**
  * @brief   Prepares to handle read transaction.
  * @details Designed for read special registers from card.
  *
@@ -146,12 +280,13 @@ static bool sdc_lld_prepare_read_bytes(SDCDriver *sdcp,
                                        uint8_t *buf, uint32_t bytes) {
   osalDbgCheck(bytes < 0x1000000U);
 
-  sdcp->sdmmc->DTIMER = sdc_lld_get_timeout(sdcp, STM32_SDC_SDMMC_READ_TIMEOUT);
-
   /* Checks for errors and waits for the card to be ready for reading.*/
   if (_sdc_wait_for_transfer_state(sdcp)) {
     return HAL_FAILED;
   }
+
+  sdc_lld_wait_dpsm_idle(sdcp);
+  sdcp->sdmmc->DTIMER = sdc_lld_get_timeout(sdcp, STM32_SDC_SDMMC_READ_TIMEOUT);
 
   /* Prepares IDMA.*/
   sdcp->sdmmc->IDMABASE0 = (uint32_t)buf;
@@ -267,22 +402,45 @@ static bool sdc_lld_prepare_write(SDCDriver *sdcp, uint32_t startblk,
  */
 static bool sdc_lld_wait_transaction_end(SDCDriver *sdcp, uint32_t n,
                                          uint32_t *resp) {
+  systime_t last = osalOsGetSystemTimeX();
+  uint64_t elapsed = 0U;
+  uint32_t dcount = sdcp->sdmmc->DCOUNT;
+  uint32_t sta;
 
   /* Note the mask is checked before going to sleep because the interrupt
-     may have occurred before reaching the critical zone.*/
+     may have occurred before reaching the critical zone. The interrupt
+     handler clears it when it wakes up the thread.*/
   osalSysLock();
 
-  if (sdcp->sdmmc->MASK != 0U) {
-    (void) osalThreadSuspendS(&sdcp->thread);
+  while ((sdcp->sdmmc->MASK != 0U) &&
+         !sdc_lld_timed_out(&last, &elapsed, SDMMC_DATA_TIMEOUT)) {
+    (void) osalThreadSuspendTimeoutS(&sdcp->thread,
+                                     OSAL_MS2I(SDMMC_DATA_POLLING));
+
+    /* A long transfer is only stopped if it makes no progress.*/
+    if (sdcp->sdmmc->DCOUNT != dcount) {
+      dcount  = sdcp->sdmmc->DCOUNT;
+      last    = osalOsGetSystemTimeX();
+      elapsed = 0U;
+    }
   }
+
+  /* The result is decided on a single status value.*/
+  sta = sdcp->sdmmc->STA;
 
   /* Stopping operations.*/
   sdcp->sdmmc->IDMACTRL = 0U;
   sdcp->sdmmc->MASK     = 0U;
   sdcp->sdmmc->DCTRL    = 0U;
 
-  if ((sdcp->sdmmc->STA & SDMMC_STA_DATAEND) == 0U) {
+  if (((sta & SDMMC_STA_DATAEND) == 0U) ||
+      ((sta & SDMMC_STA_DATA_ERRORS) != 0U)) {
     osalSysUnlock();
+
+    /* Neither an end nor an error, the time is over.*/
+    if ((sta & (SDMMC_STA_DATAEND | SDMMC_STA_DATA_ERRORS)) == 0U) {
+      sdcp->errors |= SDC_DATA_TIMEOUT;
+    }
     return HAL_FAILED;
   }
 
@@ -322,6 +480,8 @@ static void sdc_lld_collect_errors(SDCDriver *sdcp, uint32_t sta) {
     errors |= SDC_TX_UNDERRUN;
   if (sta & SDMMC_STA_RXOVERR)
     errors |= SDC_RX_OVERRUN;
+  if (sta & SDMMC_STA_IDMATE)
+    errors |= SDC_UNHANDLED_ERROR;
 /*  if (sta & SDMMC_STA_STBITERR)
     errors |= SDC_STARTBIT_ERROR;*/
 
@@ -348,6 +508,11 @@ static void sdc_lld_error_cleanup(SDCDriver *sdcp,
   sdcp->sdmmc->IDMACTRL = 0U;
   sdcp->sdmmc->DCTRL    = 0U;
   sdc_lld_collect_errors(sdcp, sta);
+
+  /* The next transfer cannot be set up if the DPSM is still active.*/
+  if ((sdcp->sdmmc->STA & SDMMC_STA_DPSMACT) != 0U) {
+    sdc_lld_reset(sdcp);
+  }
 
   if (n > 1U) {
     sdc_lld_send_cmd_short_crc(sdcp, MMCSD_CMD_STOP_TRANSMISSION, 0, resp);
@@ -473,9 +638,23 @@ void sdc_lld_stop(SDCDriver *sdcp) {
  */
 void sdc_lld_start_clk(SDCDriver *sdcp) {
 
+  /* A data path left active by a busy timeout ignores the clock setting.*/
+  if ((sdcp->sdmmc->STA & SDMMC_STA_DPSMACT) != 0U) {
+    sdc_lld_reset(sdcp);
+  }
+
+  /* The error flags of a busy timeout are not cleared by the commands, the
+     first command with a long response would fail because of them.*/
+  sdcp->sdmmc->ICR = SDMMC_ICR_ALL_FLAGS;
+
   /* Initial clock setting: 400kHz, 1bit mode.*/
   sdcp->sdmmc->CLKCR  = sdc_lld_clkdiv(sdcp, 400000U);
   sdcp->sdmmc->POWER |= SDMMC_POWER_PWRCTRL_0 | SDMMC_POWER_PWRCTRL_1;
+
+  /* The limit for the busy time after a command, it must be written before
+     the command and it depends on the bus clock.*/
+  sdcp->sdmmc->DTIMER = sdc_lld_get_timeout(sdcp,
+                                            STM32_SDC_SDMMC_WRITE_TIMEOUT);
 /* TODO sdcp->sdmmc->CLKCR |= SDMMC_CLKCR_CLKEN;*/
 
   /* Clock activation delay.*/
@@ -510,6 +689,11 @@ void sdc_lld_set_data_clk(SDCDriver *sdcp, sdcbusclk_t clk) {
                          sdc_lld_clkdiv(sdcp, 25000000U);
 #endif
   }
+
+  /* The limit for the busy time after a command, it must be written before
+     the command and it depends on the bus clock.*/
+  sdcp->sdmmc->DTIMER = sdc_lld_get_timeout(sdcp,
+                                            STM32_SDC_SDMMC_WRITE_TIMEOUT);
 }
 
 /**
@@ -562,9 +746,7 @@ void sdc_lld_send_cmd_none(SDCDriver *sdcp, uint8_t cmd, uint32_t arg) {
 
   sdcp->sdmmc->ARG = arg;
   sdcp->sdmmc->CMD = (uint32_t)cmd | SDMMC_CMD_CPSMEN;
-  while ((sdcp->sdmmc->STA & SDMMC_STA_CMDSENT) == 0U) {
-  }
-  sdcp->sdmmc->ICR = SDMMC_ICR_CMDSENTC;
+  (void) sdc_lld_wait_cmd(sdcp, SDMMC_STA_CMDSENT);
 }
 
 /**
@@ -588,11 +770,8 @@ bool sdc_lld_send_cmd_short(SDCDriver *sdcp, uint8_t cmd, uint32_t arg,
 
   sdcp->sdmmc->ARG = arg;
   sdcp->sdmmc->CMD = (uint32_t)cmd | SDMMC_CMD_WAITRESP_0 | SDMMC_CMD_CPSMEN;
-  while (((sta = sdcp->sdmmc->STA) & (SDMMC_STA_CMDREND | SDMMC_STA_CTIMEOUT |
-                                     SDMMC_STA_CCRCFAIL)) == 0U)
-    ;
-  sdcp->sdmmc->ICR = sta & (SDMMC_STA_CMDREND | SDMMC_STA_CTIMEOUT |
-                           SDMMC_STA_CCRCFAIL);
+  sta = sdc_lld_wait_cmd(sdcp, SDMMC_STA_CMDREND | SDMMC_STA_CTIMEOUT |
+                               SDMMC_STA_CCRCFAIL);
   if ((sta & (SDMMC_STA_CTIMEOUT)) != 0U) {
     sdc_lld_collect_errors(sdcp, sta);
     return HAL_FAILED;
@@ -621,11 +800,8 @@ bool sdc_lld_send_cmd_short_crc(SDCDriver *sdcp, uint8_t cmd, uint32_t arg,
 
   sdcp->sdmmc->ARG = arg;
   sdcp->sdmmc->CMD = (uint32_t)cmd | SDMMC_CMD_WAITRESP_0 | SDMMC_CMD_CPSMEN;
-  while (((sta = sdcp->sdmmc->STA) & (SDMMC_STA_CMDREND | SDMMC_STA_CTIMEOUT |
-                                     SDMMC_STA_CCRCFAIL)) == 0U)
-    ;
-  sdcp->sdmmc->ICR = sta & (SDMMC_STA_CMDREND | SDMMC_STA_CTIMEOUT |
-                            SDMMC_STA_CCRCFAIL);
+  sta = sdc_lld_wait_cmd(sdcp, SDMMC_STA_CMDREND | SDMMC_STA_CTIMEOUT |
+                               SDMMC_STA_CCRCFAIL);
   if ((sta & (SDMMC_STA_CTIMEOUT | SDMMC_STA_CCRCFAIL)) != 0U) {
     sdc_lld_collect_errors(sdcp, sta);
     return HAL_FAILED;
@@ -657,11 +833,8 @@ bool sdc_lld_send_cmd_long_crc(SDCDriver *sdcp, uint8_t cmd, uint32_t arg,
   sdcp->sdmmc->ARG = arg;
   sdcp->sdmmc->CMD = (uint32_t)cmd | SDMMC_CMD_WAITRESP_0 | SDMMC_CMD_WAITRESP_1 |
                                     SDMMC_CMD_CPSMEN;
-  while (((sta = sdcp->sdmmc->STA) & (SDMMC_STA_CMDREND | SDMMC_STA_CTIMEOUT |
-                                     SDMMC_STA_CCRCFAIL)) == 0U)
-    ;
-  sdcp->sdmmc->ICR = sta & (SDMMC_STA_CMDREND | SDMMC_STA_CTIMEOUT |
-                           SDMMC_STA_CCRCFAIL);
+  sta = sdc_lld_wait_cmd(sdcp, SDMMC_STA_CMDREND | SDMMC_STA_CTIMEOUT |
+                               SDMMC_STA_CCRCFAIL);
   if ((sta & (SDMMC_STA_ERROR_MASK)) != 0U) {
     sdc_lld_collect_errors(sdcp, sta);
     return HAL_FAILED;
@@ -729,11 +902,12 @@ bool sdc_lld_read_aligned(SDCDriver *sdcp, uint32_t startblk,
 
   osalDbgCheck(blocks < 0x1000000 / MMCSD_BLOCK_SIZE);
 
-  sdcp->sdmmc->DTIMER = sdc_lld_get_timeout(sdcp, STM32_SDC_SDMMC_READ_TIMEOUT);
-
   /* Checks for errors and waits for the card to be ready for reading.*/
   if (_sdc_wait_for_transfer_state(sdcp))
     return HAL_FAILED;
+
+  sdc_lld_wait_dpsm_idle(sdcp);
+  sdcp->sdmmc->DTIMER = sdc_lld_get_timeout(sdcp, STM32_SDC_SDMMC_READ_TIMEOUT);
 
   /* Prepares IDMA.*/
   sdcp->sdmmc->IDMABASE0 = (uint32_t)buf;
@@ -786,11 +960,12 @@ bool sdc_lld_write_aligned(SDCDriver *sdcp, uint32_t startblk,
 
   osalDbgCheck(blocks < 0x1000000 / MMCSD_BLOCK_SIZE);
 
-  sdcp->sdmmc->DTIMER = sdc_lld_get_timeout(sdcp, STM32_SDC_SDMMC_WRITE_TIMEOUT);
-
   /* Checks for errors and waits for the card to be ready for writing.*/
   if (_sdc_wait_for_transfer_state(sdcp))
     return HAL_FAILED;
+
+  sdc_lld_wait_dpsm_idle(sdcp);
+  sdcp->sdmmc->DTIMER = sdc_lld_get_timeout(sdcp, STM32_SDC_SDMMC_WRITE_TIMEOUT);
 
   /* Prepares IDMA.*/
   sdcp->sdmmc->IDMABASE0 = (uint32_t)buf;

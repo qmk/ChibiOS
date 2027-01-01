@@ -537,13 +537,15 @@ static bool sdc_mmc_set_bus_width(hal_sdc_driver_c *sdcp) {
     return HAL_FAILED;
   }
 
+  /* Set before the switch, the card is busy after it and some peripherals
+     ignore the setting in that state.*/
+  sdc_lld_set_bus_mode(sdcp,
+                       ((const hal_sdc_config_t *)sdcp->config)->bus_width);
+
   if (sdc_lld_send_cmd_short_crc(sdcp, MMCSD_CMD_SWITCH, cmdarg, resp) ||
       sdc_r1_error(resp[0])) {
     return HAL_FAILED;
   }
-
-  sdc_lld_set_bus_mode(sdcp,
-                       ((const hal_sdc_config_t *)sdcp->config)->bus_width);
 
   return HAL_SUCCESS;
 }
@@ -552,12 +554,22 @@ static bool sdc_mmc_set_bus_width(hal_sdc_driver_c *sdcp) {
  * @brief       Waits for the card transfer state.
  *
  * @param[in]     sdcp          Pointer to the SDC driver instance.
+ * @param[in]     timeout       Maximum waiting time in milliseconds.
  * @return                      The operation status.
  */
-static bool _sdc_wait_for_transfer_state(hal_sdc_driver_c *sdcp) {
+static bool _sdc_wait_for_transfer_state(hal_sdc_driver_c *sdcp,
+                                         uint32_t timeout) {
+  systime_t last = chVTGetSystemTimeX();
+  uint64_t elapsed = 0U;
   uint32_t resp[1];
 
   while (true) {
+    systime_t now = chVTGetSystemTimeX();
+
+    /* Accumulated because the timeout can exceed the system time range.*/
+    elapsed += (uint64_t)chTimeDiffX(last, now);
+    last = now;
+
     if (sdc_lld_send_cmd_short_crc(sdcp, MMCSD_CMD_SEND_STATUS, sdcp->rca,
                                    resp)) {
       return HAL_FAILED;
@@ -567,6 +579,10 @@ static bool _sdc_wait_for_transfer_state(hal_sdc_driver_c *sdcp) {
     }
     if (((resp[0] >> 9U) & 0xFU) == MMCSD_STS_TRAN) {
       return HAL_SUCCESS;
+    }
+    if ((elapsed * 1000U) > ((uint64_t)timeout * CH_CFG_ST_FREQUENCY)) {
+      sdcp->errors |= SDC_DATA_TIMEOUT;
+      return HAL_FAILED;
     }
 #if SDC_NICE_WAITING == TRUE
     chThdSleepMilliseconds(1);
@@ -582,9 +598,17 @@ static bool _sdc_wait_for_transfer_state(hal_sdc_driver_c *sdcp) {
  * @return                      The operation status.
  */
 static bool _sdc_wait_for_transfer_state_nocrc(hal_sdc_driver_c *sdcp) {
+  systime_t last = chVTGetSystemTimeX();
+  uint64_t elapsed = 0U;
   uint32_t resp[1];
 
   while (true) {
+    systime_t now = chVTGetSystemTimeX();
+
+    /* Accumulated because the timeout can exceed the system time range.*/
+    elapsed += (uint64_t)chTimeDiffX(last, now);
+    last = now;
+
     if (sdc_lld_send_cmd_short(sdcp, MMCSD_CMD_SEND_STATUS, sdcp->rca, resp)) {
       return HAL_FAILED;
     }
@@ -593,6 +617,11 @@ static bool _sdc_wait_for_transfer_state_nocrc(hal_sdc_driver_c *sdcp) {
     }
     if (((resp[0] >> 9U) & 0xFU) == MMCSD_STS_TRAN) {
       return HAL_SUCCESS;
+    }
+    if ((elapsed * 1000U) >
+        ((uint64_t)SDC_TRANSFER_STATE_TIMEOUT * CH_CFG_ST_FREQUENCY)) {
+      sdcp->errors |= SDC_DATA_TIMEOUT;
+      return HAL_FAILED;
     }
 #if SDC_NICE_WAITING == TRUE
     chThdSleepMilliseconds(1);
@@ -1054,15 +1083,6 @@ bool sdcConnect(void *ip) {
     goto failed;
   }
 
-  if (sdc_detect_bus_clk(self, &clk)) {
-    goto failed;
-  }
-  sdc_lld_set_data_clk(self, clk);
-
-  if (_sdc_wait_for_transfer_state_nocrc(self)) {
-    goto failed;
-  }
-
   if ((self->cardmode & SDC_MODE_CARDTYPE_MASK) == SDC_MODE_CARDTYPE_MMC) {
     if (sdc_get_slice(self->csd, MMCSD_CSD_MMC_CSD_STRUCTURE_END,
                       MMCSD_CSD_MMC_CSD_STRUCTURE_START) > 1U) {
@@ -1081,6 +1101,20 @@ bool sdcConnect(void *ip) {
   else {
     self->capacity = sdc_get_capacity(self->csd);
   }
+
+  if (sdc_detect_bus_clk(self, &clk)) {
+    goto failed;
+  }
+
+  /* The MMC switch is an R1b command, the card is busy until the switch is
+     done.*/
+  if (_sdc_wait_for_transfer_state_nocrc(self)) {
+    goto failed;
+  }
+
+  /* The clock is changed when the card is not busy anymore, some peripherals
+     ignore the setting before that.*/
+  sdc_lld_set_data_clk(self, clk);
 
   if (sdc_lld_send_cmd_short_crc(self, MMCSD_CMD_SET_BLOCKLEN,
                                  MMCSD_BLOCK_SIZE, resp) ||
@@ -1136,7 +1170,7 @@ bool sdcDisconnect(void *ip) {
   }
 
   self->state = SDC_DISCONNECTING;
-  if (_sdc_wait_for_transfer_state(self)) {
+  if (_sdc_wait_for_transfer_state(self, SDC_TRANSFER_STATE_TIMEOUT)) {
     sdc_lld_stop_clk(self);
     self->state = HAL_DRV_STATE_ACTIVE;
     return HAL_FAILED;
@@ -1500,6 +1534,7 @@ bool sdcGetInfo(void *ip, hal_blk_info_t *bdip) {
  */
 bool sdcErase(void *ip, uint32_t startblk, uint32_t endblk) {
   hal_sdc_driver_c *self = (hal_sdc_driver_c *)ip;
+  uint32_t timeout = SDC_TRANSFER_STATE_TIMEOUT;
   uint32_t resp[1];
   uint32_t start;
   uint32_t end;
@@ -1513,6 +1548,14 @@ bool sdcErase(void *ip, uint32_t startblk, uint32_t endblk) {
     return HAL_FAILED;
   }
 
+  /* An erase can take much longer than a write, it depends on its size.*/
+  if ((endblk - startblk) >= (0xFFFFFFFFU / SDC_ERASE_BLOCK_TIMEOUT)) {
+    timeout = 0xFFFFFFFFU;
+  }
+  else if (((endblk - startblk + 1U) * SDC_ERASE_BLOCK_TIMEOUT) > timeout) {
+    timeout = (endblk - startblk + 1U) * SDC_ERASE_BLOCK_TIMEOUT;
+  }
+
   self->state = SDC_WRITING;
 
   start = startblk;
@@ -1522,7 +1565,7 @@ bool sdcErase(void *ip, uint32_t startblk, uint32_t endblk) {
     end *= MMCSD_BLOCK_SIZE;
   }
 
-  if (_sdc_wait_for_transfer_state(self)) {
+  if (_sdc_wait_for_transfer_state(self, SDC_TRANSFER_STATE_TIMEOUT)) {
     goto failed;
   }
 
@@ -1541,7 +1584,7 @@ bool sdcErase(void *ip, uint32_t startblk, uint32_t endblk) {
     goto failed;
   }
 
-  if (_sdc_wait_for_transfer_state(self)) {
+  if (_sdc_wait_for_transfer_state(self, timeout)) {
     goto failed;
   }
 

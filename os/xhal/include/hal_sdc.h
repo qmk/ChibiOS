@@ -121,6 +121,21 @@
 #define SDC_UNHANDLED_ERROR                 0xFFFFFFFFU
 /** @} */
 
+/**
+ * @name    Card state timeouts in milliseconds
+ * @{
+ */
+/**
+ * @brief       Time allowed for the card to return to the transfer state.
+ */
+#define SDC_TRANSFER_STATE_TIMEOUT          10000U
+
+/**
+ * @brief       Time allowed for each erased block, for large erases.
+ */
+#define SDC_ERASE_BLOCK_TIMEOUT             250U
+/** @} */
+
 /*===========================================================================*/
 /* Module pre-compile time settings.                                         */
 /*===========================================================================*/
