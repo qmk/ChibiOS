@@ -93,6 +93,12 @@ const halclkcfg_t hal_clkcfg_default = {
 #if STM32_ACTIVATE_PLL
                         | RCC_CR_PLLON
 #endif
+#if STM32_ACTIVATE_PLLSAI1
+                        | RCC_CR_PLLSAI1ON
+#endif
+#if STM32_ACTIVATE_PLLSAI2
+                        | RCC_CR_PLLSAI2ON
+#endif
                         ,
   .rcc_cfgr             = STM32_MCOPRE  | STM32_MCOSEL |
                           STM32_PPRE2   | STM32_PPRE1  |
@@ -669,6 +675,14 @@ static bool hal_lld_clock_raw_switch(const halclkcfg_t *ccp) {
   /* HSI48 setup, if required, before starting the PLL.*/
   if ((ccp->rcc_crrcr & RCC_CRRCR_HSI48ON) != 0U) {
     hsi48_enable();
+  }
+
+  /* All PLLs must be off while their settings are changed, note, they could
+     be still running if the clock source was already MSI.*/
+  RCC->CR &= ~(RCC_CR_PLLON | RCC_CR_PLLSAI1ON | RCC_CR_PLLSAI2ON);
+  while ((RCC->CR & (RCC_CR_PLLRDY | RCC_CR_PLLSAI1RDY |
+                     RCC_CR_PLLSAI2RDY)) != 0U) {
+    /* Waiting for PLLs to shut down.*/
   }
 
   /* PLLs setup.*/
