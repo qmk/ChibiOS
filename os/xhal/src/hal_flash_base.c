@@ -211,7 +211,9 @@ static flash_error_t __flash_fls_query_erase_impl(void *ip, unsigned *msec) {
 
   if (self->state == FLASH_ERASE) {
     err = self->vmt->query_erase(self, msec);
-    if (err == FLASH_NO_ERROR) {
+
+    /* Ready again after an error too, only a busy device is not.*/
+    if (err != FLASH_BUSY_ERASING) {
       self->state = HAL_DRV_STATE_READY;
     }
   }

@@ -264,8 +264,8 @@ static flash_error_t __xsnor_fls_query_erase_impl(void *ip, unsigned *msec) {
     /* Actual query erase implementation.*/
     err = xsnor_device_query_erase(self, msec);
 
-    /* The device is ready to accept commands.*/
-    if (err == FLASH_NO_ERROR) {
+    /* Ready again after an error too, only a busy device is not.*/
+    if (err != FLASH_BUSY_ERASING) {
       self->state = FLASH_READY;
     }
 

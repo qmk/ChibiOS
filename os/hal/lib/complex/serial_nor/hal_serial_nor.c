@@ -255,8 +255,8 @@ static flash_error_t snor_query_erase(void *instance, uint32_t *msec) {
     /* Actual query erase implementation.*/
     err = snor_device_query_erase(devp, msec);
 
-    /* The device is ready to accept commands.*/
-    if (err == FLASH_NO_ERROR) {
+    /* Ready again after an error too, only a busy device is not.*/
+    if (err != FLASH_BUSY_ERASING) {
       devp->state = FLASH_READY;
     }
 
