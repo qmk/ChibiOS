@@ -90,8 +90,8 @@ PROJECT = ch
 # measured, and so are the floating point ones, the port does not save the
 # floating point registers.
 # The branch predictor needs a build without compressed instructions, see
-# RISCV_QINGKE_BRANCH_PREDICTOR in rvparams.h, and a C library without them:
-# it does not link with the MounRiver GCC.
+# RISCV_QINGKE_BRANCH_PREDICTOR in rvparams.h, and a C library without them.
+# That of the MounRiver GCC has them, the check of the linked image refuses it.
 ifeq ($(USE_BRANCH_PREDICTOR),yes)
   MCU  = rv32im_zba_zbb_zbc_zbs
 else
@@ -155,9 +155,9 @@ CPPWARN = -Wall -Wextra -Wundef
 #
 
 # List all user C define here, like -D_DEBUG=1
-# NOTE: The options tested by the port assembly code, the port mode and
-#       the debug options, go in both UDEFS and UADEFS. The advanced
-#       mode is -DRISCV_QINGKE_SIMPLIFIED_PRIORITY=FALSE in both.
+# NOTE: The options tested by the port assembly code and the debug
+#       options go in both UDEFS and UADEFS. The QingKe V5F runs the
+#       compact mode only.
 UDEFS =
 
 # Define ASM defines here

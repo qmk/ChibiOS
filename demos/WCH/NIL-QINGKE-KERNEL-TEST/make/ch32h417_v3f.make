@@ -156,12 +156,18 @@ CPPWARN = -Wall -Wextra -Wundef
 #
 
 # List all user C define here, like -D_DEBUG=1
-# NOTE: The options tested by the port assembly code, the port mode and
-#       the debug options, go in both UDEFS and UADEFS. The advanced
-#       mode is -DRISCV_QINGKE_SIMPLIFIED_PRIORITY=FALSE in both.
+# NOTE: The options tested by the port assembly code and the debug
+#       options go in both UDEFS and UADEFS. The QingKe V3F runs the
+#       compact mode only. chconf.h selects a 200Hz tick: the V5F slows the
+#       code of this core in the flash, critical sections can exceed two
+#       milliseconds.
+# NOTE: The NIL and OSLIB suites together do not fit in the 64KB of flash
+#       when compiled with -O0. Each suite alone does, the other one is left
+#       out with UDEFS=-DTEST_RUN_OSLIB=FALSE or UDEFS=-DTEST_RUN_NIL=FALSE
+#       on the command line.
 UDEFS =
 ifneq ($(USE_V5F_IMAGE),)
-  UDEFS += -DTEST_WAKE_V5F=$(USE_V5F_IMAGE)U
+  override UDEFS += -DTEST_WAKE_V5F=$(USE_V5F_IMAGE)U
 endif
 
 # Define ASM defines here
