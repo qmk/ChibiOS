@@ -648,6 +648,11 @@ static bool hal_lld_clock_check_tree(const halclkcfg_t *ccp) {
 static bool hal_lld_clock_raw_switch(const halclkcfg_t *ccp) {
   uint32_t cfgr;
 
+  /* Setting the flash latency to its maximum while the clock tree is
+     reconfigured, MSI range and bus dividers of the target configuration
+     take effect before the switch to the final clock source.*/
+  flash_set_acr((FLASH->ACR & ~FLASH_ACR_LATENCY_Msk) | FLASH_ACR_LATENCY_5WS);
+
   /* Restoring default PWR settings related clocks and sleep modes.*/
   PWR->CR1  = PWR_CR1_VOS_0;
 
@@ -676,9 +681,6 @@ static bool hal_lld_clock_raw_switch(const halclkcfg_t *ccp) {
 
     /* Making sure MSI is activated and in use.*/
     msi_reset();
-
-    /* Resetting flash ACR settings to the default value.*/
-    flash_set_acr(STM32_FLASH_ACR_RESET);
 
     /* Resetting all other clock sources and PLLs.*/
     RCC->CRRCR = 0U;
@@ -747,9 +749,6 @@ static bool hal_lld_clock_raw_switch(const halclkcfg_t *ccp) {
   /* MCO and bus dividers first.*/
   RCC->CFGR = (RCC->CFGR & RCC_CFGR_SW_Msk) | (cfgr & ~RCC_CFGR_SW_Msk);
 
-  /* Final flash ACR settings.*/
-  flash_set_acr(ccp->flash_acr);
-
   /* Final PWR modes.*/
   PWR->CR1 = ccp->pwr_cr1;
   PWR->CR2 = ccp->pwr_cr2;
@@ -783,6 +782,9 @@ static bool hal_lld_clock_raw_switch(const halclkcfg_t *ccp) {
     RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_HPRE_Msk) |
                 (ccp->rcc_cfgr & RCC_CFGR_HPRE_Msk);
   }
+
+  /* Final flash ACR settings, the target clock is active.*/
+  flash_set_acr(ccp->flash_acr);
 
   /* If MSI is not in configuration then it is finally shut down.*/
   if ((ccp->rcc_cr & RCC_CR_MSION) == 0U) {
