@@ -66,6 +66,13 @@
 #define CH32_USBHSPLLSRC                    ${doc.CH32_USBHSPLLSRC!"CH32_USBHSPLLSRC_HSE"}
 
 /*
+ * PSRAM settings, CH32V467 only.
+ */
+#define CH32_PSRAM_ENABLED                  ${doc.CH32_PSRAM_ENABLED!"FALSE"}
+#define CH32_PSRAMCLK_MAX                   ${doc.CH32_PSRAMCLK_MAX!"200000000U"}
+#define CH32_PSRAM_VDD18_BOOST              ${doc.CH32_PSRAM_VDD18_BOOST!"TRUE"}
+
+/*
  * IRQ system settings.
  */
 #define CH32_IRQ_EXTI0_PRIORITY             ${doc.CH32_IRQ_EXTI0_PRIORITY!"6"}

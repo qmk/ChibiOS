@@ -669,6 +669,7 @@ typedef uint32_t halcnt_t;
 #include "ch32_rcc.h"
 #include "ch32_dma.h"
 #include "ch32_tim.h"
+#include "ch32_psram.h"
 
 #ifdef __cplusplus
 extern "C" {
