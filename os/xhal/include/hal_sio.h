@@ -689,6 +689,11 @@ struct hal_sio_driver {
  *
  * @brief       This class implements a buffered channel interface on top of
  *              SIO.
+ * @note        Stopping a started driver empties both queues and releases the
+ *              threads waiting on them or for the transmission end. Use @p
+ *              CHN_CTL_TX_WAIT before the stop if the output must be sent.
+ *              Output written while the driver is stopped stays in the queue,
+ *              the next successful start sends it.
  * @note        Serialize live configuration changes with output and @p
  *              CHN_CTL_TX_WAIT. The wrapper rejects a configuration change
  *              while a drain is waiting for transmission to finish.

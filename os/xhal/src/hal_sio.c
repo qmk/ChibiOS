@@ -205,8 +205,14 @@ static void __bsio_default_cb(void *ip) {
 }
 
 static void __bsio_onotify(io_queue_t *qp) {
+  hal_buffered_sio_c *bsiop = (hal_buffered_sio_c *)qGetLink(qp);
 
-  __bsio_push_data((hal_buffered_sio_c *)qp->q_link);
+  /* While not attached to the SIO driver the data stays in the queue. The
+     state is not used, it is not ready yet when the start releases a
+     writer.*/
+  if (drvGetArgumentX(bsiop->siop) == (void *)bsiop) {
+    __bsio_push_data(bsiop);
+  }
 }
 #endif /* SIO_USE_BUFFERING == TRUE */
 
@@ -1183,7 +1189,7 @@ static msg_t __bsio_chn_ctl_impl(void *ip, unsigned int operation, void *arg) {
     /* The transmission is over when the output queue is empty and the
        transmission end is no longer requested, see __bsio_push_data().*/
     chSysLock();
-    if (self->state != HAL_DRV_STATE_READY) {
+    if (drvGetArgumentX(self->siop) != (void *)self) {
       msg = MSG_RESET;
     }
     else if (oqIsEmptyI(&self->oqueue) &&
@@ -1272,7 +1278,6 @@ void *__bsio_objinit_impl(void *ip, const void *vmt, hal_sio_driver_c *siop,
   self->sync_txend = NULL;
   iqObjectInit(&self->iqueue, ib, ibsize, NULL, NULL);
   oqObjectInit(&self->oqueue, ob, obsize, __bsio_onotify, (void *)self);
-  drvSetArgumentX(siop, self);
   self->siop = siop;
 
   return self;
@@ -1312,12 +1317,22 @@ msg_t __bsio_start_impl(void *ip, const void *config) {
   /* Starting the underlying SIO driver.*/
   msg = drvStart(self->siop, config);
   if (msg == HAL_RET_SUCCESS) {
+    chSysLock();
     self->config = self->siop->config;
     drvSetArgumentX(self->siop, self);
     drvSetCallbackX(self->siop, &__bsio_default_cb);
     sioWriteEnableFlagsX(self->siop,
                          SIO_EV_ALL_ERRORS | SIO_EV_RX_NOTEMPTY |
                          SIO_EV_RX_IDLE);
+
+    /* Sending what was written while the driver was stopped, it would wait
+       for the next write or interrupt. Without data the transmitter is left
+       alone, there is no transmission whose end could be reported.*/
+    if (!oqIsEmptyI(&self->oqueue)) {
+      __bsio_push_data(self);
+    }
+    chSchRescheduleS();
+    chSysUnlock();
   }
 
   return msg;
@@ -1336,10 +1351,21 @@ void __bsio_stop_impl(void *ip, driver_state_t prevstate) {
 
   (void)prevstate;
 
+  /* Detaching from the SIO driver first, writes must not reach it while it is
+     being stopped.*/
+  chSysLock();
+  drvSetCallbackX(self->siop, NULL);
+  drvSetArgumentX(self->siop, NULL);
+  chSysUnlock();
+
   drvStop(self->siop);
 
-  /* A thread waiting for the transmission end would never be woken.*/
+  /* The waiting threads would never be woken, the data of this session is not
+     for the next one.*/
   chSysLock();
+  iqResetI(&self->iqueue);
+  oqResetI(&self->oqueue);
+  bsAddFlagsI(self, CHN_FL_TX_NOTFULL);
   chThdResumeI(&self->sync_txend, MSG_RESET);
   chSchRescheduleS();
   chSysUnlock();
