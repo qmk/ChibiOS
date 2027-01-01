@@ -148,7 +148,16 @@
  *   uses the same platform, drivers and linker scripts. Define `CH32V467RE`,
  *   `CH32V467VE` or `CH32V467WE` as the MCU type. The PSRAM supply takes the
  *   pad of PD8 on the RET6 and WEU6 and of PE7 on the VET6, do not use these
- *   pins. The PSRAM is not started.
+ *   pins.
+ *   Set `CH32_PSRAM_ENABLED` to have `ch32_clock_init()` start the PSRAM at
+ *   0x80000000, it halts with `psram` if the memory does not answer. The
+ *   PSRAM is clocked by the system clock without a divider, so the 400 MHz of
+ *   the EVT configuration cannot be used: select 200 MHz with
+ *   `CH32_PLLMULX2_VALUE` 16 and `CH32_HPRE_DIV1`, HCLK stays at 200 MHz.
+ *   Lots marked for 300 MHz need `CH32_PSRAMCLK_MAX` too. Lots with a zero as
+ *   fifth last character of the lot number do not support byte writes or code
+ *   in the PSRAM. The linker scripts place nothing there, give it to
+ *   `chHeapObjectInit()` for example. `testxhal/PSRAM` checks it.
  * - **CH32X035** uses the 48 MHz internal oscillator. `ch32_clock_init()`
  *   raises flash wait states, changes `HPRE` and applies the final wait
  *   states while preserving oscillator calibration.

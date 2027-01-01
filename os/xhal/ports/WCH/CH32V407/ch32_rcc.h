@@ -976,6 +976,34 @@
 /** @} */
 
 /**
+ * @name    PSRAM controller specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the PSRAM controller clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnablePSRAM(lp) rccEnableHB(RCC_HBPCENR_PSRAMEN, lp)
+
+/**
+ * @brief   Disables the PSRAM controller clock.
+ *
+ * @api
+ */
+#define rccDisablePSRAM() rccDisableHB(RCC_HBPCENR_PSRAMEN)
+
+/**
+ * @brief   Resets the PSRAM controller.
+ *
+ * @api
+ */
+#define rccResetPSRAM() rccResetHB(RCC_HBRSTR_PSRAMRST)
+/** @} */
+
+/**
  * @name    SDIO peripherals specific RCC operations
  * @{
  */

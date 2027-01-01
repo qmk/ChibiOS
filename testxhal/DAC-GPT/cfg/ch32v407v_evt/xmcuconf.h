@@ -56,6 +56,19 @@
 #define CH32_USBHSPLLSRC                    CH32_USBHSPLLSRC_HSE
 
 /*
+ * I2S clock settings.
+ */
+#define CH32_I2S2SRC                        CH32_I2SSRC_USBHSPLL
+#define CH32_I2S3SRC                        CH32_I2SSRC_USBHSPLL
+
+/*
+ * PSRAM settings, CH32V467 only.
+ */
+#define CH32_PSRAM_ENABLED                  FALSE
+#define CH32_PSRAMCLK_MAX                   200000000U
+#define CH32_PSRAM_VDD18_BOOST              TRUE
+
+/*
  * IRQ system settings.
  */
 #define CH32_IRQ_EXTI0_PRIORITY             6
@@ -178,6 +191,17 @@
 #define CH32_SIO_USE_USART8                 FALSE
 #define CH32_SIO_USE_USART9                 FALSE
 #define CH32_SIO_USE_USART10                FALSE
+
+/*
+ * I2S driver system settings.
+ */
+#define CH32_I2S_USE_SPI2                   FALSE
+#define CH32_I2S_USE_SPI3                   FALSE
+#define CH32_I2S_SPI2_MODE                  (CH32_I2S_MODE_MASTER | CH32_I2S_MODE_RX)
+#define CH32_I2S_SPI3_MODE                  (CH32_I2S_MODE_MASTER | CH32_I2S_MODE_RX)
+#define CH32_I2S_SPI2_DMA_PRIORITY          1
+#define CH32_I2S_SPI3_DMA_PRIORITY          1
+#define CH32_I2S_DMA_ERROR_HOOK(i2sp)       chSysHalt("DMA failure")
 
 /*
  * SPI driver system settings.
