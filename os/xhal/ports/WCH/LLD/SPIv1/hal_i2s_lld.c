@@ -122,6 +122,48 @@ static void i2s_lld_configure(I2SDriver *i2sp, const I2SConfig *config) {
                                    SPI_I2S_CFGR_I2SMOD);
 }
 
+/**
+ * @brief   Resets the unit and writes all its registers.
+ * @note    The reset also drops the half words left in the data register,
+ *          with one of them the next exchange would not start with the first
+ *          sample.
+ * @pre     The clock of the unit is enabled.
+ */
+static void i2s_lld_setup(I2SDriver *i2sp, const I2SConfig *config) {
+
+#if CH32_I2S_USE_SPI2
+  if (&I2SD2 == i2sp) {
+    rccResetSPI2();
+  }
+#endif
+#if CH32_I2S_USE_SPI3
+  if (&I2SD3 == i2sp) {
+    rccResetSPI3();
+  }
+#endif
+
+  i2sp->spi->CTLR1 = 0U;
+  i2sp->spi->CTLR2 = 0U;
+  if (i2sp->dmarx != NULL) {
+    i2sp->spi->CTLR2 |= SPI_CTLR2_RXDMAEN;
+  }
+  if (i2sp->dmatx != NULL) {
+    i2sp->spi->CTLR2 |= SPI_CTLR2_TXDMAEN;
+  }
+#if CH32_I2S_HAS_WS_SYNC == TRUE
+  /* A slave waits for a frame start on WS, without it the words are not
+     aligned when the master is already running.*/
+  if ((i2sp->cfg & (2U << SPI_I2S_CFGR_I2SCFG_Pos)) == 0U) {
+    i2sp->spi->HSCR = SPI_HSCR_I2S_WS_SYNC;
+  }
+  else {
+    i2sp->spi->HSCR = 0U;
+  }
+#endif
+
+  i2s_lld_configure(i2sp, config);
+}
+
 static const I2SConfig *i2s_validate_config(I2SDriver *i2sp,
                                             const I2SConfig *config) {
   if ((config == NULL) || (config->size == 0U) ||
@@ -344,7 +386,6 @@ msg_t i2s_lld_start(I2SDriver *i2sp) {
       return HAL_RET_HW_FAILURE;
     }
     rccEnableSPI2(true);
-    rccResetSPI2();
 #if CH32_I2S_RX_ENABLED(CH32_I2S_SPI2_MODE)
     i2sp->dmarx = dmaStreamAlloc(CH32_SPI2_RX_DMA_STREAM,
                                  CH32_IRQ_SPI2_PRIORITY,
@@ -379,7 +420,6 @@ msg_t i2s_lld_start(I2SDriver *i2sp) {
       return HAL_RET_HW_FAILURE;
     }
     rccEnableSPI3(true);
-    rccResetSPI3();
 #if CH32_I2S_RX_ENABLED(CH32_I2S_SPI3_MODE)
     i2sp->dmarx = dmaStreamAlloc(CH32_SPI3_RX_DMA_STREAM,
                                  CH32_IRQ_SPI3_PRIORITY,
@@ -412,26 +452,7 @@ msg_t i2s_lld_start(I2SDriver *i2sp) {
     return HAL_RET_CONFIG_ERROR;
   }
 
-  i2sp->spi->CTLR1 = 0U;
-  i2sp->spi->CTLR2 = 0U;
-  if (i2sp->dmarx != NULL) {
-    i2sp->spi->CTLR2 |= SPI_CTLR2_RXDMAEN;
-  }
-  if (i2sp->dmatx != NULL) {
-    i2sp->spi->CTLR2 |= SPI_CTLR2_TXDMAEN;
-  }
-#if CH32_I2S_HAS_WS_SYNC == TRUE
-  /* A slave waits for a frame start on WS, without it the words are not
-     aligned when the master is already running.*/
-  if ((i2sp->cfg & (2U << SPI_I2S_CFGR_I2SCFG_Pos)) == 0U) {
-    i2sp->spi->HSCR = SPI_HSCR_I2S_WS_SYNC;
-  }
-  else {
-    i2sp->spi->HSCR = 0U;
-  }
-#endif
-
-  i2s_lld_configure(i2sp, config);
+  i2s_lld_setup(i2sp, config);
 
   return HAL_RET_SUCCESS;
 }
@@ -521,6 +542,7 @@ msg_t i2s_lld_start_exchange(I2SDriver *i2sp) {
 void i2s_lld_stop_exchange(I2SDriver *i2sp) {
 
   i2s_lld_disable_exchange(i2sp);
+  i2s_lld_setup(i2sp, (const I2SConfig *)i2sp->config);
 }
 
 #endif /* HAL_USE_I2S */
