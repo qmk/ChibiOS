@@ -420,8 +420,10 @@
  *   two packet sizes for OUT, rounding each allocation up to four bytes.
  *   The demo sets `CH32_USB_USBHS_BUFFERS_SIZE` to 16 bytes.
  * - **V407** uses the same driver on USBHS1, PA11 (D-) and PA12 (D+), as
- *   `USBD1`. USBHS2 is not supported. The PLL reference is the undivided
- *   HSE, which must be 20, 24, 25 or 32 MHz.
+ *   `USBD1`, and on USBHS2, PB6 (D-) and PB7 (D+), as `USBD2`. The
+ *   CH32V407RET6 has no USBHS2. Both can be used together, each one has its
+ *   own buffers and the speed setting applies to both. The PLL reference is
+ *   the undivided HSE, which must be 20, 24, 25 or 32 MHz.
  * - **X035 HID1K** uses USBFS on PC17 (D+) and PC16 (D-). Match
  *   `CH32_USB_USBFS_VDD_5V` to MCU VDD. Use `TRUE` above 4 V as in the
  *   demo. `FALSE` is for 3.3 V and bypasses the regulator, which would
@@ -493,7 +495,7 @@
  * | SIO | SIOD1 to SIOD10 | USARTv1 | - |
  * | SPI | SPID1 to SPID3 | SPIv1 | DMA1 2 to 5, DMA2 1 and 2 |
  * | TRNG | TRNGD1 | RNGv1 | - |
- * | USB | USBD1 on USBHS1 | USBHSv2 | Own buffers |
+ * | USB | USBD1 on USBHS1, USBD2 on USBHS2 | USBHSv2 | Own buffers |
  * | WDG | WDGD1 | IWDGv1 | - |
  *
  * Points to check in an application:
