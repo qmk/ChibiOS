@@ -31,10 +31,18 @@
 #if !defined(CH_CFG_HARDENING_LEVEL)
 #define CH_CFG_HARDENING_LEVEL                  0
 #endif
+#if !defined(CH_CFG_INTERVALS_SIZE)
 #define CH_CFG_INTERVALS_SIZE                   32
+#endif
+#if !defined(CH_CFG_ST_RESOLUTION)
 #define CH_CFG_ST_RESOLUTION                    32
+#endif
 #define CH_CFG_ST_TIMEDELTA                     2
+#if CH_CFG_ST_RESOLUTION == 32
 #define VT_MAX_DELAY                            0xFFFF0000U
+#else
+#define VT_MAX_DELAY                            0xFF00U
+#endif
 #define CH_CFG_USE_TIMESTAMP                    FALSE
 #if !defined(CH_DBG_ENABLE_ASSERTS)
 #define CH_DBG_ENABLE_ASSERTS                   TRUE
@@ -62,8 +70,18 @@ void testDbgAssert(bool condition, const char *reason);
 
 #include "chsafety.h"
 
+#if CH_CFG_INTERVALS_SIZE == 64
+typedef uint64_t sysinterval_t;
+#elif CH_CFG_INTERVALS_SIZE == 32
 typedef uint32_t sysinterval_t;
+#else
+typedef uint16_t sysinterval_t;
+#endif
+#if CH_CFG_ST_RESOLUTION == 32
 typedef uint32_t systime_t;
+#else
+typedef uint16_t systime_t;
+#endif
 typedef int32_t tprio_t;
 
 #define TIME_IMMEDIATE                          ((sysinterval_t)0)
@@ -109,12 +127,16 @@ extern unsigned test_alarm_sets;
 static inline systime_t chTimeAddX(systime_t systime,
                                    sysinterval_t interval) {
 
-  return systime + interval;
+#if CH_CFG_ST_RESOLUTION != CH_CFG_INTERVALS_SIZE
+  chDbgCheck(interval <= (sysinterval_t)((systime_t)-1));
+#endif
+
+  return (systime_t)(systime + (systime_t)interval);
 }
 
 static inline sysinterval_t chTimeDiffX(systime_t start, systime_t end) {
 
-  return end - start;
+  return (sysinterval_t)((systime_t)(end - start));
 }
 
 static inline systime_t chVTGetSystemTimeX(void) {

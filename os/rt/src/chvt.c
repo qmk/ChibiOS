@@ -289,7 +289,16 @@ static void vt_enqueue(virtual_timers_list_t *vtlp,
        requires changing the current alarm setting.*/
     if (delta < first->delta) {
 
+      /* The list base time is moved to the current time together with the
+         alarm. The alarm can be reprogrammed again before it triggers, the
+         time elapsed from an old base could exceed the systime_t range.*/
+      vtlp->lasttime = now;
+      first->delta -= delta;
+      ch_dlist_insert_after(&vtlp->dlist, &vtp->dlist, delay);
+
       vt_set_alarm(vtlp, now, delay);
+
+      return;
     }
   }
 #else /* CH_CFG_ST_TIMEDELTA == 0 */
@@ -542,8 +551,12 @@ void chVTDoResetI(virtual_timer_t *vtp) {
     return;
   }
 
-  /* Distance from the next scheduled event and now.*/
+  /* Distance from the next scheduled event and now, the list base time is
+     moved to the current time together with the alarm. The time elapsed from
+     an old base could exceed the systime_t range when the alarm triggers.*/
   delta = next->delta - nowdelta;
+  next->delta = delta;
+  vtlp->lasttime = now;
 
   /* Setting up the alarm.*/
   vt_set_alarm(vtlp, now, delta);
