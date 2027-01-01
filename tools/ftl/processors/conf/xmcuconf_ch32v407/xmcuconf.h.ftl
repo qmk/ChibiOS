@@ -87,6 +87,7 @@
 #define CH32_IRQ_TIM8_CC_PRIORITY           ${doc.CH32_IRQ_TIM8_CC_PRIORITY!"6"}
 #define CH32_IRQ_ADC1_2_PRIORITY            ${doc.CH32_IRQ_ADC1_2_PRIORITY!"6"}
 #define CH32_IRQ_CAN1_PRIORITY              ${doc.CH32_IRQ_CAN1_PRIORITY!"6"}
+#define CH32_IRQ_DAC1_PRIORITY              ${doc.CH32_IRQ_DAC1_PRIORITY!"6"}
 #define CH32_IRQ_ETH_PRIORITY               ${doc.CH32_IRQ_ETH_PRIORITY!"6"}
 #define CH32_IRQ_USART1_PRIORITY            ${doc.CH32_IRQ_USART1_PRIORITY!"6"}
 #define CH32_IRQ_USART2_PRIORITY            ${doc.CH32_IRQ_USART2_PRIORITY!"6"}
@@ -117,6 +118,15 @@
  */
 #define CH32_CAN_REPORT_ALL_ERRORS          ${doc.CH32_CAN_REPORT_ALL_ERRORS!"FALSE"}
 #define CH32_CAN_USE_CAN1                   ${doc.CH32_CAN_USE_CAN1!"FALSE"}
+
+/*
+ * DAC driver system settings.
+ */
+#define CH32_DAC_DUAL_MODE                  ${doc.CH32_DAC_DUAL_MODE!"FALSE"}
+#define CH32_DAC_USE_DAC1_CH1               ${doc.CH32_DAC_USE_DAC1_CH1!"FALSE"}
+#define CH32_DAC_USE_DAC1_CH2               ${doc.CH32_DAC_USE_DAC1_CH2!"FALSE"}
+#define CH32_DAC_DAC1_CH1_DMA_PRIORITY      ${doc.CH32_DAC_DAC1_CH1_DMA_PRIORITY!"2"}
+#define CH32_DAC_DAC1_CH2_DMA_PRIORITY      ${doc.CH32_DAC_DAC1_CH2_DMA_PRIORITY!"2"}
 
 /*
  * ETH driver system settings.
