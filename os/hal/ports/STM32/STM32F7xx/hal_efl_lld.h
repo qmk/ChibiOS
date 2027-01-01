@@ -93,7 +93,10 @@ typedef struct {
 #define efl_lld_driver_fields                                               \
   /* Flash registers.*/                                                     \
   FLASH_TypeDef             *flash;                                         \
-  const flash_descriptor_t  *descriptor;
+  const flash_descriptor_t  *descriptor;                                    \
+  /* Memory range of the erase operation in progress.*/                     \
+  uint8_t                   *erase_address;                                 \
+  uint32_t                  erase_size;
 
 /**
  * @brief   Low level fields of the embedded flash configuration structure.

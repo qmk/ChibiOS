@@ -126,23 +126,23 @@ static const flash_sector_descriptor_t efl_lld_sect1[STM32_FLASH1_SECTORS_TOTAL]
 /* Sector table for 1M device, dual bank mode */
 static const flash_sector_descriptor_t efl_lld_sect1d[STM32_FLASH1D_SECTORS_TOTAL] = {
   /* Bank 1 */
-  { 0 * 32768 + 0 * 131072 + 0 * 262144,  32768 },  /* Sector  0. */
-  { 1 * 32768 + 0 * 131072 + 0 * 262144,  32768 },  /* Sector  1. */
-  { 2 * 32768 + 0 * 131072 + 0 * 262144,  32768 },  /* Sector  2. */
-  { 3 * 32768 + 0 * 131072 + 0 * 262144,  32768 },  /* Sector  3. */
-  { 4 * 32768 + 0 * 131072 + 0 * 262144, 131072 },  /* Sector  4. */
-  { 4 * 32768 + 1 * 131072 + 0 * 262144, 262144 },  /* Sector  5. */
-  { 4 * 32768 + 1 * 131072 + 1 * 262144, 262144 },  /* Sector  6. */
-  { 4 * 32768 + 1 * 131072 + 2 * 262144, 262144 },  /* Sector  7. */
+  { 0 * 16384 + 0 *  65536 + 0 * 131072,  16384},   /* Sector  0. */
+  { 1 * 16384 + 0 *  65536 + 0 * 131072,  16384},   /* Sector  1. */
+  { 2 * 16384 + 0 *  65536 + 0 * 131072,  16384},   /* Sector  2. */
+  { 3 * 16384 + 0 *  65536 + 0 * 131072,  16384},   /* Sector  3. */
+  { 4 * 16384 + 0 *  65536 + 0 * 131072,  65536},   /* Sector  4. */
+  { 4 * 16384 + 1 *  65536 + 0 * 131072, 131072},   /* Sector  5. */
+  { 4 * 16384 + 1 *  65536 + 1 * 131072, 131072},   /* Sector  6. */
+  { 4 * 16384 + 1 *  65536 + 2 * 131072, 131072},   /* Sector  7. */
   /* Bank 2 */
-  { 524288 + 0 * 32768 + 0 * 131072 + 0 * 262144,  32768 },  /* Sector  0. */
-  { 524288 + 1 * 32768 + 0 * 131072 + 0 * 262144,  32768 },  /* Sector  1. */
-  { 524288 + 2 * 32768 + 0 * 131072 + 0 * 262144,  32768 },  /* Sector  2. */
-  { 524288 + 3 * 32768 + 0 * 131072 + 0 * 262144,  32768 },  /* Sector  3. */
-  { 524288 + 4 * 32768 + 0 * 131072 + 0 * 262144, 131072 },  /* Sector  4. */
-  { 524288 + 4 * 32768 + 1 * 131072 + 0 * 262144, 262144 },  /* Sector  5. */
-  { 524288 + 4 * 32768 + 1 * 131072 + 1 * 262144, 262144 },  /* Sector  6. */
-  { 524288 + 4 * 32768 + 1 * 131072 + 2 * 262144, 262144 }   /* Sector  7. */
+  { 524288 + 0 * 16384 + 0 *  65536 + 0 * 131072,  16384},   /* Sector  0. */
+  { 524288 + 1 * 16384 + 0 *  65536 + 0 * 131072,  16384},   /* Sector  1. */
+  { 524288 + 2 * 16384 + 0 *  65536 + 0 * 131072,  16384},   /* Sector  2. */
+  { 524288 + 3 * 16384 + 0 *  65536 + 0 * 131072,  16384},   /* Sector  3. */
+  { 524288 + 4 * 16384 + 0 *  65536 + 0 * 131072,  65536},   /* Sector  4. */
+  { 524288 + 4 * 16384 + 1 *  65536 + 0 * 131072, 131072},   /* Sector  5. */
+  { 524288 + 4 * 16384 + 1 *  65536 + 1 * 131072, 131072},   /* Sector  6. */
+  { 524288 + 4 * 16384 + 1 *  65536 + 2 * 131072, 131072}    /* Sector  7. */
 };
 
 /* The descriptors for 2M device. */
@@ -259,6 +259,11 @@ static inline bool stm32_flash_dual_bank(EFlashDriver *eflp) {
 #endif
   (void)eflp;
   return false;
+}
+
+static inline bool stm32_flash_swapped_banks(void) {
+
+  return ((SYSCFG->MEMRMP & SYSCFG_MEMRMP_SWP_FB) != 0U);
 }
 
 static inline flash_error_t stm32_flash_check_errors(EFlashDriver *eflp) {
@@ -533,9 +538,11 @@ flash_error_t efl_lld_program(void *instance, flash_offset_t offset,
 
 /**
  * @brief   Starts a whole-device erase operation.
- * @note    This function only erases bank 2 if it is present. Bank 1 is not
- *          allowed since it is normally where the primary program is located.
- *          Sectors on bank 1 can be individually erased.
+ * @note    This function only erases the bank mapped in the upper half of the
+ *          flash if in dual bank mode, this is bank 2 unless the banks are
+ *          swapped. The other bank is not allowed since it is normally where
+ *          the primary program is located, its sectors can be individually
+ *          erased.
  *
  * @param[in] ip                    pointer to a @p EFlashDriver instance
  * @return                          An error code.
@@ -547,6 +554,7 @@ flash_error_t efl_lld_program(void *instance, flash_offset_t offset,
  */
 flash_error_t efl_lld_start_erase_all(void *instance) {
   EFlashDriver *devp = (EFlashDriver *)instance;
+  const flash_descriptor_t *bank = efl_lld_get_descriptor(instance);
 
   osalDbgCheck(instance != NULL);
   osalDbgAssert((devp->state == FLASH_READY) || (devp->state == FLASH_ERASE),
@@ -557,17 +565,26 @@ flash_error_t efl_lld_start_erase_all(void *instance) {
     return FLASH_BUSY_ERASING;
   }
 
-#if defined(FLASH_CR_MER1)
-  /* If dual bank is active then mass erase bank2. */
+#if defined(FLASH_CR_MER2)
+  /* If dual bank is active then mass erase the bank in the upper half.*/
   if (stm32_flash_dual_bank(devp)) {
 
     /* FLASH_ERASE state while the operation is performed.*/
     devp->state = FLASH_ERASE;
 
+    /* Range to be invalidated in the data cache after the erase.*/
+    devp->erase_address = bank->address + (bank->size / 2U);
+    devp->erase_size    = bank->size / 2U;
+
     /* Clearing error status bits.*/
     stm32_flash_clear_status(devp);
 
-    devp->flash->CR |= FLASH_CR_MER1;
+    if (stm32_flash_swapped_banks()) {
+      devp->flash->CR |= FLASH_CR_MER1;
+    }
+    else {
+      devp->flash->CR |= FLASH_CR_MER2;
+    }
     devp->flash->CR |= FLASH_CR_STRT;
 
     /* Data synchronous Barrier (DSB) Just after the write operation
@@ -600,6 +617,8 @@ flash_error_t efl_lld_start_erase_sector(void *instance,
                                          flash_sector_t sector) {
   EFlashDriver *devp = (EFlashDriver *)instance;
   const flash_descriptor_t *bank = efl_lld_get_descriptor(instance);
+  uint32_t snb = (uint32_t)sector;
+
   osalDbgCheck(instance != NULL);
   osalDbgCheck(sector < bank->sectors_count);
   osalDbgAssert((devp->state == FLASH_READY) || (devp->state == FLASH_ERASE),
@@ -611,19 +630,28 @@ flash_error_t efl_lld_start_erase_sector(void *instance,
   }
 
   if (stm32_flash_dual_bank(devp)) {
-    /* Gap in sector numbering between banks */
-    if (sector >= (bank->sectors_count / 2)) {
-      sector = sector - (bank->sectors_count / 2) + 16;
+    uint32_t bank_sectors = (uint32_t)bank->sectors_count / 2U;
+    bool bank2 = stm32_flash_swapped_banks();
+
+    if (snb >= bank_sectors) {
+      snb  -= bank_sectors;
+      bank2 = !bank2;
+    }
+
+    /* Gap in sector numbering between banks, the numbers follow the physical
+       banks also when these are swapped in the memory map.*/
+    if (bank2) {
+      snb += 16U;
     }
   }
 
   /* FLASH_PGM state while the operation is performed.*/
   devp->state = FLASH_ERASE;
 
-  /* Invalidate cache lines tha may overlaps erasing sector */
-  cacheBufferInvalidate(bank->address +
-                        flashGetSectorOffset(getBaseFlash(devp), sector),
-                        flashGetSectorSize(getBaseFlash(devp), sector));
+  /* Range to be invalidated in the data cache after the erase.*/
+  devp->erase_address = bank->address +
+                        flashGetSectorOffset(getBaseFlash(devp), sector);
+  devp->erase_size    = flashGetSectorSize(getBaseFlash(devp), sector);
 
   /* Clearing error status bits.*/
   stm32_flash_clear_status(devp);
@@ -636,7 +664,7 @@ flash_error_t efl_lld_start_erase_sector(void *instance,
   devp->flash->CR &= ~FLASH_CR_PSIZE;
 
   /* Set sector and parallelism. */
-  devp->flash->CR |= (sector << FLASH_CR_SNB_Pos) |
+  devp->flash->CR |= (snb << FLASH_CR_SNB_Pos) |
                      (STM32_FLASH_PSIZE << FLASH_CR_PSIZE_Pos);
 
   /* Start the erase.*/
@@ -676,13 +704,16 @@ flash_error_t efl_lld_query_erase(void *instance, uint32_t *msec) {
 
       /* Disabling the various erase control bits.*/
       devp->flash->CR &= ~(FLASH_CR_MER  |
-#if defined(FLASH_CR_MER1)
-                           FLASH_CR_MER1 |
+#if defined(FLASH_CR_MER2)
+                           FLASH_CR_MER2 |
 #endif
                            FLASH_CR_SER);
 
       /* No operation in progress, checking for errors.*/
       err = stm32_flash_check_errors(devp);
+
+      /* The data cache could still hold the previous content.*/
+      cacheBufferInvalidate(devp->erase_address, devp->erase_size);
 
       /* Back to ready state.*/
       devp->state = FLASH_READY;
