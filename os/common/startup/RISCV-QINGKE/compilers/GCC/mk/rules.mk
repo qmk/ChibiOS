@@ -153,8 +153,7 @@ LDFLAGS   = $(MCFLAGS) $(OPT) -nostartfiles -nostdlib $(LLIBDIR) -Wl,-Map=$(BUIL
 # The zeros between aligned functions are not instructions.
 ifeq ($(USE_NO_COMPRESSED_CHECK),yes)
   CHECKELF = $(OD) -d $@ > $@.chk && grep -q '^ *[0-9a-f]*:' $@.chk && \
-             ! grep -E '^ *[0-9a-f]+:[[:space:]]+[0-9a-f]{4}[[:space:]]' $@.chk | \
-               grep -m 5 -v -E ':[[:space:]]+0000[[:space:]]' || \
+             ! grep -m 5 -E '^ *[0-9a-f]+:[[:space:]]+([1-9a-f][0-9a-f]{3}|0[1-9a-f][0-9a-f]{2}|00[1-9a-f][0-9a-f]|000[1-9a-f])[[:space:]]' $@.chk || \
              { echo "Error: compressed instructions in $@"; rm -f $@ $@.chk $(OUTFILES); exit 1; }; \
              rm -f $@.chk
 else
