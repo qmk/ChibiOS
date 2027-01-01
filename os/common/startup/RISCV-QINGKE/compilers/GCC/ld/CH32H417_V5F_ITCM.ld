@@ -90,6 +90,11 @@ SECTIONS
 /* Generic rules inclusion */
 INCLUDE rules.ld
 
+/* The section .text of the generic rules is empty, the code is in .itcm. The
+   test suites report the size between these two symbols.*/
+__text_base__ = __itcm_base__;
+__text_end__ = __itcm_end__;
+
 __textitcm_base__ = __textdata_base__ + (__data_end__ - __data_base__);
 
 ASSERT(__textitcm_base__ + (__itcm_end__ - __itcm_base__) <=

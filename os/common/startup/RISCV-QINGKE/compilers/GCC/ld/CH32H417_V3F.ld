@@ -21,6 +21,11 @@
  * to the image of the V5F, see CH32H417_V5F.ld.
  * The data is in the lower half of the shared SRAM, the upper one is for the
  * V5F.
+ * The two cores share the flash and the V5F goes first. Measured at 25MHz: the
+ * code of this core in the flash runs up to 18 times slower while the V5F
+ * executes code that is not in its cache, and almost stops while the V5F reads
+ * data from the flash without a pause. The functions in the section .ramtext,
+ * which the startup code copies to the SRAM, are not slowed down.
  */
 
 MEMORY

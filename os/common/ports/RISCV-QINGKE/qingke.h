@@ -23,9 +23,9 @@
  *          belong to the QingKe core, the PFIC interrupt controller and the
  *          SysTick, and the functions for controlling interrupt sources.
  *
- * @note    The definitions come from the CH32V205 reference manual and from
- *          the QingKe V3 and V4 processor manuals. The register definitions
- *          are usable from assembly modules too.
+ * @note    The definitions come from the CH32V205 and CH32H417 reference
+ *          manuals and from the QingKe V3, V4 and V5 processor manuals. The
+ *          register definitions are usable from assembly modules too.
  *
  * @addtogroup RISCV_QINGKE_IRQ
  * @{

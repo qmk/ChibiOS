@@ -37,8 +37,9 @@
  *          built for the RV32IMC subset and the soft float ABI.
  * @note    The floating point registers are not part of the context of a
  *          thread. The startup code leaves the FS field of @p mstatus at
- *          zero, a floating point instruction traps instead of losing data
- *          at a context switch.
+ *          zero, which disables the floating point instructions. The
+ *          application must not change it, the interrupts and the context
+ *          switch would lose data.
  */
 #define RISCV_ARCH                  rv32imc
 
@@ -101,8 +102,9 @@
 /**
  * @brief   A @p fence.i follows every global interrupt mask through
  *          @p mstatus.
- * @note    Not measured on this core, the fence asked for by the reference
- *          manual is used.
+ * @note    Asked for by the QingKe V3 processor manual. Measured on this core:
+ *          with and without the fence no interrupt is taken inside a lock,
+ *          moving the SysTick match over it in steps of one cycle.
  */
 #define RISCV_QINGKE_MASK_FENCE     1
 

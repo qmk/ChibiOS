@@ -37,8 +37,9 @@
  *          built for the RV32IMC subset and the soft float ABI.
  * @note    The floating point registers are not part of the context of a
  *          thread. The startup code leaves the FS field of @p mstatus at
- *          zero, a floating point instruction traps instead of losing data
- *          at a context switch.
+ *          zero, which disables the floating point instructions. The
+ *          application must not change it, the interrupts and the context
+ *          switch would lose data.
  */
 #define RISCV_ARCH                  rv32imc
 
@@ -110,8 +111,9 @@
 /**
  * @brief   A @p fence.i follows every global interrupt mask through
  *          @p mstatus.
- * @note    Not measured on this core, the fence asked for by the reference
- *          manual is used.
+ * @note    Asked for by the QingKe V5 processor manual. Measured on this core:
+ *          with and without the fence no interrupt is taken inside a lock,
+ *          moving the SysTick match over it in steps of one cycle.
  */
 #define RISCV_QINGKE_MASK_FENCE     1
 
@@ -216,8 +218,11 @@
 /**
  * @brief   Step of the cache invalidation loop, the address field of the
  *          cache operation CSR starts from bit 5.
+ * @note    It is not the size of a line, which is 8 bytes (MEMINFO). Measured:
+ *          only the loop over the whole size invalidates all the lines, one
+ *          operation every 32 bytes on the addresses of a block does not.
  */
-#define RISCV_QINGKE_CACHE_LINE_SIZE    32
+#define RISCV_QINGKE_CACHE_STEP         32
 
 /**
  * @brief   Bits to be added to an index in order to invalidate it.
@@ -258,7 +263,6 @@
 /**
  * @brief   CORECFGR bit definitions.
  */
-#define CORECFGR_FETCH_MODE1        (1U << 0)   /* Instruction prefetch     */
 #define CORECFGR_IE_REMAP_EN        (1U << 5)   /* GINTENR writable         */
 #define CORECFGR_NLP_EN             (1U << 15)  /* Next-line predictor      */
 

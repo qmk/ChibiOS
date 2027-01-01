@@ -232,7 +232,7 @@ _crt0_entry:
                    before are still there and would be executed. */
                 li      t0, RISCV_QINGKE_CACHE_SIZE
 1:
-                addi    t0, t0, -RISCV_QINGKE_CACHE_LINE_SIZE
+                addi    t0, t0, -RISCV_QINGKE_CACHE_STEP
                 ori     t1, t0, RISCV_QINGKE_CACHE_INVALIDATE
                 csrw    CSR_OPCACHE, t1
                 bnez    t0, 1b
