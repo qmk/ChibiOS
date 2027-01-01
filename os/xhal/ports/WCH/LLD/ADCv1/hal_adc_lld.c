@@ -56,6 +56,9 @@
 /* Stabilization time after a power up, in microseconds.*/
 #define ADC_STABILIZATION_TIME              1U
 
+/* DMA counter reads that are enough for a pending request to be served.*/
+#define ADC_FLUSH_READS                     32U
+
 /* The vector is shared in the devices with two units.*/
 #if defined(CH32_ADC1_2_HANDLER)
 #define ADC_IRQ_PRIORITY                    CH32_IRQ_ADC1_2_PRIORITY
@@ -138,6 +141,35 @@ static void adc_lld_calibrate(hal_adc_driver_c *adcp) {
   while ((adcp->adc->CTLR2 & ADC_CTLR2_CAL) != 0U) {
     /* Waiting for the calibration end.*/
   }
+}
+
+/**
+ * @brief   Drops the DMA request left by the previous conversion.
+ * @details A software started group runs until it is stopped. If this is done
+ *          late, after the end of the transfer, another sample is converted
+ *          and its request stays pending, then the old sample would be the
+ *          first one of the next conversion. It is not removed by clearing
+ *          the ADC flags or the data register, the DMA has to serve it.
+ * @pre     The analog part must be powered down.
+ *
+ * @param[in] adcp      pointer to the @p hal_adc_driver_c object
+ */
+static void adc_lld_flush_request(hal_adc_driver_c *adcp) {
+  static adcsample_t dummy;
+  unsigned i;
+
+  dmaStreamSetMemory0(adcp->dmastp, &dummy);
+  dmaStreamSetTransactionSize(adcp->dmastp, 1U);
+  dmaStreamSetMode(adcp->dmastp,
+                   adcp->dmamode & ~(CH32_DMA_CR_MINC | CH32_DMA_CR_TCIE |
+                                     CH32_DMA_CR_TEIE));
+  dmaStreamEnable(adcp->dmastp);
+  for (i = 0U; i < ADC_FLUSH_READS; i++) {
+    if (dmaStreamGetTransactionSize(adcp->dmastp) == 0U) {
+      break;
+    }
+  }
+  dmaStreamDisable(adcp->dmastp);
 }
 
 /**
@@ -415,6 +447,8 @@ msg_t adc_lld_start_conversion(hal_adc_driver_c *adcp, unsigned grpnum,
   }
 
   adcp->grpp = grpp;
+
+  adc_lld_flush_request(adcp);
 
   /* DMA setup.*/
   dmamode = adcp->dmamode;

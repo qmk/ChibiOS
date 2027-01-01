@@ -22,10 +22,6 @@
 #define I2S_BUFFER_SIZE                     256U
 #define I2S_EVENT_TIMEOUT_MS               2000U
 
-#define TEST_I2SCFGR_I2SSTD_MSB           (1U << SPI_I2SCFGR_I2SSTD_Pos)
-#define TEST_I2SCFGR_I2SCFG_MASTER_RX     (3U << SPI_I2SCFGR_I2SCFG_Pos)
-#define TEST_I2SCFGR_I2SMOD_I2S           (1U << SPI_I2SCFGR_I2SMOD_Pos)
-
 static uint16_t i2s_rx_buf[I2S_BUFFER_SIZE];
 
 volatile uint32_t i2s_test_failure = 0U;
@@ -47,10 +43,8 @@ static const I2SConfig i2scfg = {
   .tx_buffer = NULL,
   .rx_buffer = i2s_rx_buf,
   .size = I2S_BUFFER_SIZE,
-  .i2scfgr = TEST_I2SCFGR_I2SSTD_MSB |
-             TEST_I2SCFGR_I2SCFG_MASTER_RX |
-             TEST_I2SCFGR_I2SMOD_I2S,
-  .i2spr = 0x117U
+  .i2scfgr = PORTAB_I2SCFGR,
+  .i2spr = PORTAB_I2SPR
 };
 
 static void test_fail(uint32_t code) {
@@ -130,13 +124,6 @@ static void wait_button_release(void) {
   }
 }
 
-static void i2s_setup_pins(void) {
-
-  palSetPadMode(GPIOB, 12U, PAL_MODE_ALTERNATE(5));
-  palSetPadMode(GPIOB, 13U, PAL_MODE_ALTERNATE(5));
-  palSetPadMode(GPIOC, 3U, PAL_MODE_ALTERNATE(5));
-}
-
 static void stop_stream(void) {
 
   if (streaming) {
@@ -190,7 +177,7 @@ int main(void) {
   wait_button_release();
   drvSetCallbackX(&I2SD2, i2s_test_cb);
   test_assert(drvStart(&I2SD2, &i2scfg) == HAL_RET_SUCCESS, 0x00000001U);
-  i2s_setup_pins();
+  portab_i2s_setup();
 
   reset_i2s_counters();
   start_stream();
