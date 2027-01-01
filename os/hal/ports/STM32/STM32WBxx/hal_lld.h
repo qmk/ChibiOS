@@ -1029,6 +1029,11 @@
 #error "HSI16 not enabled, required by STM32_SW and STM32_PLLSRC"
 #endif
 
+#if (STM32_CLK48SEL == STM32_CLK48SEL_PLLQCLK) &&                           \
+    (STM32_PLLSRC == STM32_PLLSRC_HSI16)
+#error "HSI16 not enabled, required by STM32_CLK48SEL"
+#endif
+
 #if (STM32_MCOSEL == STM32_MCOSEL_HSI16) ||                                 \
     ((STM32_MCOSEL == STM32_MCOSEL_PLLRCLK) &&                              \
      (STM32_PLLSRC == STM32_PLLSRC_HSI16))
@@ -1100,6 +1105,11 @@
 
     #if (STM32_SW == STM32_SW_PLL) && (STM32_PLLSRC == STM32_PLLSRC_HSE)
       #error "HSE not enabled, required by STM32_SW and STM32_PLLSRC"
+    #endif
+
+    #if (STM32_CLK48SEL == STM32_CLK48SEL_PLLQCLK) &&                       \
+        (STM32_PLLSRC == STM32_PLLSRC_HSE)
+      #error "HSE not enabled, required by STM32_CLK48SEL"
     #endif
 
     #if (STM32_MCOSEL == STM32_MCOSEL_HSE) ||                               \
@@ -1243,7 +1253,7 @@
 /*
  * PLL enable check.
  */
-#if (STM32_HSI48_ENABLED && (STM32_CLK48SEL == STM32_CLK48SEL_PLLQCLK)) ||  \
+#if (STM32_CLK48SEL == STM32_CLK48SEL_PLLQCLK) ||                           \
     (STM32_SW == STM32_SW_PLL) ||                                           \
     (STM32_MCOSEL == STM32_MCOSEL_PLLRCLK) ||                               \
     (STM32_SAI1SEL == STM32_SAI1SEL_PLLPCLK) ||                             \
