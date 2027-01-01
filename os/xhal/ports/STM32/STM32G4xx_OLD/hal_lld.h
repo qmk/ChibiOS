@@ -1653,11 +1653,13 @@
 
 /**
  * @brief   Voltage boost settings.
+ * @note    The R1MODE bit selects the range 1 normal mode, it must be zero for
+ *          the boost mode.
  */
 #if STM32_PWR_BOOST || defined(__DOXYGEN__)
-#define STM32_CR5BITS               PWR_CR5_R1MODE
-#else
 #define STM32_CR5BITS               0U
+#else
+#define STM32_CR5BITS               PWR_CR5_R1MODE
 #endif
 
 /**

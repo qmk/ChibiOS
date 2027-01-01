@@ -332,6 +332,23 @@ __STATIC_INLINE void hal_lld_set_static_clocks(void) {
   RCC->CCIPR2 = ccipr;
 }
 
+/**
+ * @brief   Waits for the duration of the AHB transition state.
+ * @note    When switching between a low speed clock and the PLL, HCLK is
+ *          kept halved for at least 1uS, see "System clock (SYSCLK)
+ *          selection" in RM0432.
+ * @note    HCLK cannot exceed half of the maximum SYSCLK in this state and
+ *          each iteration takes more than one HCLK cycle. The realtime counter
+ *          is not used because it could not be running yet.
+ */
+__STATIC_INLINE void hal_lld_ahb_transition_wait(void) {
+  uint32_t i;
+
+  for (i = 0U; i < (STM32_BOOST_SYSCLK_MAX / 2000000U); i++) {
+    (void)RCC->CFGR;
+  }
+}
+
 #if defined(HAL_LLD_USE_CLOCK_MANAGEMENT) || defined(__DOXYGEN__)
 static bool hal_lld_check_pll(const system_limits_t *slp,
                               uint32_t cfgr,
@@ -432,15 +449,13 @@ static bool hal_lld_clock_check_tree(const halclkcfg_t *ccp) {
   halfreq_t sysclk, hclk, pclk1, pclk2, pclk1tim, pclk2tim, mcoclk;
   uint32_t mcodiv, flashws, msiidx;
 
-  /* System limits based on desired VOS settings.*/
+  /* System limits based on desired VOS settings, the boost mode is selected
+     by R1MODE being zero, the bit has no effect in range 2.*/
   if ((ccp->pwr_cr1 & PWR_CR1_VOS_Msk) == PWR_CR1_VOS_1) {
-    if ((ccp->pwr_cr1 & PWR_CR5_R1MODE) != 0U) {
-      return true;
-    }
     slp = &vos_range2;
   }
   else if ((ccp->pwr_cr1 & PWR_CR1_VOS_Msk) == PWR_CR1_VOS_0) {
-    if ((ccp->pwr_cr1 & PWR_CR5_R1MODE) != 0U) {
+    if ((ccp->pwr_cr5 & PWR_CR5_R1MODE) == 0U) {
       slp = &vos_range1_boost;
     }
     else {
@@ -631,6 +646,7 @@ static bool hal_lld_clock_check_tree(const halclkcfg_t *ccp) {
  * @notapi
  */
 static bool hal_lld_clock_raw_switch(const halclkcfg_t *ccp) {
+  uint32_t cfgr;
 
   /* Restoring default PWR settings related clocks and sleep modes.*/
   PWR->CR1  = PWR_CR1_VOS_0;
@@ -644,6 +660,19 @@ static bool hal_lld_clock_raw_switch(const halclkcfg_t *ccp) {
   /* If the clock source is not MSI then we switch to MSI and reset some
      other relevant registers to their default value.*/
   if ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_MSI) {
+
+    /* If the PLL is in use and HCLK is not divided then HCLK is halved before
+       lowering the system frequency.*/
+    if (((RCC->CFGR & RCC_CFGR_SWS_Msk) == RCC_CFGR_SWS_PLL) &&
+        ((RCC->CFGR & RCC_CFGR_HPRE_Msk) < RCC_CFGR_HPRE_DIV2)) {
+      msi_enable();
+      RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_HPRE_Msk) | RCC_CFGR_HPRE_DIV2;
+      hal_lld_ahb_transition_wait();
+      RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW_Msk) | RCC_CFGR_SW_MSI;
+      while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_MSI) {
+        /* Waiting for clock switch.*/
+      }
+    }
 
     /* Making sure MSI is activated and in use.*/
     msi_reset();
@@ -707,8 +736,16 @@ static bool hal_lld_clock_raw_switch(const halclkcfg_t *ccp) {
     break;
   }
 
+  /* If the PLL is going to be selected and HCLK is not divided then HCLK is
+     initially halved.*/
+  cfgr = ccp->rcc_cfgr;
+  if (((cfgr & RCC_CFGR_SW_Msk) == RCC_CFGR_SW_PLL) &&
+      ((cfgr & RCC_CFGR_HPRE_Msk) < RCC_CFGR_HPRE_DIV2)) {
+    cfgr = (cfgr & ~RCC_CFGR_HPRE_Msk) | RCC_CFGR_HPRE_DIV2;
+  }
+
   /* MCO and bus dividers first.*/
-  RCC->CFGR = (RCC->CFGR & RCC_CFGR_SW_Msk) | (ccp->rcc_cfgr & ~RCC_CFGR_SW_Msk);
+  RCC->CFGR = (RCC->CFGR & RCC_CFGR_SW_Msk) | (cfgr & ~RCC_CFGR_SW_Msk);
 
   /* Final flash ACR settings.*/
   flash_set_acr(ccp->flash_acr);
@@ -738,6 +775,13 @@ static bool hal_lld_clock_raw_switch(const halclkcfg_t *ccp) {
   RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW_Msk) | (ccp->rcc_cfgr & RCC_CFGR_SW_Msk);
   while ((RCC->CFGR & RCC_CFGR_SWS) != ((ccp->rcc_cfgr & RCC_CFGR_SW_Msk) << RCC_CFGR_SWS_Pos)) {
     /* Waiting for clock switch.*/
+  }
+
+  /* Setting the final AHB prescaler if HCLK has been initially halved.*/
+  if (cfgr != ccp->rcc_cfgr) {
+    hal_lld_ahb_transition_wait();
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_HPRE_Msk) |
+                (ccp->rcc_cfgr & RCC_CFGR_HPRE_Msk);
   }
 
   /* If MSI is not in configuration then it is finally shut down.*/
@@ -920,10 +964,19 @@ void stm32_clock_init(void) {
 
   /* Switching to the configured SYSCLK source if it is different from MSI.*/
 #if (STM32_SW != STM32_SW_MSI)
+#if (STM32_SW == STM32_SW_PLL) && (STM32_HPRE == STM32_HPRE_DIV1)
+  /* HCLK is halved while switching to the PLL.*/
+  RCC->CFGR |= RCC_CFGR_HPRE_DIV2;
+#endif
   RCC->CFGR |= STM32_SW;        /* Switches on the selected clock source.   */
   /* Wait until SYSCLK is stable.*/
   while ((RCC->CFGR & RCC_CFGR_SWS) != (STM32_SW << 2))
     ;
+#if (STM32_SW == STM32_SW_PLL) && (STM32_HPRE == STM32_HPRE_DIV1)
+  /* Setting the final AHB prescaler.*/
+  hal_lld_ahb_transition_wait();
+  RCC->CFGR &= ~RCC_CFGR_HPRE_Msk;
+#endif
 #endif
 
   /* Reduce the flash WS's for SYSCLK source if they are less than MSI WSs */

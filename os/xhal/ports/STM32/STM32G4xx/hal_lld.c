@@ -79,7 +79,7 @@ const halclkcfg_t hal_clkcfg_reset = {
 const halclkcfg_t hal_clkcfg_default = {
   .pwr_cr1              = STM32_CFG_PWR_VOS | PWR_CR1_DBP,
   .pwr_cr2              = STM32_PWR_CR2,
-  .pwr_cr5              = STM32_CFG_PWR_BOOST == TRUE ? PWR_CR5_R1MODE : 0U,
+  .pwr_cr5              = STM32_CFG_PWR_BOOST == TRUE ? 0U : PWR_CR5_R1MODE,
   .rcc_cr               = 0U
 #if STM32_HSI16_ENABLED == TRUE
                         | RCC_CR_HSIKERON | RCC_CR_HSION
@@ -288,6 +288,23 @@ __STATIC_INLINE void hal_lld_set_static_clocks(void) {
 }
 
 /**
+ * @brief   Waits for the duration of the AHB transition state.
+ * @note    When switching between a low speed clock and the PLL, HCLK is
+ *          kept halved for at least 1uS, see "System clock (SYSCLK)
+ *          selection" in RM0440.
+ * @note    HCLK cannot exceed half of the maximum SYSCLK in this state and
+ *          each iteration takes more than one HCLK cycle. The realtime counter
+ *          is not used because it could not be running yet.
+ */
+__STATIC_INLINE void hal_lld_ahb_transition_wait(void) {
+  uint32_t i;
+
+  for (i = 0U; i < (STM32_BOOST_SYSCLK_MAX / 2000000U); i++) {
+    (void)RCC->CFGR;
+  }
+}
+
+/**
  * @brief   Switches to a different clock configuration.
  *
  * @param[in] ccp       pointer to clock a @p halclkcfg_t structure
@@ -298,7 +315,7 @@ __STATIC_INLINE void hal_lld_set_static_clocks(void) {
  * @notapi
  */
 static bool hal_lld_clock_configure(const halclkcfg_t *ccp) {
-  uint32_t cr, wtmask;
+  uint32_t cr, cfgr, wtmask;
 
   /* Restoring default PWR settings related clocks and sleep modes.*/
   halRegWrite32X(&PWR->CR1, STM32_PWR_CR1_RESET, true);
@@ -315,6 +332,15 @@ static bool hal_lld_clock_configure(const halclkcfg_t *ccp) {
                           STM32_HSI_STARTUP_TIME,
                           NULL)) {
     return true;
+  }
+
+  /* If the PLL is in use and HCLK is not divided then HCLK is halved before
+     lowering the system frequency.*/
+  if (((RCC->CFGR & RCC_CFGR_SWS_Msk) == RCC_CFGR_SWS_PLL) &&
+      ((RCC->CFGR & RCC_CFGR_HPRE_Msk) < RCC_CFGR_HPRE_DIV2)) {
+    halRegMaskedWrite32X(&RCC->CFGR, RCC_CFGR_HPRE_Msk,
+                         RCC_CFGR_HPRE_DIV2, true);
+    hal_lld_ahb_transition_wait();
   }
 
   /* Switching to HSI16.*/
@@ -388,10 +414,17 @@ static bool hal_lld_clock_configure(const halclkcfg_t *ccp) {
     }
   }
 
+  /* If the PLL is going to be selected and HCLK is not divided then HCLK is
+     initially halved.*/
+  cfgr = ccp->rcc_cfgr;
+  if (((cfgr & RCC_CFGR_SW_Msk) == RCC_CFGR_SW_PLL) &&
+      ((cfgr & RCC_CFGR_HPRE_Msk) < RCC_CFGR_HPRE_DIV2)) {
+    cfgr = (cfgr & ~RCC_CFGR_HPRE_Msk) | RCC_CFGR_HPRE_DIV2;
+  }
+
   /* MCO and bus dividers first, SW left untouched for now.*/
   halRegWrite32X(&RCC->CFGR,
-                 (RCC->CFGR & RCC_CFGR_SW_Msk) |
-                 (ccp->rcc_cfgr & ~RCC_CFGR_SW_Msk),
+                 (RCC->CFGR & RCC_CFGR_SW_Msk) | (cfgr & ~RCC_CFGR_SW_Msk),
                  true);
 
   /* Final flash ACR settings.*/
@@ -427,13 +460,20 @@ static bool hal_lld_clock_configure(const halclkcfg_t *ccp) {
   }
 
   /* Switching to the final clock source.*/
-  halRegWrite32X(&RCC->CFGR, ccp->rcc_cfgr, true);
+  halRegWrite32X(&RCC->CFGR, cfgr, true);
   if (halRegWaitMatch32X(&RCC->CFGR,
                          RCC_CFGR_SWS_Msk,
                          (ccp->rcc_cfgr & RCC_CFGR_SW_Msk) << RCC_CFGR_SWS_Pos,
                          STM32_SYSCLK_SWITCH_TIME,
                          NULL)) {
     return true;
+  }
+
+  /* Setting the final AHB prescaler if HCLK has been initially halved.*/
+  if (cfgr != ccp->rcc_cfgr) {
+    hal_lld_ahb_transition_wait();
+    halRegMaskedWrite32X(&RCC->CFGR, RCC_CFGR_HPRE_Msk,
+                         ccp->rcc_cfgr & RCC_CFGR_HPRE_Msk, true);
   }
 
   /* If HSI16 is not in configuration then it is finally shut down.*/
@@ -465,15 +505,13 @@ static bool hal_lld_clock_check_tree(const halclkcfg_t *ccp) {
   halfreq_t sysclk, hclk, pclk1, pclk2, pclk1tim, pclk2tim, mcoclk;
   uint32_t mcodiv, flashws;
 
-  /* System limits based on desired VOS settings.*/
+  /* System limits based on desired VOS settings, the boost mode is selected
+     by R1MODE being zero, the bit has no effect in range 2.*/
   if ((ccp->pwr_cr1 & PWR_CR1_VOS_Msk) == PWR_CR1_VOS_1) {
-    if ((ccp->pwr_cr5 & PWR_CR5_R1MODE) != 0U) {
-      return true;
-    }
     slp = &vos_range2;
   }
   else if ((ccp->pwr_cr1 & PWR_CR1_VOS_Msk) == PWR_CR1_VOS_0) {
-    if ((ccp->pwr_cr5 & PWR_CR5_R1MODE) != 0U) {
+    if ((ccp->pwr_cr5 & PWR_CR5_R1MODE) == 0U) {
       slp = &vos_range1_boost;
     }
     else {
