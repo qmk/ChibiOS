@@ -203,10 +203,10 @@ void stm32_clock_init(void) {
     uint32_t ccipr2 = STM32_OSPISEL    | STM32_SDMMCSEL  | STM32_ADFSDMSEL  |
                       STM32_DFSDMSEL   | STM32_I2C4SEL;
 #if STM32_SAI2SEL != STM32_SAI2SEL_OFF
-    ccipr |= STM32_SAI2SEL;
+    ccipr2 |= STM32_SAI2SEL;
 #endif
 #if STM32_SAI1SEL != STM32_SAI1SEL_OFF
-    ccipr |= STM32_SAI1SEL;
+    ccipr2 |= STM32_SAI1SEL;
 #endif
     RCC->CCIPR2 = ccipr2;
   }

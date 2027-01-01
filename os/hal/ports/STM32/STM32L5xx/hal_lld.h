@@ -864,6 +864,12 @@
     #error "HSI16 not enabled, required by STM32_PLLSAI2SRC"
   #endif
 
+  /* SDMMC-related checks.*/
+  #if (STM32_SDMMCSEL == STM32_SDMMCSEL_PLL) &&                             \
+      (STM32_PLLSRC == STM32_PLLSRC_HSI16)
+    #error "HSI16 not enabled, required by STM32_SDMMCSEL"
+  #endif
+
   /* USART/UART-related checks.*/
   #if (STM32_USART1SEL == STM32_USART1SEL_HSI16)
     #error "HSI16 not enabled, required by STM32_USART1SEL"
@@ -979,6 +985,12 @@
   #if (STM32_SAI2SEL == STM32_SAI2SEL_PLLSAI2) &&                           \
       (STM32_PLLSAI2SRC == STM32_PLLSAI2SRC_HSE)
     #error "HSE not enabled, required by STM32_PLLSAI2SRC"
+  #endif
+
+  /* SDMMC-related checks.*/
+  #if (STM32_SDMMCSEL == STM32_SDMMCSEL_PLL) &&                             \
+      (STM32_PLLSRC == STM32_PLLSRC_HSE)
+    #error "HSE not enabled, required by STM32_SDMMCSEL"
   #endif
 
   /* RTC-related checks.*/
@@ -1097,6 +1109,7 @@
     (STM32_MCOSEL == STM32_MCOSEL_PLL) ||                                   \
     (STM32_SAI1SEL == STM32_SAI1SEL_PLL) ||                                 \
     (STM32_SAI2SEL == STM32_SAI2SEL_PLL) ||                                 \
+    (STM32_SDMMCSEL == STM32_SDMMCSEL_PLL) ||                               \
     defined(__DOXYGEN__)
 
   #if STM32_PLLCLKIN == 0
@@ -1157,6 +1170,7 @@
  */
 #if (STM32_SAI1SEL == STM32_SAI1SEL_PLL) ||                                 \
     (STM32_SAI2SEL == STM32_SAI2SEL_PLL) ||                                 \
+    (STM32_SDMMCSEL == STM32_SDMMCSEL_PLL) ||                               \
     defined(__DOXYGEN__)
   #define STM32_PLLPEN              (1 << 16)
 #else
@@ -1637,7 +1651,7 @@
 #if (STM32_SDMMCSEL == STM32_SDMMCSEL_48CLK) || defined(__DOXYGEN__)
 #define STM32_SDMMCCLK              STM32_48CLK
 
-#elif STM32_SDMMCSEL == STM32_SDMMCSEL_PLLSAI3CLK
+#elif STM32_SDMMCSEL == STM32_SDMMCSEL_PLL
 #define STM32_SDMMCCLK              STM32_PLL_P_CLKOUT
 
 #else
@@ -1686,7 +1700,7 @@
 /**
  * @brief   SDMMC frequency.
  */
-#define STM32_SDMMC1CLK             STM32_48CLK
+#define STM32_SDMMC1CLK             STM32_SDMMCCLK
 
 /**
  * @brief   OSPI clock frequency.
