@@ -102,41 +102,49 @@
 #define CH32_HAS_TIM1                       TRUE
 #define CH32_TIM1_CLOCK                     CH32_TIMCLK2
 #define CH32_TIM1_IS_32BITS                 FALSE
+#define CH32_TIM1_HAS_BDTR                  TRUE
 #define CH32_TIM1_CHANNELS                  4
 
 #define CH32_HAS_TIM2                       TRUE
 #define CH32_TIM2_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM2_IS_32BITS                 FALSE
+#define CH32_TIM2_HAS_BDTR                  FALSE
 #define CH32_TIM2_CHANNELS                  4
 
 #define CH32_HAS_TIM3                       TRUE
 #define CH32_TIM3_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM3_IS_32BITS                 FALSE
+#define CH32_TIM3_HAS_BDTR                  FALSE
 #define CH32_TIM3_CHANNELS                  4
 
 #define CH32_HAS_TIM4                       TRUE
 #define CH32_TIM4_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM4_IS_32BITS                 FALSE
+#define CH32_TIM4_HAS_BDTR                  FALSE
 #define CH32_TIM4_CHANNELS                  4
 
 #define CH32_HAS_TIM5                       TRUE
 #define CH32_TIM5_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM5_IS_32BITS                 FALSE
+#define CH32_TIM5_HAS_BDTR                  FALSE
 #define CH32_TIM5_CHANNELS                  4
 
 #define CH32_HAS_TIM6                       TRUE
 #define CH32_TIM6_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM6_IS_32BITS                 FALSE
+#define CH32_TIM6_HAS_BDTR                  FALSE
 #define CH32_TIM6_CHANNELS                  0
 
 #define CH32_HAS_TIM7                       TRUE
 #define CH32_TIM7_CLOCK                     CH32_TIMCLK1
 #define CH32_TIM7_IS_32BITS                 FALSE
+#define CH32_TIM7_HAS_BDTR                  FALSE
 #define CH32_TIM7_CHANNELS                  0
 
 #define CH32_HAS_TIM8                       TRUE
 #define CH32_TIM8_CLOCK                     CH32_TIMCLK2
 #define CH32_TIM8_IS_32BITS                 FALSE
+#define CH32_TIM8_HAS_BDTR                  TRUE
 #define CH32_TIM8_CHANNELS                  4
 
 /* SPI attributes. SPI2 and SPI3 are also I2S units. The CH32V407KEU6 does not
@@ -169,7 +177,11 @@
 #define CH32_I2C1_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 6)
 
 /* ADC attributes. Channels 16 and 17 are the temperature sensor and the
-   internal reference, only ADC1 has them.*/
+   internal reference, only ADC1 has them. The sampling times of type 1 are from
+   1.5 to 239.5 cycles, those of type 2 from 3.5 to 239.5 cycles.*/
+#define CH32_ADC_BUS_CLOCK                  CH32_PCLK2
+#define CH32_ADC_SAMPLING_TYPE              1
+#define CH32_ADC_HAS_AUX                    TRUE
 #define CH32_HAS_ADC1                       TRUE
 #define CH32_ADC1_DMA_STREAM                CH32_DMA_STREAM_ID(1, 12)
 #define CH32_HAS_ADC2                       TRUE

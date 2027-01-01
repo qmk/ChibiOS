@@ -509,7 +509,7 @@ const stm32_dma_stream_t *dmaStreamAllocI(uint32_t id,
     endid   = (STM32_DMA_STREAMS / 2U) - 1U;
   }
   else if (id == STM32_DMA_STREAM_ID_ANY_DMA2) {
-    startid = (STM32_DMA_STREAMS / 2U) - 1U;
+    startid = STM32_DMA_STREAMS / 2U;
     endid   = STM32_DMA_STREAMS - 1U;
   }
 #endif

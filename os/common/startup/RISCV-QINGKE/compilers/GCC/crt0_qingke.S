@@ -89,14 +89,22 @@
 #error "rvparams.h of the device lacks a QingKe core parameter"
 #endif
 
+/* The predictor of the V5F is enabled by its option only, which has checks.*/
+#if defined(RISCV_QINGKE_BRANCH_PREDICTOR)
+#if (RISCV_QINGKE_BRANCH_PREDICTOR != 1) &&                                 \
+    ((CRT0_CORECFGR_INIT & 0x8000) != 0)
+#error "CRT0_CORECFGR_INIT enables the predictor, use USE_BRANCH_PREDICTOR"
+#endif
+#endif
+
 /* The PFIC enable and pending masks written at startup cover the interrupt
-   numbers from 12 to RISCV_NUM_INTERRUPTS - 1, in up to four words.*/
-#if (RISCV_NUM_INTERRUPTS <= 32) || (RISCV_NUM_INTERRUPTS > 128)
+   numbers from 12 to RISCV_NUM_INTERRUPTS - 1, in up to five words.*/
+#if (RISCV_NUM_INTERRUPTS <= 32) || (RISCV_NUM_INTERRUPTS > 160)
 #error "unsupported RISCV_NUM_INTERRUPTS value"
 #endif
 
-/* Masks of the numbers 12 to 31, 32 to 63, 64 to 95 and 96 to 127 that
-   exist.*/
+/* Masks of the numbers 12 to 31, 32 to 63, 64 to 95, 96 to 127 and 128 to
+   159 that exist.*/
 #define CRT0_PFIC_MASK1                     0xFFFFF000
 #if RISCV_NUM_INTERRUPTS >= 64
 #define CRT0_PFIC_MASK2                     0xFFFFFFFF
@@ -112,6 +120,22 @@
 #define CRT0_PFIC_MASK4                     0xFFFFFFFF
 #elif RISCV_NUM_INTERRUPTS > 96
 #define CRT0_PFIC_MASK4                     ((1 << (RISCV_NUM_INTERRUPTS - 96)) - 1)
+#endif
+#if RISCV_NUM_INTERRUPTS >= 160
+#define CRT0_PFIC_MASK5                     0xFFFFFFFF
+#elif RISCV_NUM_INTERRUPTS > 128
+#define CRT0_PFIC_MASK5                     ((1 << (RISCV_NUM_INTERRUPTS - 128)) - 1)
+#endif
+
+/* On the second core of a dual core device the interrupts from number 32 on
+   can already be in use by the first core, which has initialized them: their
+   enable, pending and priority registers are shared and are left alone.*/
+#if defined(RISCV_QINGKE_SHARED_PFIC) && (RISCV_QINGKE_SHARED_PFIC == 1)
+#define CRT0_SHARED_PFIC                    TRUE
+#define CRT0_PFIC_PRIO_WORDS                8
+#else
+#define CRT0_SHARED_PFIC                    FALSE
+#define CRT0_PFIC_PRIO_WORDS                ((RISCV_NUM_INTERRUPTS + 3) / 4)
 #endif
 
 /* The lowest priority level, in every byte of a word.*/
@@ -202,6 +226,22 @@ _crt0_entry:
                 csrw    CSR_INESTCR, t0
 #endif
 
+#if defined(RISCV_QINGKE_CACHE_STRATEGY)
+                /* Instruction cache strategy. The reset does not
+                   invalidate it: the lines of the image that was running
+                   before are still there and would be executed. */
+                li      t0, RISCV_QINGKE_CACHE_SIZE
+1:
+                addi    t0, t0, -RISCV_QINGKE_CACHE_STEP
+                ori     t1, t0, RISCV_QINGKE_CACHE_INVALIDATE
+                csrw    CSR_OPCACHE, t1
+                bnez    t0, 1b
+                fence.i
+                li      t0, RISCV_QINGKE_CACHE_STRATEGY
+                csrw    CSR_CACHE_STRTG, t0
+                fence.i
+#endif
+
                 /* Machine mode, interrupts disabled. */
                 li      t0, MSTATUS_MPP_M
                 csrw    mstatus, t0
@@ -238,6 +278,7 @@ _crt0_entry:
                 li      t1, CRT0_PFIC_MASK1     /* Numbers 12 to 31 */
                 sw      t1, 0x180(t0)           /* IRER1 */
                 sw      t1, 0x280(t0)           /* IPRR1 */
+#if CRT0_SHARED_PFIC == FALSE
                 li      t1, CRT0_PFIC_MASK2     /* Numbers 32 to 63 */
                 sw      t1, 0x184(t0)           /* IRER2 */
                 sw      t1, 0x284(t0)           /* IPRR2 */
@@ -247,10 +288,16 @@ _crt0_entry:
                 sw      t1, 0x288(t0)           /* IPRR3 */
 #endif
 #if defined(CRT0_PFIC_MASK4)
-                li      t1, CRT0_PFIC_MASK4     /* Numbers 96 and up */
+                li      t1, CRT0_PFIC_MASK4     /* Numbers 96 to 127 */
                 sw      t1, 0x18C(t0)           /* IRER4 */
                 sw      t1, 0x28C(t0)           /* IPRR4 */
 #endif
+#if defined(CRT0_PFIC_MASK5)
+                li      t1, CRT0_PFIC_MASK5     /* Numbers 128 and up */
+                sw      t1, 0x190(t0)           /* IRER5 */
+                sw      t1, 0x290(t0)           /* IPRR5 */
+#endif
+#endif /* CRT0_SHARED_PFIC == FALSE */
                 sw      zero, 0x060(t0)         /* VTFADDRR0 */
                 sw      zero, 0x064(t0)         /* VTFADDRR1 */
                 sw      zero, 0x068(t0)         /* VTFADDRR2 */
@@ -263,12 +310,29 @@ _crt0_entry:
                    2, 3, 5, 8 and 9 as fixed. */
                 li      t0, 0xE000E400          /* PFIC priority bytes */
                 li      t1, CRT0_PFIC_LOWEST
-                li      t2, (RISCV_NUM_INTERRUPTS + 3) / 4
+                li      t2, CRT0_PFIC_PRIO_WORDS
 .Lprioloop:
                 sw      t1, 0(t0)
                 addi    t0, t0, 4
                 addi    t2, t2, -1
                 bnez    t2, .Lprioloop
+
+#if defined(RISCV_QINGKE_HAS_ITCM) && (RISCV_QINGKE_HAS_ITCM == 1)
+                /* Code of the instruction RAM, copied before any function is
+                   called: all of them can be there. */
+                la      t0, __textitcm_base__
+                la      t1, __itcm_base__
+                la      t2, __itcm_end__
+.Litcmloop:
+                bgeu    t1, t2, .Litcmloop_done
+                lw      t3, 0(t0)
+                sw      t3, 0(t1)
+                addi    t0, t0, 4
+                addi    t1, t1, 4
+                j       .Litcmloop
+.Litcmloop_done:
+                fence.i
+#endif
 
 #if CRT0_INIT_CORE == TRUE
                 /* Architecture-dependent core initialization. */
@@ -380,7 +444,11 @@ _crt0_entry:
 #endif /* CRT0_CALL_DESTRUCTORS == TRUE */
 
                 /* Exit handler */
+#if defined(RISCV_QINGKE_HAS_ITCM) && (RISCV_QINGKE_HAS_ITCM == 1)
+                tail    __default_exit          /* Can be far, in the ITCM */
+#else
                 j       __default_exit
+#endif
 
                 .size   _crt0_entry, . - _crt0_entry
 

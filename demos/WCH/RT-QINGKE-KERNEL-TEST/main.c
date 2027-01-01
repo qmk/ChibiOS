@@ -243,7 +243,7 @@ static void log_str(const char *str) {
 /*
  * System tick, SysTick compare interrupt.
  */
-CH_IRQ_HANDLER(Vector30) {
+CH_IRQ_HANDLER(QINGKE_SYSTICK_HANDLER) {
   uint32_t cmp, cnt, late;
   syssts_t sts;
 
@@ -261,7 +261,7 @@ CH_IRQ_HANDLER(Vector30) {
      register and is left as it is: nothing in this application sets it,
      the read and the write need no protection from the fast class. On the
      V4 it is in the control register.*/
-  QINGKE_STK(QINGKE_STK_SR) = QINGKE_STK(QINGKE_STK_SR) & ~QINGKE_STK_SR_CNTIF;
+  QINGKE_STK_CLEAR_CNTIF();
 
   /* The compare is equality-only on a free running counter. After writing
      the next deadline the counter is sampled again. A deadline that is
@@ -481,8 +481,7 @@ static void tick_start(void) {
 #endif
   cmp = QINGKE_STK(QINGKE_STK_CNT) + TICK_PERIOD;
   tick_set_compare(cmp);
-  QINGKE_STK(QINGKE_STK_SR)  = QINGKE_STK(QINGKE_STK_SR) &
-                                ~QINGKE_STK_SR_CNTIF;
+  QINGKE_STK_CLEAR_CNTIF();
   qingke_irq_force_clear(QINGKE_IRQ_SYSTICK);
 
   /* As in the handler, the first deadline is good when the counter, sampled
