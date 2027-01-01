@@ -72,6 +72,13 @@
 #define CH32_I2S3SRC                        ${doc.CH32_I2S3SRC!"CH32_I2SSRC_USBHSPLL"}
 
 /*
+ * PSRAM settings, CH32V467 only.
+ */
+#define CH32_PSRAM_ENABLED                  ${doc.CH32_PSRAM_ENABLED!"FALSE"}
+#define CH32_PSRAMCLK_MAX                   ${doc.CH32_PSRAMCLK_MAX!"200000000U"}
+#define CH32_PSRAM_VDD18_BOOST              ${doc.CH32_PSRAM_VDD18_BOOST!"TRUE"}
+
+/*
  * IRQ system settings.
  */
 #define CH32_IRQ_EXTI0_PRIORITY             ${doc.CH32_IRQ_EXTI0_PRIORITY!"6"}
@@ -110,6 +117,7 @@
 #define CH32_IRQ_SPI2_PRIORITY              ${doc.CH32_IRQ_SPI2_PRIORITY!"6"}
 #define CH32_IRQ_SPI3_PRIORITY              ${doc.CH32_IRQ_SPI3_PRIORITY!"6"}
 #define CH32_IRQ_USBHS_PRIORITY             ${doc.CH32_IRQ_USBHS_PRIORITY!"5"}
+#define CH32_IRQ_USBHS2_PRIORITY            ${doc.CH32_IRQ_USBHS2_PRIORITY!"5"}
 
 /*
  * ADC driver system settings.
@@ -234,6 +242,7 @@
  * USB driver system settings.
  */
 #define CH32_USB_USE_USBHS                  ${doc.CH32_USB_USE_USBHS!"FALSE"}
+#define CH32_USB_USE_USBHS2                 ${doc.CH32_USB_USE_USBHS2!"FALSE"}
 #define CH32_USB_USBHS_HIGH_SPEED           ${doc.CH32_USB_USBHS_HIGH_SPEED!"FALSE"}
 #define CH32_USB_USBHS_BUFFERS_SIZE         ${doc.CH32_USB_USBHS_BUFFERS_SIZE!"1536U"}
 #define CH32_USB_USBHS_SOF_INTERRUPT        ${doc.CH32_USB_USBHS_SOF_INTERRUPT!"TRUE"}

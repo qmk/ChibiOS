@@ -86,6 +86,49 @@
 #endif
 
 /**
+ * @name    Instances
+ * @{
+ */
+/**
+ * @brief   Number of enabled driver instances.
+ */
+#if ((CH32_USB_USE_USBHS == TRUE) && (CH32_USB_USE_USBHS2 == TRUE)) ||      \
+    defined(__DOXYGEN__)
+#define USB_INSTANCES                       2U
+#else
+#define USB_INSTANCES                       1U
+#endif
+
+/**
+ * @brief   Selects a value depending on the instance.
+ * @note    It is a constant when a single instance is enabled.
+ */
+#if (USB_INSTANCES == 2U) || defined(__DOXYGEN__)
+#define USB_SELECT(usbp, usbhs, usbhs2)                                     \
+  (((usbp) == &USBD2) ? (usbhs2) : (usbhs))
+#elif CH32_USB_USE_USBHS2 == TRUE
+#define USB_SELECT(usbp, usbhs, usbhs2)     (usbhs2)
+#else
+#define USB_SELECT(usbp, usbhs, usbhs2)     (usbhs)
+#endif
+
+/**
+ * @brief   Index of the instance memory.
+ */
+#if (USB_INSTANCES == 2U) || defined(__DOXYGEN__)
+#define USB_INDEX(usbp)                     USB_SELECT(usbp, 0U, 1U)
+#else
+#define USB_INDEX(usbp)                     0U
+#endif
+
+/**
+ * @brief   Interrupt vector of the instance.
+ */
+#define USB_IRQ_NUMBER(usbp)                                                \
+  USB_SELECT(usbp, CH32_USBHS_NUMBER, CH32_USBHS2_NUMBER)
+/** @} */
+
+/**
  * @brief   Toggle field for a data PID.
  */
 #define USBHS_EP_TOG(pid)                                                   \
@@ -100,14 +143,24 @@
  */
 #if (CH32_USB_USE_USBHS == TRUE) || defined(__DOXYGEN__)
 hal_usb_driver_c USBD1;
+#endif
 
-static const hal_usb_config_t default_usb_config = {
-};
+/**
+ * @brief   USB2 driver identifier.
+ */
+#if (CH32_USB_USE_USBHS2 == TRUE) || defined(__DOXYGEN__)
+hal_usb_driver_c USBD2;
 #endif
 
 /*===========================================================================*/
 /* Driver local variables and types.                                         */
 /*===========================================================================*/
+
+/**
+ * @brief   Default configuration.
+ */
+static const hal_usb_config_t default_usb_config = {
+};
 
 /**
  * @brief   EP0 state.
@@ -123,22 +176,29 @@ static union {
    * @brief   OUT EP0 state.
    */
   USBOutEndpointState out;
-} ep0_state;
+} ep0_state[USB_INSTANCES];
 
 /**
- * @brief   EP0 initialization structure.
+ * @brief   EP0 initialization structures.
  */
-static const USBEndpointConfig ep0config = {
-  .ep_mode          = USB_EP_MODE_TYPE_CTRL,
-  .setup_cb         = _usb_ep0setup,
-  .in_cb            = _usb_ep0in,
-  .out_cb           = _usb_ep0out,
-  .in_maxsize       = (uint16_t)EP0_MAX_SIZE,
-  .out_maxsize      = (uint16_t)EP0_MAX_SIZE,
-  .in_state         = &ep0_state.in,
-  .out_state        = &ep0_state.out,
-  .ep_buffers       = 1U,
-  .setup_buf        = NULL
+#define USB_EP0_CONFIG(n) {                                                 \
+  .ep_mode          = USB_EP_MODE_TYPE_CTRL,                                \
+  .setup_cb         = _usb_ep0setup,                                        \
+  .in_cb            = _usb_ep0in,                                           \
+  .out_cb           = _usb_ep0out,                                          \
+  .in_maxsize       = (uint16_t)EP0_MAX_SIZE,                               \
+  .out_maxsize      = (uint16_t)EP0_MAX_SIZE,                               \
+  .in_state         = &ep0_state[n].in,                                     \
+  .out_state        = &ep0_state[n].out,                                    \
+  .ep_buffers       = 1U,                                                   \
+  .setup_buf        = NULL                                                  \
+}
+
+static const USBEndpointConfig ep0config[USB_INSTANCES] = {
+  USB_EP0_CONFIG(0),
+#if USB_INSTANCES == 2U
+  USB_EP0_CONFIG(1),
+#endif
 };
 
 /**
@@ -146,7 +206,7 @@ static const USBEndpointConfig ep0config = {
  * @note    The controller has a single buffer for SETUP packets, OUT data
  *          and IN data of endpoint zero.
  */
-static uint32_t ep0_buffer[EP0_MAX_SIZE / 4U];
+static uint32_t ep0_buffer[USB_INSTANCES][EP0_MAX_SIZE / 4U];
 
 /**
  * @brief   Copy of an OUT packet of endpoint zero.
@@ -154,13 +214,13 @@ static uint32_t ep0_buffer[EP0_MAX_SIZE / 4U];
  *          SETUP packet has not replaced it in the endpoint buffer while it
  *          was being copied.
  */
-static uint8_t ep0_snapshot[EP0_MAX_SIZE];
+static uint8_t ep0_snapshot[USB_INSTANCES][EP0_MAX_SIZE];
 
 /**
  * @brief   Buffers pool of the other endpoints.
  * @note    The controller requires buffers aligned to four bytes.
  */
-static uint32_t ep_buffers[CH32_USB_USBHS_BUFFERS_SIZE / 4U];
+static uint32_t ep_buffers[USB_INSTANCES][CH32_USB_USBHS_BUFFERS_SIZE / 4U];
 
 #if (CH32_USB_USBHS_HIGH_SPEED == TRUE) || defined(__DOXYGEN__)
 /**
@@ -180,7 +240,8 @@ static const uint8_t usb_test_packet[53] = {
  * @note    The controller takes the packet from RAM. The buffers pool is
  *          not used: its content belongs to the endpoints.
  */
-static uint32_t test_packet_buffer[(sizeof usb_test_packet + 3U) / 4U];
+static uint32_t
+test_packet_buffer[USB_INSTANCES][(sizeof usb_test_packet + 3U) / 4U];
 #endif
 
 /*===========================================================================*/
@@ -198,7 +259,7 @@ static uint32_t test_packet_buffer[(sizeof usb_test_packet + 3U) / 4U];
 static uint8_t *usb_buffer_alloc(hal_usb_driver_c *usbp, size_t size) {
   uint8_t *p;
 
-  p = (uint8_t *)ep_buffers + usbp->noffset;
+  p = (uint8_t *)ep_buffers[USB_INDEX(usbp)] + usbp->noffset;
   usbp->noffset = (uint16_t)(usbp->noffset + size);
 
   return p;
@@ -261,12 +322,15 @@ static void usb_latch_speed(hal_usb_driver_c *usbp) {
  *          exclude fast interrupts from it. At high speed it is short
  *          enough from an HCLK of 72MHz, which hal_usb_lld.h requires.
  *
- * @param[in] u         pointer to the registers block
+ * @param[in] usbp      pointer to the @p hal_usb_driver_c object
  * @param[in] src       first byte of this packet
  * @param[in] n         number of bytes in this packet, one to 64
  * @return              Whether the packet was copied.
  */
-static bool usb_ep0_try_in(wch_usbhs_t *u, const uint8_t *src, size_t n) {
+static bool usb_ep0_try_in(hal_usb_driver_c *usbp, const uint8_t *src,
+                           size_t n) {
+  wch_usbhs_t *u = usbp->usbhs;
+  uint32_t *buf = ep0_buffer[USB_INDEX(usbp)];
   uint32_t head[2] = {0U, 0U};
   unsigned attempt;
 
@@ -290,7 +354,7 @@ static bool usb_ep0_try_in(wch_usbhs_t *u, const uint8_t *src, size_t n) {
                       "csrs mstatus, %[sts]"
                       : [sts] "=&r" (sts), [idle] "=&r" (idle),
                         [rx] "=&r" (rx)
-                      : [usb] "r" (u), [dst] "r" (ep0_buffer),
+                      : [usb] "r" (u), [dst] "r" (buf),
                         [a] "r" (head[0]), [b] "r" (head[1]),
                         [mis] "i" (offsetof(wch_usbhs_t, MIS_ST)),
                         [ctrl] "i" (offsetof(wch_usbhs_t, UEP[0].RX_CTRL)),
@@ -303,7 +367,7 @@ static bool usb_ep0_try_in(wch_usbhs_t *u, const uint8_t *src, size_t n) {
     if (idle != 0U) {
       /* A SETUP never writes beyond the first eight bytes.*/
       if (n > sizeof head) {
-        memcpy(ep0_buffer + 2, src + sizeof head, n - sizeof head);
+        memcpy(buf + 2, src + sizeof head, n - sizeof head);
       }
       return true;
     }
@@ -342,7 +406,7 @@ static void usb_ep0_defer(hal_usb_driver_c *usbp) {
   usbp->ep0_in_pending = true;
   if (usbp->ep0_in_retries < USBHS_EP0_IN_RETRIES) {
     usbp->ep0_in_retries++;
-    pficSetPending(CH32_USBHS_NUMBER);
+    pficSetPending(USB_IRQ_NUMBER(usbp));
   }
   else if ((u->INT_EN & USBHS_INT_SOF_ACT) == 0U) {
     usbp->ep0_in_sof = true;
@@ -389,7 +453,7 @@ static void usb_prepare_in(hal_usb_driver_c *usbp, usbep_t ep) {
     n = (size_t)epcp->in_maxsize;
   }
   if (ep == 0U) {
-    if ((n > 0U) && !usb_ep0_try_in(u, iesp->txbuf + iesp->txlast, n)) {
+    if ((n > 0U) && !usb_ep0_try_in(usbp, iesp->txbuf + iesp->txlast, n)) {
       /* Leave the endpoint at NAK and the transfer position unchanged.
          A pending receive ends this data stage, its service ends the
          deferral. Otherwise the packet is retried later.*/
@@ -572,12 +636,12 @@ static void usb_serve_out(hal_usb_driver_c *usbp, usbep_t ep, uint8_t rxctrl) {
          place in the buffer the copy is not reliable: the transfer is
          superseded and its destination is left untouched, the caller
          serves the SETUP packet.*/
-      memcpy(ep0_snapshot, sidep->buf, n);
+      memcpy(ep0_snapshot[USB_INDEX(usbp)], sidep->buf, n);
       if ((u->UEP[0].RX_CTRL & USBHS_EP_R_SETUP_IS) != 0U) {
         return;
       }
       if (n > 0U) {
-        memcpy(oesp->rxbuf, ep0_snapshot, n);
+        memcpy(oesp->rxbuf, ep0_snapshot[USB_INDEX(usbp)], n);
       }
     }
     else if (n > 0U) {
@@ -690,14 +754,16 @@ static void usb_serve_ep0(hal_usb_driver_c *usbp) {
 
   /* The new request supersedes any unarmed reply.*/
   usb_ep0_end_deferral(usbp);
-  memcpy(usbp->setup_pkt, ep0_buffer, sizeof usbp->setup_pkt);
+  memcpy(usbp->setup_pkt, ep0_buffer[USB_INDEX(usbp)],
+         sizeof usbp->setup_pkt);
 
   /* The end of the last IN packet of a control transfer and the next SETUP
      packet are often pending together, the former is served first. A
      transfer interrupted half way by a SETUP packet is abandoned instead,
      going on with it would write the buffer.*/
   if (((txctrl & USBHS_EP_DONE) != 0U) &&
-      (ep0_state.in.txlast >= ep0_state.in.txsize)) {
+      (ep0_state[USB_INDEX(usbp)].in.txlast >=
+       ep0_state[USB_INDEX(usbp)].in.txsize)) {
     usb_serve_in(usbp, 0U);
     if (usb_lld_in_test_mode(usbp)) {
       return;
@@ -839,6 +905,22 @@ CH_IRQ_HANDLER(CH32_USBHS_HANDLER) {
 }
 #endif /* CH32_USB_USE_USBHS == TRUE */
 
+#if (CH32_USB_USE_USBHS2 == TRUE) || defined(__DOXYGEN__)
+/**
+ * @brief   USBHS2 interrupt handler.
+ *
+ * @isr
+ */
+CH_IRQ_HANDLER(CH32_USBHS2_HANDLER) {
+
+  CH_IRQ_PROLOGUE();
+
+  usb_lld_serve_interrupt(&USBD2);
+
+  CH_IRQ_EPILOGUE();
+}
+#endif /* CH32_USB_USE_USBHS2 == TRUE */
+
 /*===========================================================================*/
 /* Driver exported functions.                                                */
 /*===========================================================================*/
@@ -855,6 +937,13 @@ void usb_lld_init(void) {
   usbObjectInit(&USBD1);
   USBD1.usbhs   = (wch_usbhs_t *)CH32_USBHS_BASE;
   USBD1.noffset = 0U;
+#endif
+
+#if CH32_USB_USE_USBHS2 == TRUE
+  /* Driver initialization.*/
+  usbObjectInit(&USBD2);
+  USBD2.usbhs   = (wch_usbhs_t *)CH32_USBHS2_BASE;
+  USBD2.noffset = 0U;
 #endif
 }
 
@@ -878,57 +967,66 @@ msg_t usb_lld_start(hal_usb_driver_c *usbp) {
   }
 #if CH32_USB_USE_USBHS == TRUE
   else if (&USBD1 == usbp) {
-
-    /* The controller is clocked by its own 480MHz PLL.*/
+    /* The controllers are clocked by the same 480MHz PLL.*/
     if (ch32_usbhs_pll_enable()) {
       return HAL_RET_HW_FAILURE;
     }
     rccEnableUSBHS(true);
-
-    /* The SIE leaves the reset state with the link still held, everything
-       is masked and cleared.*/
-    u->CTRL             = (uint8_t)(USBHS_CTRL_RST_LINK |
-                                    USBHS_CTRL_PHY_SUSPENDM);
-    u->INT_EN           = 0U;
-    u->INT_FG           = 0xFFU;
-    u->TEST_MODE        = 0U;
-#if CH32_USB_USBHS_HIGH_SPEED == TRUE
-    usbp->test_mode     = false;
+  }
 #endif
-    u->UEP_TX_EN        = 0U;
-    u->UEP_RX_EN        = 0U;
-    u->UEP_T_TOG_AUTO   = 0U;
-    u->UEP_R_TOG_AUTO   = 0U;
-    u->UEP_T_BURST      = 0U;
-    u->UEP_T_BURST_MODE = 0U;
-    u->UEP_R_BURST      = 0U;
-    u->UEP_R_RES_MODE   = 0U;
-    u->UEP_AF_MODE      = 0U;
-
-    /* Reset procedure enforced on driver start.*/
-    usb_lld_reset(usbp);
-
-#if CH32_USB_USBHS_HIGH_SPEED == TRUE
-    u->BASE_MODE = (uint8_t)USBHS_BASE_MODE_HIGH;
-#else
-    u->BASE_MODE = (uint8_t)USBHS_BASE_MODE_FULL;
-#endif
-
-    /* Interrupt sources. The SOF one is added by the reset procedure when
-       required.*/
-    u->INT_EN |= (uint8_t)USBHS_INT_DEFAULT;
-    pficEnableVector(CH32_USBHS_NUMBER, CH32_IRQ_USBHS_PRIORITY);
-
-    /* The link stays in reset: releasing it is what attaches the device
-       to the bus, which the application asks for with usbConnectBus().*/
-    u->CTRL = (uint8_t)(USBHS_CTRL_RST_LINK | USBHS_CTRL_DMA_EN |
-                        USBHS_CTRL_PHY_SUSPENDM);
+#if CH32_USB_USE_USBHS2 == TRUE
+  else if (&USBD2 == usbp) {
+    if (ch32_usbhs_pll_enable()) {
+      return HAL_RET_HW_FAILURE;
+    }
+    rccEnableUSBHS2(true);
   }
 #endif
   else {
     chDbgAssert(false, "invalid USB instance");
     return HAL_RET_NO_RESOURCE;
   }
+
+  /* The SIE leaves the reset state with the link still held, everything
+     is masked and cleared.*/
+  u->CTRL             = (uint8_t)(USBHS_CTRL_RST_LINK |
+                                  USBHS_CTRL_PHY_SUSPENDM);
+  u->INT_EN           = 0U;
+  u->INT_FG           = 0xFFU;
+  u->TEST_MODE        = 0U;
+#if CH32_USB_USBHS_HIGH_SPEED == TRUE
+  usbp->test_mode     = false;
+#endif
+  u->UEP_TX_EN        = 0U;
+  u->UEP_RX_EN        = 0U;
+  u->UEP_T_TOG_AUTO   = 0U;
+  u->UEP_R_TOG_AUTO   = 0U;
+  u->UEP_T_BURST      = 0U;
+  u->UEP_T_BURST_MODE = 0U;
+  u->UEP_R_BURST      = 0U;
+  u->UEP_R_RES_MODE   = 0U;
+  u->UEP_AF_MODE      = 0U;
+
+  /* Reset procedure enforced on driver start.*/
+  usb_lld_reset(usbp);
+
+#if CH32_USB_USBHS_HIGH_SPEED == TRUE
+  u->BASE_MODE = (uint8_t)USBHS_BASE_MODE_HIGH;
+#else
+  u->BASE_MODE = (uint8_t)USBHS_BASE_MODE_FULL;
+#endif
+
+  /* Interrupt sources. The SOF one is added by the reset procedure when
+     required.*/
+  u->INT_EN |= (uint8_t)USBHS_INT_DEFAULT;
+  pficEnableVector(USB_IRQ_NUMBER(usbp),
+                   USB_SELECT(usbp, CH32_IRQ_USBHS_PRIORITY,
+                              CH32_IRQ_USBHS2_PRIORITY));
+
+  /* The link stays in reset: releasing it is what attaches the device
+     to the bus, which the application asks for with usbConnectBus().*/
+  u->CTRL = (uint8_t)(USBHS_CTRL_RST_LINK | USBHS_CTRL_DMA_EN |
+                      USBHS_CTRL_PHY_SUSPENDM);
 
   return HAL_RET_SUCCESS;
 }
@@ -943,25 +1041,34 @@ msg_t usb_lld_start(hal_usb_driver_c *usbp) {
 void usb_lld_stop(hal_usb_driver_c *usbp) {
   wch_usbhs_t *u = usbp->usbhs;
 
-#if CH32_USB_USE_USBHS == TRUE
-  if (&USBD1 == usbp) {
-    /* The interrupt flags survive the SIE reset, they are cleared first.*/
-    u->INT_EN = 0U;
-    pficDisableVector(CH32_USBHS_NUMBER);
-    usb_ep0_end_deferral(usbp);
-    u->INT_FG = 0xFFU;
-    /* A test mode, if one was entered, ends here.*/
-    u->TEST_MODE = 0U;
+  /* The interrupt flags survive the SIE reset, they are cleared first.*/
+  u->INT_EN = 0U;
+  pficDisableVector(USB_IRQ_NUMBER(usbp));
+  usb_ep0_end_deferral(usbp);
+  u->INT_FG = 0xFFU;
+  /* A test mode, if one was entered, ends here.*/
+  u->TEST_MODE = 0U;
 #if CH32_USB_USBHS_HIGH_SPEED == TRUE
-    usbp->test_mode = false;
+  usbp->test_mode = false;
 #endif
-    u->CTRL   = (uint8_t)(USBHS_CTRL_RST_SIE | USBHS_CTRL_RST_LINK);
+  u->CTRL   = (uint8_t)(USBHS_CTRL_RST_SIE | USBHS_CTRL_RST_LINK);
+
+  if (false) {
+  }
+#if CH32_USB_USE_USBHS == TRUE
+  else if (&USBD1 == usbp) {
     rccDisableUSBHS();
-    ch32_usbhs_pll_disable();
-    usbp->link_ready = false;
-    usbp->high_speed = false;
   }
 #endif
+#if CH32_USB_USE_USBHS2 == TRUE
+  else if (&USBD2 == usbp) {
+    rccDisableUSBHS2();
+  }
+#endif
+
+  ch32_usbhs_pll_disable();
+  usbp->link_ready = false;
+  usbp->high_speed = false;
 }
 
 /**
@@ -1034,7 +1141,7 @@ void usb_lld_reset(hal_usb_driver_c *usbp) {
   usb_lld_disable_endpoints(usbp);
 
   /* EP0 initialization.*/
-  usbp->epc[0] = &ep0config;
+  usbp->epc[0] = &ep0config[USB_INDEX(usbp)];
   usb_lld_init_endpoint(usbp, 0U);
 
 #if CH32_USB_USBHS_SOF_INTERRUPT == TRUE
@@ -1098,9 +1205,9 @@ void usb_lld_init_endpoint(hal_usb_driver_c *usbp, usbep_t ep) {
        packets, which do not depend on the receiver response.*/
     usb_ep0_end_deferral(usbp);
 
-    epdp->in.buf       = (uint8_t *)ep0_buffer;
-    epdp->out.buf      = (uint8_t *)ep0_buffer;
-    u->UEP0_DMA        = (uint32_t)ep0_buffer;
+    epdp->in.buf       = (uint8_t *)ep0_buffer[USB_INDEX(usbp)];
+    epdp->out.buf      = (uint8_t *)ep0_buffer[USB_INDEX(usbp)];
+    u->UEP0_DMA        = (uint32_t)ep0_buffer[USB_INDEX(usbp)];
     u->UEP_MAX_LEN[0]  = EP0_MAX_SIZE;
     u->UEP[0].T_LEN    = 0U;
     u->UEP[0].TX_CTRL  = (uint8_t)(USBHS_EP_TOG_DATA0 | USBHS_EP_RES_NAK);
@@ -1137,7 +1244,7 @@ void usb_lld_init_endpoint(hal_usb_driver_c *usbp, usbep_t ep) {
   insize  = (insize + 3U) & ~(size_t)3U;
   outsize = (outsize + 3U) & ~(size_t)3U;
   chDbgAssert((insize + outsize) <=
-              (sizeof ep_buffers - (size_t)usbp->noffset),
+              (sizeof ep_buffers[0] - (size_t)usbp->noffset),
               "endpoint buffers pool exhausted");
 
   /* Data toggles are handled by the driver, the hardware splitting of
@@ -1584,8 +1691,9 @@ void usb_lld_enter_test_mode(hal_usb_driver_c *usbp, uint8_t selector) {
     /* The controller sends what the IN direction of endpoint 4 points
        to, over and over. The control register is written as the code of
        the vendor does.*/
-    memcpy(test_packet_buffer, usb_test_packet, sizeof usb_test_packet);
-    u->UEP_TX_DMA[3]   = (uint32_t)test_packet_buffer;
+    memcpy(test_packet_buffer[USB_INDEX(usbp)], usb_test_packet,
+           sizeof usb_test_packet);
+    u->UEP_TX_DMA[3]   = (uint32_t)test_packet_buffer[USB_INDEX(usbp)];
     u->UEP[4].T_LEN    = (uint16_t)sizeof usb_test_packet;
     u->UEP[4].TX_CTRL  = (uint8_t)(USBHS_EP_TOG_DATA0 | USBHS_EP_RES_ACK);
     u->TEST_MODE = (uint8_t)(USBHS_TEST_MODE_EN | USBHS_TEST_MODE_PKT);

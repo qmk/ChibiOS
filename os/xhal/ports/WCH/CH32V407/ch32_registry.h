@@ -220,6 +220,22 @@
 /* RNG attributes.*/
 #define CH32_HAS_RNG1                       TRUE
 
+/* PSRAM attributes. The memory is only in the CH32V467, its clock is the
+   system clock.*/
+#if defined(CH32V467VE) || defined(CH32V467WE)
+#define CH32_HAS_PSRAM                      TRUE
+#define CH32_PSRAM_SIZE                     (8U * 1024U * 1024U)
+#elif defined(CH32V467RE)
+#define CH32_HAS_PSRAM                      TRUE
+#define CH32_PSRAM_SIZE                     (4U * 1024U * 1024U)
+#else
+#define CH32_HAS_PSRAM                      FALSE
+#define CH32_PSRAM_SIZE                     0U
+#endif
+#define CH32_PSRAM_MEMORY_BASE              0x80000000U
+#define CH32_PSRAM_BASE                     0x40024400U
+#define CH32_PSRAM_CLOCK                    CH32_SYSCLK
+
 /* SDIO attributes. The CH32V407KEU6 does not have it.*/
 #if defined(CH32V407KE)
 #define CH32_HAS_SDIO                       FALSE
@@ -234,11 +250,11 @@
 
 /* USB attributes. There are two high speed controllers, which also operate
    at full speed: USBHS1 on PA11 (D-) and PA12 (D+), present on all the
-   parts, and USBHS2 on PB6 (D-) and PB7 (D+), which the CH32V407RET6 does
-   not have.*/
+   parts, and USBHS2 on PB6 (D-) and PB7 (D+), which the CH32V407RET6 and
+   the CH32V467RET6 do not have.*/
 #define CH32_HAS_USBHS                      TRUE
 #define CH32_USBHS_BASE                     USBHS1_BASE
-#if defined(CH32V407RE)
+#if defined(CH32V407RE) || defined(CH32V467RE)
 #define CH32_HAS_USBHS2                     FALSE
 #else
 #define CH32_HAS_USBHS2                     TRUE

@@ -144,6 +144,20 @@
  *   512 KiB of flash. `ch32_clock_init()` halts with `ramsize` if the image is
  *   linked for RAM that the device has given to the flash. The flash above the
  *   zero wait part, up to 992 KiB, is not in the linker scripts.
+ * - **CH32V467** is the CH32V407 with 4 or 8 MiB of PSRAM in the package. It
+ *   uses the same platform, drivers and linker scripts. Define `CH32V467RE`,
+ *   `CH32V467VE` or `CH32V467WE` as the MCU type. The PSRAM supply takes the
+ *   pad of PD8 on the RET6 and WEU6 and of PE7 on the VET6, do not use these
+ *   pins.
+ *   Set `CH32_PSRAM_ENABLED` to have `ch32_clock_init()` start the PSRAM at
+ *   0x80000000, it halts with `psram` if the memory does not answer. The
+ *   PSRAM is clocked by the system clock without a divider, so the 400 MHz of
+ *   the EVT configuration cannot be used: select 200 MHz with
+ *   `CH32_PLLMULX2_VALUE` 16 and `CH32_HPRE_DIV1`, HCLK stays at 200 MHz.
+ *   Lots marked for 300 MHz need `CH32_PSRAMCLK_MAX` too. Lots with a zero as
+ *   fifth last character of the lot number do not support byte writes or code
+ *   in the PSRAM. The linker scripts place nothing there, give it to
+ *   `chHeapObjectInit()` for example. `testxhal/PSRAM` checks it.
  * - **CH32X035** uses the 48 MHz internal oscillator. `ch32_clock_init()`
  *   raises flash wait states, changes `HPRE` and applies the final wait
  *   states while preserving oscillator calibration.
@@ -434,8 +448,10 @@
  *   two packet sizes for OUT, rounding each allocation up to four bytes.
  *   The demo sets `CH32_USB_USBHS_BUFFERS_SIZE` to 16 bytes.
  * - **V407** uses the same driver on USBHS1, PA11 (D-) and PA12 (D+), as
- *   `USBD1`. USBHS2 is not supported. The PLL reference is the undivided
- *   HSE, which must be 20, 24, 25 or 32 MHz.
+ *   `USBD1`, and on USBHS2, PB6 (D-) and PB7 (D+), as `USBD2`. The
+ *   CH32V407RET6 has no USBHS2. Both can be used together, each one has its
+ *   own buffers and the speed setting applies to both. The PLL reference is
+ *   the undivided HSE, which must be 20, 24, 25 or 32 MHz.
  * - **X035 HID1K** uses USBFS on PC17 (D+) and PC16 (D-). Match
  *   `CH32_USB_USBFS_VDD_5V` to MCU VDD. Use `TRUE` above 4 V as in the
  *   demo. `FALSE` is for 3.3 V and bypasses the regulator, which would
@@ -510,7 +526,7 @@
  * | SIO | SIOD1 to SIOD10 | USARTv1 | - |
  * | SPI | SPID1 to SPID3 | SPIv1 | DMA1 2 to 5, DMA2 1 and 2 |
  * | TRNG | TRNGD1 | RNGv1 | - |
- * | USB | USBD1 on USBHS1 | USBHSv2 | Own buffers |
+ * | USB | USBD1 on USBHS1, USBD2 on USBHS2 | USBHSv2 | Own buffers |
  * | WDG | WDGD1 | IWDGv1 | - |
  *
  * Points to check in an application:

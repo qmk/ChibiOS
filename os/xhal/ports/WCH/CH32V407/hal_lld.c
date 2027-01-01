@@ -390,6 +390,10 @@ void ch32_clock_init(void) {
 #if CH32_NO_INIT == FALSE
   halSftFailOnError(hal_lld_low_speed_clocks_configure(), "lsclkinit");
 #endif
+
+#if CH32_PSRAM_ENABLED == TRUE
+  halSftFailOnError(ch32_psram_start(), "psram");
+#endif
 }
 
 /**
