@@ -398,8 +398,8 @@ void ch32_clock_init(void) {
 
 /**
  * @brief   Starts the 480MHz PLL of the USBHS controllers.
- * @details The PLL is shared: it can clock both the USBHS controllers and
- *          the ADC. It is started for its first user and stopped when the
+ * @details The PLL is shared: it can clock the USBHS controllers, the I2S
+ *          units and the ADC. It is started for its first user and stopped when the
  *          last one calls @p ch32_usbhs_pll_disable(). The UTMI clocks of
  *          both the PHYs are enabled with it.
  * @note    The PLL settings can only be written while the PLL is off, a PLL
@@ -534,6 +534,62 @@ void ch32_eth_pll_disable(void) {
   sts = chSysGetStatusAndLockX();
   RCC->CTLR &= ~RCC_CTLR_ETH_PLLON;
   chSysRestoreStatusX(sts);
+}
+
+/**
+ * @brief   Selects and starts the clock of an I2S unit.
+ * @details The source is the one selected with @p CH32_I2S2SRC and
+ *          @p CH32_I2S3SRC.
+ *
+ * @param[in] unit      I2S unit number, 2 or 3
+ * @return              The operation status.
+ * @retval false        if the clock is running.
+ * @retval true         if the USBHS PLL is required and did not start.
+ *
+ * @special
+ */
+bool ch32_i2s_clock_enable(unsigned unit) {
+  uint32_t mask = (unit == 2U) ? RCC_CFGR2_I2S2SRC : RCC_CFGR2_I2S3SRC;
+  uint32_t src  = (unit == 2U) ? CH32_I2S2SRC : CH32_I2S3SRC;
+  syssts_t sts;
+
+  if (src == CH32_I2SSRC_USBHSPLL) {
+    if (ch32_usbhs_pll_enable()) {
+      return true;
+    }
+    sts = chSysGetStatusAndLockX();
+    RCC->CFGR2 = (RCC->CFGR2 & ~RCC_CFGR2_I2SPLLSRC) | mask;
+    chSysRestoreStatusX(sts);
+  }
+  else {
+    sts = chSysGetStatusAndLockX();
+    RCC->CFGR2 &= ~mask;
+    chSysRestoreStatusX(sts);
+  }
+
+  return false;
+}
+
+/**
+ * @brief   Releases the clock of an I2S unit.
+ * @pre     Called once for each @p ch32_i2s_clock_enable() that succeeded.
+ *
+ * @param[in] unit      I2S unit number, 2 or 3
+ *
+ * @special
+ */
+void ch32_i2s_clock_disable(unsigned unit) {
+  uint32_t mask = (unit == 2U) ? RCC_CFGR2_I2S2SRC : RCC_CFGR2_I2S3SRC;
+  uint32_t src  = (unit == 2U) ? CH32_I2S2SRC : CH32_I2S3SRC;
+
+  if (src == CH32_I2SSRC_USBHSPLL) {
+    syssts_t sts;
+
+    sts = chSysGetStatusAndLockX();
+    RCC->CFGR2 &= ~mask;
+    chSysRestoreStatusX(sts);
+    ch32_usbhs_pll_disable();
+  }
 }
 
 /** @} */

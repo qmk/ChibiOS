@@ -91,6 +91,9 @@
 #define CH32_PLLIN_MIN          5000000U    /**< Minimum PLL input.         */
 #define CH32_PLLOUT_MAX         400000000U  /**< Maximum PLL output.        */
 #define CH32_PLLOUT_MIN         100000000U  /**< Minimum PLL output.        */
+#define CH32_I2SCLK_MAX         200000000U  /**< Maximum I2S unit clock, see
+                                                 the note of
+                                                 @p CH32_I2S2SRC.           */
 /**
  * @brief   Maximum HB frequency.
  * @note    Limit at the default core voltage, which this module does not
@@ -137,6 +140,10 @@
 
 #define CH32_USBHSPLLSRC_HSE    (0U << RCC_CFGR2_USBHSPLLSRC_Pos)
 #define CH32_USBHSPLLSRC_HSI    (1U << RCC_CFGR2_USBHSPLLSRC_Pos)
+
+#define CH32_I2SSRC_SYSCLK      0U                  /**< I2S from SYSCLK.   */
+#define CH32_I2SSRC_USBHSPLL    1U                  /**< I2S from USBHS PLL
+                                                         divided by 4.      */
 
 #define CH32_RTCSEL_NOCLOCK     (0U << RCC_BDCTLR_RTCSEL_Pos)
 #define CH32_RTCSEL_LSE         (1U << RCC_BDCTLR_RTCSEL_Pos)
@@ -274,6 +281,26 @@
  */
 #if !defined(CH32_USBHSPLLSRC) || defined(__DOXYGEN__)
 #define CH32_USBHSPLLSRC                    CH32_USBHSPLLSRC_HSE
+#endif
+
+/**
+ * @brief   I2S2 clock source.
+ * @note    The USBHS PLL is started by the I2S driver when selected here.
+ * @note    SYSCLK can be selected up to @p CH32_I2SCLK_MAX. The limit is not
+ *          in the datasheet, it is below what was measured on a device: with
+ *          a unit clock of 350MHz a slave counts the CK periods twice, with
+ *          400MHz a master also transmits wrong bits.
+ */
+#if !defined(CH32_I2S2SRC) || defined(__DOXYGEN__)
+#define CH32_I2S2SRC                        CH32_I2SSRC_USBHSPLL
+#endif
+
+/**
+ * @brief   I2S3 clock source.
+ * @note    See @p CH32_I2S2SRC.
+ */
+#if !defined(CH32_I2S3SRC) || defined(__DOXYGEN__)
+#define CH32_I2S3SRC                        CH32_I2SSRC_USBHSPLL
 #endif
 
 /**
@@ -576,6 +603,37 @@
 #endif
 
 /**
+ * @brief   I2S clock frequency from the USBHS PLL, zero if not available.
+ */
+#if (CH32_USBHSPLL_AVAILABLE == TRUE) || defined(__DOXYGEN__)
+#define CH32_I2SPLLCLK                      (480000000U / 4U)
+#else
+#define CH32_I2SPLLCLK                      0U
+#endif
+
+/**
+ * @brief   I2S2 clock frequency.
+ */
+#if (CH32_I2S2SRC == CH32_I2SSRC_SYSCLK) || defined(__DOXYGEN__)
+#define CH32_I2S2CLK                        CH32_SYSCLK
+#elif CH32_I2S2SRC == CH32_I2SSRC_USBHSPLL
+#define CH32_I2S2CLK                        CH32_I2SPLLCLK
+#else
+#error "invalid CH32_I2S2SRC value specified"
+#endif
+
+/**
+ * @brief   I2S3 clock frequency.
+ */
+#if (CH32_I2S3SRC == CH32_I2SSRC_SYSCLK) || defined(__DOXYGEN__)
+#define CH32_I2S3CLK                        CH32_SYSCLK
+#elif CH32_I2S3SRC == CH32_I2SSRC_USBHSPLL
+#define CH32_I2S3CLK                        CH32_I2SPLLCLK
+#else
+#error "invalid CH32_I2S3SRC value specified"
+#endif
+
+/**
  * @brief   ETH PLL availability.
  * @note    The PLL multiplies the HSE clock by 20 and the PHY requires an HSE
  *          clock of 25MHz. The error is raised by the driver that needs the
@@ -680,6 +738,8 @@ extern "C" {
   void ch32_usbhs_pll_disable(void);
   bool ch32_eth_pll_enable(void);
   void ch32_eth_pll_disable(void);
+  bool ch32_i2s_clock_enable(unsigned unit);
+  void ch32_i2s_clock_disable(unsigned unit);
 #ifdef __cplusplus
 }
 #endif

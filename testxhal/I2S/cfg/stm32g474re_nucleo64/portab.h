@@ -32,10 +32,17 @@
 #define PORTAB_LINE_BUTTON          LINE_BUTTON
 #define PORTAB_BUTTON_PRESSED       PAL_HIGH
 
+/* MSB justified, master receive.*/
+#define PORTAB_I2SCFGR              ((1U << SPI_I2SCFGR_I2SSTD_Pos) |       \
+                                     (3U << SPI_I2SCFGR_I2SCFG_Pos) |       \
+                                     (1U << SPI_I2SCFGR_I2SMOD_Pos))
+#define PORTAB_I2SPR                0x117U
+
 #ifdef __cplusplus
 extern "C" {
 #endif
   void portab_setup(void);
+  void portab_i2s_setup(void);
 #ifdef __cplusplus
 }
 #endif
