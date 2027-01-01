@@ -115,11 +115,16 @@ static size_t i2s_transfer_size(const I2SConfig *config) {
  * @pre     The unit is not enabled.
  */
 static void i2s_lld_configure(I2SDriver *i2sp, const I2SConfig *config) {
+  uint32_t cfgr = (uint32_t)config->i2scfgr & ~I2S_CFGR_DRIVER_MASK;
+
+  /* Samples of 24 and 32 bits need 32 bits channels, not all the devices
+     do this without the bit.*/
+  if ((cfgr & SPI_I2S_CFGR_DATLEN) != 0U) {
+    cfgr |= SPI_I2S_CFGR_CHLEN;
+  }
 
   i2sp->spi->I2SPR    = (uint16_t)config->i2spr;
-  i2sp->spi->I2S_CFGR = (uint16_t)((config->i2scfgr & ~I2S_CFGR_DRIVER_MASK) |
-                                   i2sp->cfg |
-                                   SPI_I2S_CFGR_I2SMOD);
+  i2sp->spi->I2S_CFGR = (uint16_t)(cfgr | i2sp->cfg | SPI_I2S_CFGR_I2SMOD);
 }
 
 /**
@@ -169,6 +174,12 @@ static const I2SConfig *i2s_validate_config(I2SDriver *i2sp,
   if ((config == NULL) || (config->size == 0U) ||
       (config->size > CH32_DMA_MAX_TRANSFER) ||
       (i2s_transfer_size(config) > CH32_DMA_MAX_TRANSFER)) {
+    return NULL;
+  }
+
+  /* The largest divider, 511, gives twice the bit rate.*/
+  if (((uint32_t)config->i2spr & (SPI_I2SPR_ODD | SPI_I2SPR_I2SDIV)) ==
+      (SPI_I2SPR_ODD | SPI_I2SPR_I2SDIV)) {
     return NULL;
   }
 
