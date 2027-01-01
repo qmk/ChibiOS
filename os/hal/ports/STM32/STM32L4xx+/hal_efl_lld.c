@@ -167,9 +167,25 @@ static inline size_t stm32_flash_get_size(void) {
 static inline bool stm32_flash_dual_bank(EFlashDriver *eflp) {
 
 #if STM32_FLASH_NUMBER_OF_BANKS > 1
-  return ((eflp->flash->OPTR & (FLASH_OPTR_DBANK | FLASH_OPTR_DB1M)) != 0U);
-#endif
+  uint32_t mask;
+
+  /* The dual bank mode is controlled by DBANK in devices with the maximum
+     flash size and by DB1M (DB512K) in devices with half that size, the
+     other bit has no meaning and must be ignored.*/
+  if (stm32_flash_get_size() == (STM32_FLASH_SIZE_MAX *
+                                 STM32_FLASH_SIZE_SCALE)) {
+    mask = FLASH_OPTR_DBANK;
+  }
+  else {
+    mask = FLASH_OPTR_DB1M;
+  }
+
+  return ((eflp->flash->OPTR & mask) != 0U);
+#else
+  (void)eflp;
+
   return false;
+#endif
 }
 
 static inline flash_error_t stm32_flash_check_errors(EFlashDriver *eflp) {

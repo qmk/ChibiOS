@@ -76,6 +76,13 @@
 #define STM32_FLASH_SECTORS_TOTAL_1M        128
 #define STM32_FLASH_SECTORS_TOTAL_2M        256
 
+/* Maximum flash size of the selected device, the other size is half of it.*/
+#if defined(STM32L4P5xx) || defined(STM32L4Q5xx)
+#define STM32_FLASH_SIZE_MAX                STM32_FLASH_SIZE_1M
+#else
+#define STM32_FLASH_SIZE_MAX                STM32_FLASH_SIZE_2M
+#endif
+
 /* Single bank mode bank 1 for 1M device.*/
 #define STM32_FLASH_SECTOR_SIZE_1M          ((STM32_FLASH_SIZE_1M           \
                                               * STM32_FLASH_SIZE_SCALE)     \
