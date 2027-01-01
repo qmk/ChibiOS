@@ -159,6 +159,14 @@ void __i2s_stop_impl(void *ip, driver_state_t prevstate) {
   i2s_lld_stop(self);
   self->events = 0U;
   self->errors = I2S_NO_ERROR;
+
+#if I2S_USE_SYNCHRONIZATION == TRUE
+  /* Informing the waiting thread, if any.*/
+  chSysLock();
+  _i2s_reset_i(self);
+  chSchRescheduleS();
+  chSysUnlock();
+#endif
 }
 
 /**

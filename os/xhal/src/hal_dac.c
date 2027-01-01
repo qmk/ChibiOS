@@ -162,7 +162,13 @@ msg_t __dac_start_impl(void *ip, const void *config) {
 void __dac_stop_impl(void *ip, driver_state_t prevstate) {
   hal_dac_driver_c *self = (hal_dac_driver_c *)ip;
 
-  (void)prevstate;
+  /* An active conversion is stopped, the STOPPING state discards late
+     events and no callback is invoked.*/
+  if (prevstate != HAL_DRV_STATE_READY) {
+    chSysLock();
+    dac_lld_stop_conversion(self);
+    chSysUnlock();
+  }
 
   dac_lld_stop(self);
   self->samples = NULL;
@@ -170,6 +176,14 @@ void __dac_stop_impl(void *ip, driver_state_t prevstate) {
   self->grpp    = NULL;
   self->events  = 0U;
   self->errors  = 0U;
+
+#if DAC_USE_SYNCHRONIZATION == TRUE
+  /* Informing the waiting thread, if any.*/
+  chSysLock();
+  _dac_reset_i(self);
+  chSchRescheduleS();
+  chSysUnlock();
+#endif
 }
 
 /**
