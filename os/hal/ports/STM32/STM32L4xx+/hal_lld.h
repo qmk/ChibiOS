@@ -1242,6 +1242,11 @@
 #error "HSI16 not enabled, required by STM32_SAI2SEL"
 #endif
 
+#if (STM32_SDMMCSEL == STM32_SDMMCSEL_PLLSAI3CLK) &&                        \
+    (STM32_PLLSRC == STM32_PLLSRC_HSI16)
+#error "HSI16 not enabled, required by STM32_SDMMCSEL"
+#endif
+
 #if (STM32_USART1SEL == STM32_USART1SEL_HSI16)
 #error "HSI16 not enabled, required by STM32_USART1SEL"
 #endif
@@ -1331,6 +1336,11 @@
     #error "HSE not enabled, required by STM32_SAI2SEL"
   #endif
 
+  #if (STM32_SDMMCSEL == STM32_SDMMCSEL_PLLSAI3CLK) &&                      \
+      (STM32_PLLSRC == STM32_PLLSRC_HSE)
+    #error "HSE not enabled, required by STM32_SDMMCSEL"
+  #endif
+
   #if STM32_RTCSEL == STM32_RTCSEL_HSEDIV
     #error "HSE not enabled, required by STM32_RTCSEL"
   #endif
@@ -1415,6 +1425,7 @@
     (STM32_MCOSEL == STM32_MCOSEL_PLLRCLK) ||                               \
     (STM32_SAI1SEL == STM32_SAI1SEL_PLL) ||                                 \
     (STM32_SAI2SEL == STM32_SAI2SEL_PLL) ||                                 \
+    (STM32_SDMMCSEL == STM32_SDMMCSEL_PLLSAI3CLK) ||                        \
     defined(__DOXYGEN__)
 /**
  * @brief   PLL activation flag.
@@ -1430,6 +1441,7 @@
  */
 #if (STM32_SAI1SEL == STM32_SAI1SEL_PLL) ||                                 \
     (STM32_SAI2SEL == STM32_SAI2SEL_PLL) ||                                 \
+    (STM32_SDMMCSEL == STM32_SDMMCSEL_PLLSAI3CLK) ||                        \
     defined(__DOXYGEN__)
 #define STM32_PLLPEN                (1 << 16)
 
