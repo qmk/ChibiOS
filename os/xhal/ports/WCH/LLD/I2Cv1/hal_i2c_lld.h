@@ -100,6 +100,7 @@
  * @brief   I2C DMA error hook.
  * @note    The default action for DMA errors is a system halt because DMA
  *          error can only happen because programming errors.
+ * @note    If the hook returns the transfer ends with @p I2C_OVERRUN.
  */
 #if !defined(CH32_I2C_DMA_ERROR_HOOK) || defined(__DOXYGEN__)
 #define CH32_I2C_DMA_ERROR_HOOK(i2cp)       chSysHalt("DMA failure")
