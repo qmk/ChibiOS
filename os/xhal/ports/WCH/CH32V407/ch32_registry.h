@@ -224,11 +224,11 @@
 
 /* USB attributes. There are two high speed controllers, which also operate
    at full speed: USBHS1 on PA11 (D-) and PA12 (D+), present on all the
-   parts, and USBHS2 on PB6 (D-) and PB7 (D+), which the CH32V407RET6 does
-   not have.*/
+   parts, and USBHS2 on PB6 (D-) and PB7 (D+), which the CH32V407RET6 and
+   the CH32V467RET6 do not have.*/
 #define CH32_HAS_USBHS                      TRUE
 #define CH32_USBHS_BASE                     USBHS1_BASE
-#if defined(CH32V407RE)
+#if defined(CH32V407RE) || defined(CH32V467RE)
 #define CH32_HAS_USBHS2                     FALSE
 #else
 #define CH32_HAS_USBHS2                     TRUE

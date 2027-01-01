@@ -25,6 +25,7 @@
  *          .
  *          One of the following macros must also be defined:
  *          - CH32V407KE, CH32V407RE, CH32V407VE, CH32V407WE.
+ *          - CH32V467RE, CH32V467VE, CH32V467WE, with a PSRAM added.
  *          .
  *
  * @addtogroup HAL
@@ -57,8 +58,17 @@
 #elif defined(CH32V407WE)
 #define PLATFORM_NAME           "CH32V407WE"
 
+#elif defined(CH32V467RE)
+#define PLATFORM_NAME           "CH32V467RE"
+
+#elif defined(CH32V467VE)
+#define PLATFORM_NAME           "CH32V467VE"
+
+#elif defined(CH32V467WE)
+#define PLATFORM_NAME           "CH32V467WE"
+
 #else
-#error "CH32V407 device not specified"
+#error "CH32V407 or CH32V467 device not specified"
 #endif
 /** @} */
 

@@ -39,9 +39,12 @@
 #define CH32_HSECLK                 25000000U
 
 /*
- * MCU type, as defined in the hal_lld.h file.
+ * MCU type, as defined in the hal_lld.h file. The makefile can select a
+ * CH32V467 instead, for boards with the same crystal and console.
  */
+#if !defined(CH32V467RE) && !defined(CH32V467VE) && !defined(CH32V467WE)
 #define CH32V407VE
+#endif
 
 /*
  * IO pins assignments.

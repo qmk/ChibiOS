@@ -22,8 +22,9 @@
  * back in bit 8 of FLASH_OBR. With the bit at one the device has 576k of zero
  * wait flash and 136k of RAM, see CH32V407xE_RAM136k.ld.
  * The flash above 512k, up to 992k, has wait states and is not used here.
- * For the CH32V407RET6, the CH32V407VET6 and the CH32V407WEU6. Not for the
- * CH32V407KEU6, which has 480k of flash in total, see CH32V407KE.ld.
+ * For the CH32V407 and CH32V467 in the RET6, VET6 and WEU6 variants, the
+ * PSRAM of the CH32V467 is not used here. Not for the CH32V407KEU6, which
+ * has 480k of flash in total, see CH32V407KE.ld.
  */
 
 MEMORY

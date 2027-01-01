@@ -144,6 +144,11 @@
  *   512 KiB of flash. `ch32_clock_init()` halts with `ramsize` if the image is
  *   linked for RAM that the device has given to the flash. The flash above the
  *   zero wait part, up to 992 KiB, is not in the linker scripts.
+ * - **CH32V467** is the CH32V407 with 4 or 8 MiB of PSRAM in the package. It
+ *   uses the same platform, drivers and linker scripts. Define `CH32V467RE`,
+ *   `CH32V467VE` or `CH32V467WE` as the MCU type. The PSRAM supply takes the
+ *   pad of PD8 on the RET6 and WEU6 and of PE7 on the VET6, do not use these
+ *   pins. The PSRAM is not started.
  * - **CH32X035** uses the 48 MHz internal oscillator. `ch32_clock_init()`
  *   raises flash wait states, changes `HPRE` and applies the final wait
  *   states while preserving oscillator calibration.
