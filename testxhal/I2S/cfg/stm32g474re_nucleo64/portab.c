@@ -26,6 +26,14 @@
 #include "portab.h"
 
 void portab_setup(void) {
+
+}
+
+void portab_i2s_setup(void) {
+
+  palSetPadMode(GPIOB, 12U, PAL_MODE_ALTERNATE(5));
+  palSetPadMode(GPIOB, 13U, PAL_MODE_ALTERNATE(5));
+  palSetPadMode(GPIOC, 3U, PAL_MODE_ALTERNATE(5));
 }
 
 /** @} */

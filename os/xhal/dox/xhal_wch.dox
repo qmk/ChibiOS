@@ -144,6 +144,20 @@
  *   512 KiB of flash. `ch32_clock_init()` halts with `ramsize` if the image is
  *   linked for RAM that the device has given to the flash. The flash above the
  *   zero wait part, up to 992 KiB, is not in the linker scripts.
+ * - **CH32V467** is the CH32V407 with 4 or 8 MiB of PSRAM in the package. It
+ *   uses the same platform, drivers and linker scripts. Define `CH32V467RE`,
+ *   `CH32V467VE` or `CH32V467WE` as the MCU type. The PSRAM supply takes the
+ *   pad of PD8 on the RET6 and WEU6 and of PE7 on the VET6, do not use these
+ *   pins.
+ *   Set `CH32_PSRAM_ENABLED` to have `ch32_clock_init()` start the PSRAM at
+ *   0x80000000, it halts with `psram` if the memory does not answer. The
+ *   PSRAM is clocked by the system clock without a divider, so the 400 MHz of
+ *   the EVT configuration cannot be used: select 200 MHz with
+ *   `CH32_PLLMULX2_VALUE` 16 and `CH32_HPRE_DIV1`, HCLK stays at 200 MHz.
+ *   Lots marked for 300 MHz need `CH32_PSRAMCLK_MAX` too. Lots with a zero as
+ *   fifth last character of the lot number do not support byte writes or code
+ *   in the PSRAM. The linker scripts place nothing there, give it to
+ *   `chHeapObjectInit()` for example. `testxhal/PSRAM` checks it.
  * - **CH32X035** uses the 48 MHz internal oscillator. `ch32_clock_init()`
  *   raises flash wait states, changes `HPRE` and applies the final wait
  *   states while preserving oscillator calibration.
@@ -487,8 +501,10 @@
  * | ----- | ------- | ---------------- | --- |
  * | ADC | ADCD1, ADCD2 | ADCv1 | DMA1 channels 12 and 13 |
  * | CAN | CAND1 | CANv1 | - |
+ * | DAC | DACD1, DACD2 on the channels of DAC1 | DACv1 | DMA2 channels 3 and 4 |
  * | ETH | ETHD1 | ETHv1 | Own descriptors |
  * | GPT | GPTD1 to GPTD8 on TIM1 to TIM8 | TIMv1 | - |
+ * | I2S | I2SD2, I2SD3 | SPIv1 | As the SPI |
  * | ICU | ICUD1 to ICUD5, ICUD8 on TIM1 to TIM5, TIM8 | TIMv1 | - |
  * | PAL | Ports A to E, EXTI lines | GPIOv1 | - |
  * | PWM | PWMD1 to PWMD5, PWMD8 on TIM1 to TIM5, TIM8 | TIMv1 | - |
@@ -503,6 +519,10 @@
  * - **ADC** takes its clock from PCLK2, `CH32_ADC_ADCPRE` selects the divider.
  *   The temperature sensor and the internal reference are on ADC1 only. The
  *   dual modes and the injected groups are not supported.
+ * - **I2S** receives or transmits, not both at the same time. The clock comes from
+ *   the USBHS PLL divided by 4 or, with CH32_I2S2SRC and CH32_I2S3SRC, from a
+ *   SYSCLK of up to 200MHz: at 400MHz the units do not work reliably. A slave
+ *   starts at a frame boundary. An I2S unit cannot be used by the SPI driver.
  * - **ETH** uses the internal PHY and needs a 25 MHz HSE. The buffers and
  *   the descriptors are in RAM and are sized by the `CH32_ETH_xxx` settings.
  *   `ethCH32GetFactoryAddressX()` returns the address programmed by WCH.
