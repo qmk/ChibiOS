@@ -487,6 +487,7 @@
  * | CAN | CAND1 | CANv1 | - |
  * | ETH | ETHD1 | ETHv1 | Own descriptors |
  * | GPT | GPTD1 to GPTD8 on TIM1 to TIM8 | TIMv1 | - |
+ * | I2C | I2CD1 | I2Cv1 | DMA1 channels 6 and 7 |
  * | ICU | ICUD1 to ICUD5, ICUD8 on TIM1 to TIM5, TIM8 | TIMv1 | - |
  * | PAL | Ports A to E, EXTI lines | GPIOv1 | - |
  * | PWM | PWMD1 to PWMD5, PWMD8 on TIM1 to TIM5, TIM8 | TIMv1 | - |
@@ -504,6 +505,11 @@
  * - **ETH** uses the internal PHY and needs a 25 MHz HSE. The buffers and
  *   the descriptors are in RAM and are sized by the `CH32_ETH_xxx` settings.
  *   `ethCH32GetFactoryAddressX()` returns the address programmed by WCH.
+ * - **I2C** is a master, up to 400 kHz. The pins are open drain alternate
+ *   outputs and need external pull-up resistors. The end of a transfer is
+ *   signaled when its STOP is requested. A transfer started right after that
+ *   can return `HAL_RET_HW_BUSY`, try it again. After a timeout stop the driver
+ *   and start it again.
  * - **SPI master** divides PCLK in another way when `SPI_HSCR_HSRXEN` is set
  *   in the `hscr` field: the codes of the `BR` field give 2, 3, 4 and so on up
  *   to 9, not the powers of two of the `SPI_CTLR1_BR_DIV_xxx` names. Without
