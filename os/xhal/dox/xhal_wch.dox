@@ -488,6 +488,7 @@
  * | DAC | DACD1, DACD2 on the channels of DAC1 | DACv1 | DMA2 channels 3 and 4 |
  * | ETH | ETHD1 | ETHv1 | Own descriptors |
  * | GPT | GPTD1 to GPTD8 on TIM1 to TIM8 | TIMv1 | - |
+ * | I2S | I2SD2, I2SD3 | SPIv1 | As the SPI |
  * | ICU | ICUD1 to ICUD5, ICUD8 on TIM1 to TIM5, TIM8 | TIMv1 | - |
  * | PAL | Ports A to E, EXTI lines | GPIOv1 | - |
  * | PWM | PWMD1 to PWMD5, PWMD8 on TIM1 to TIM5, TIM8 | TIMv1 | - |
@@ -502,6 +503,10 @@
  * - **ADC** takes its clock from PCLK2, `CH32_ADC_ADCPRE` selects the divider.
  *   The temperature sensor and the internal reference are on ADC1 only. The
  *   dual modes and the injected groups are not supported.
+ * - **I2S** receives or transmits, not both at the same time. The clock comes from
+ *   the USBHS PLL divided by 4 or, with CH32_I2S2SRC and CH32_I2S3SRC, from a
+ *   SYSCLK of up to 200MHz: at 400MHz the units do not work reliably. A slave
+ *   starts at a frame boundary. An I2S unit cannot be used by the SPI driver.
  * - **ETH** uses the internal PHY and needs a 25 MHz HSE. The buffers and
  *   the descriptors are in RAM and are sized by the `CH32_ETH_xxx` settings.
  *   `ethCH32GetFactoryAddressX()` returns the address programmed by WCH.
