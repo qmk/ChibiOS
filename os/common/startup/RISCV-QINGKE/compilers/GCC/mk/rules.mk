@@ -150,9 +150,11 @@ LDFLAGS   = $(MCFLAGS) $(OPT) -nostartfiles -nostdlib $(LLIBDIR) -Wl,-Map=$(BUIL
 # instructions in some configuration. It covers the code that the compiler
 # options do not reach: libraries, inline assembly, prebuilt objects. The image
 # is deleted when the check fails, and so are the files made from an earlier one.
+# The zeros between aligned functions are not instructions.
 ifeq ($(USE_NO_COMPRESSED_CHECK),yes)
   CHECKELF = $(OD) -d $@ > $@.chk && grep -q '^ *[0-9a-f]*:' $@.chk && \
-             ! grep -m 5 -E '^ *[0-9a-f]+:[[:space:]]+[0-9a-f]{4}[[:space:]]' $@.chk || \
+             ! grep -E '^ *[0-9a-f]+:[[:space:]]+[0-9a-f]{4}[[:space:]]' $@.chk | \
+               grep -m 5 -v -E ':[[:space:]]+0000[[:space:]]' || \
              { echo "Error: compressed instructions in $@"; rm -f $@ $@.chk $(OUTFILES); exit 1; }; \
              rm -f $@.chk
 else
@@ -252,8 +254,9 @@ endif
 # Options of the last build. The file is written only when they change, then
 # everything is built again: objects built with different options must not be
 # mixed, the branch predictor of the CH32H417 V5F is a case where the result
-# would link and fail at run time.
-OPTSFILE := $(BUILDDIR)/$(PROJECT).opts
+# would link and fail at run time. There is one file for each build directory:
+# projects built in the same one share the objects too.
+OPTSFILE := $(BUILDDIR)/build.opts
 OPTSTEXT  = $(CC) $(CFLAGS) $(CPPC) $(CPPFLAGS) $(AS) $(ASFLAGS) $(ASXFLAGS) \
             $(TOPT) $(IINCDIR) $(LD) $(LDFLAGS) $(LIBS) $(USE_NO_COMPRESSED_CHECK)
 
