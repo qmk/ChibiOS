@@ -36,7 +36,8 @@ ifneq ($(USE_LTO),no)
   endif
 endif
 
-# The supported RISC-V QingKe cores do not have an FPU
+# The port does not use the FPU of the QingKe cores that have one: their
+# floating point registers are not saved.
 DDEFS  += -DRISCV_USE_FPU=FALSE
 DADEFS += -DRISCV_USE_FPU=FALSE
 
@@ -145,6 +146,20 @@ else
 endif
 LDFLAGS   = $(MCFLAGS) $(OPT) -nostartfiles -nostdlib $(LLIBDIR) -Wl,-Map=$(BUILDDIR)/$(PROJECT).map,--cref,--no-warn-mismatch,--library-path=$(STARTUPLD)$(LDOPT),--script=$(LDSCRIPT) -lc -lgcc
 
+# Check of the linked image, for the devices that cannot run compressed
+# instructions in some configuration. It covers the code that the compiler
+# options do not reach: libraries, inline assembly, prebuilt objects. The image
+# is deleted when the check fails, and so are the files made from an earlier one.
+# The zeros between aligned functions are not instructions.
+ifeq ($(USE_NO_COMPRESSED_CHECK),yes)
+  CHECKELF = $(OD) -d $@ > $@.chk && grep -q '^ *[0-9a-f]*:' $@.chk && \
+             ! grep -m 5 -E '^ *[0-9a-f]+:[[:space:]]+([1-9a-f][0-9a-f]{3}|0[1-9a-f][0-9a-f]{2}|00[1-9a-f][0-9a-f]|000[1-9a-f])[[:space:]]' $@.chk || \
+             { echo "Error: compressed instructions in $@"; rm -f $@ $@.chk $(OUTFILES); exit 1; }; \
+             rm -f $@.chk
+else
+  CHECKELF = :
+endif
+
 # Generate dependency information
 ASFLAGS  += -MD -MP -MF $(DEPDIR)/$(@F).d
 ASXFLAGS += -MD -MP -MF $(DEPDIR)/$(@F).d
@@ -235,6 +250,23 @@ else
 	@$(CC) -c $(ASXFLAGS) $(TOPT) -I. $(IINCDIR) $< -o $@
 endif
 
+# Options of the last build. The file is written only when they change, then
+# everything is built again: objects built with different options must not be
+# mixed, the branch predictor of the CH32H417 V5F is a case where the result
+# would link and fail at run time. There is one file for each build directory:
+# projects built in the same one share the objects too.
+OPTSFILE := $(BUILDDIR)/build.opts
+OPTSTEXT  = $(CC) $(CFLAGS) $(CPPC) $(CPPFLAGS) $(AS) $(ASFLAGS) $(ASXFLAGS) \
+            $(TOPT) $(IINCDIR) $(LD) $(LDFLAGS) $(LIBS) $(USE_NO_COMPRESSED_CHECK)
+
+$(OPTSFILE): FORCE | $(BUILDDIR)
+	@printf '%s\n' '$(subst ','\'',$(OPTSTEXT))' > $@.new
+	@if cmp -s $@.new $@; then rm -f $@.new; else mv -f $@.new $@; fi
+
+FORCE:
+
+$(OBJS) $(BUILDDIR)/$(PROJECT).elf: $(OPTSFILE)
+
 $(BUILDDIR)/$(PROJECT).elf: $(OBJS) $(LDSCRIPT) $(wildcard $(dir $(LDSCRIPT))*.ld)
 ifeq ($(USE_VERBOSE_COMPILE),yes)
 	@echo
@@ -243,6 +275,7 @@ else
 	@echo Linking $@
 	@$(LD) $(OBJS) $(LDFLAGS) $(LIBS) -o $@
 endif
+	@$(CHECKELF)
 
 %.hex: %.elf
 ifeq ($(USE_VERBOSE_COMPILE),yes)

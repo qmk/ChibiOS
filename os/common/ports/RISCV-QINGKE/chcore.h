@@ -19,9 +19,9 @@
 /**
  * @file    RISCV-QINGKE/chcore.h
  * @brief   RISC-V QingKe port macros and structures.
- * @details Port for the WCH QingKe V3B, V3C, V3V, V4A and V4C cores and
- *          their PFIC interrupt controller. The core parameters come from the
- *          @p rvparams.h of the device.
+ * @details Port for the WCH QingKe V3B, V3C, V3F, V3V, V4A, V4C and V5F cores
+ *          and their PFIC interrupt controller. The core parameters come from
+ *          the @p rvparams.h of the device.
  *          The port has two modes, see @p RISCV_QINGKE_SIMPLIFIED_PRIORITY.
  *          In the compact mode hardware stacking and interrupts nesting are
  *          off and the kernel lock is the @p MIE bit of @p mstatus. In the
