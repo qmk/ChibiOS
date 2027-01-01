@@ -31,6 +31,11 @@
 #define RCC_PLLSAI2CFGR_PLLSAI2M_Pos    RCC_PLLCFGR_PLLM_Pos
 #endif
 
+/* Required for compatibility with those devices with a common clock source.*/
+#if !defined(RCC_PLLSAI2CFGR_PLLSAI2SRC_Pos)
+#define STM32_PLLSAI2SRC                0U
+#endif
+
 /*===========================================================================*/
 /* Derived constants and error checks.                                       */
 /*===========================================================================*/
@@ -350,7 +355,7 @@ __STATIC_INLINE void pllsai2_init(void) {
                      STM32_PLLSAI2REN  | STM32_PLLSAI2Q   |
                      STM32_PLLSAI2QEN  | STM32_PLLSAI2P   |
                      STM32_PLLSAI2PEN  | STM32_PLLSAI2N   |
-                     STM32_PLLSAI2M;
+                     STM32_PLLSAI2M    | STM32_PLLSAI2SRC;
   RCC->CR |= RCC_CR_PLLSAI2ON;
 
   /* Waiting for PLL lock.*/
@@ -364,7 +369,7 @@ __STATIC_INLINE void pllsai2_deinit(void) {
 #if STM32_RCC_HAS_PLLSAI2
 #if STM32_ACTIVATE_PLLSAI2
   /* PLLSAI2 de-activation.*/
-  RCC->PLLSAI2CFGR &= ~RCC_CR_PLLSAI2ON;
+  RCC->CR &= ~RCC_CR_PLLSAI2ON;
 #endif
 #endif
 }
