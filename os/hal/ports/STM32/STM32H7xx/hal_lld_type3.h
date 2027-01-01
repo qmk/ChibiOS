@@ -1177,9 +1177,9 @@
 #endif
 
 /**
- * @brief   LPTIM345SEL clock source.
+ * @brief   LPTIM3SEL clock source.
  */
-#if !defined(STM32_LPTIM345SEL) || defined(__DOXYGEN__)
+#if !defined(STM32_LPTIM3SEL) || defined(__DOXYGEN__)
 #define STM32_LPTIM3SEL                     STM32_LPTIM3SEL_PCLK4
 #endif
 
@@ -2455,7 +2455,7 @@
 #define STM32_LPTIM4CLK             STM32_PER_CK
 #define STM32_LPTIM5CLK             STM32_PER_CK
 #else
-#error "invalid source selected for STM32_LPTIM345SEL clock"
+#error "invalid source selected for STM32_LPTIM3SEL clock"
 #endif
 
 #if (STM32_USART16910SEL == STM32_USART16910SEL_PCLK2) || defined(__DOXYGEN__)
