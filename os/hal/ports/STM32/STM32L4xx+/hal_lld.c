@@ -894,6 +894,11 @@ void stm32_clock_init(void) {
 
   /* PLLs activation, if required.*/
   pll_init();
+#if !STM32_ACTIVATE_PLL && (STM32_ACTIVATE_PLLSAI1 || STM32_ACTIVATE_PLLSAI2)
+  /* The clock source is shared by all PLLs, it is required also when the
+     main PLL is not activated.*/
+  RCC->PLLCFGR = STM32_PLLSRC;
+#endif
   pllsai1_init();
   pllsai2_init();
 

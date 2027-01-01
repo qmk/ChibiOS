@@ -27,8 +27,8 @@
 /*===========================================================================*/
 
 /* Required for compatibility with those devices with a common M divider.*/
-#if !defined(RCC_PLLSAI1CFGR_PLLSAI2M_Pos)
-#define RCC_PLLSAI1CFGR_PLLSAI2M_Pos    RCC_PLLCFGR_PLLM_Pos
+#if !defined(RCC_PLLSAI2CFGR_PLLSAI2M_Pos)
+#define RCC_PLLSAI2CFGR_PLLSAI2M_Pos    RCC_PLLCFGR_PLLM_Pos
 #endif
 
 /*===========================================================================*/
@@ -129,8 +129,8 @@
 #error "STM32_PLLSAI2REN not defined in hal_lld.h"
 #endif
 
-#if STM32_ACTIVATE_PLLSAI1 && (STM32_PLLSAI1CLKIN == 0)
-#error "PLLSAI1 activation required but no PLL clock selected"
+#if STM32_ACTIVATE_PLLSAI2 && (STM32_PLLSAI2CLKIN == 0)
+#error "PLLSAI2 activation required but no PLL clock selected"
 #endif
 
 #if (STM32_PLLSAI2CLKIN != 0) &&                                            \

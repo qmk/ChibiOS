@@ -960,6 +960,17 @@
 #error "HSI16 not enabled, required by STM32_SAI2SEL"
 #endif
 
+#if (STM32_CLK48SEL == STM32_CLK48SEL_PLLSAI1) &&                           \
+    (STM32_PLLSRC == STM32_PLLSRC_HSI16)
+#error "HSI16 not enabled, required by STM32_CLK48SEL"
+#endif
+
+#if ((STM32_ADCSEL == STM32_ADCSEL_PLLSAI1) ||                              \
+     (STM32_ADCSEL == STM32_ADCSEL_PLLSAI2)) &&                             \
+    (STM32_PLLSRC == STM32_PLLSRC_HSI16)
+#error "HSI16 not enabled, required by STM32_ADCSEL"
+#endif
+
 #if (STM32_USART1SEL == STM32_USART1SEL_HSI16)
 #error "HSI16 not enabled, required by STM32_USART1SEL"
 #endif
@@ -1057,6 +1068,17 @@
        (STM32_SAI2SEL == STM32_SAI2SEL_PLLSAI2)) &&                         \
       (STM32_PLLSRC == STM32_PLLSRC_HSE)
     #error "HSE not enabled, required by STM32_SAI2SEL"
+  #endif
+
+  #if (STM32_CLK48SEL == STM32_CLK48SEL_PLLSAI1) &&                         \
+      (STM32_PLLSRC == STM32_PLLSRC_HSE)
+    #error "HSE not enabled, required by STM32_CLK48SEL"
+  #endif
+
+  #if ((STM32_ADCSEL == STM32_ADCSEL_PLLSAI1) ||                            \
+       (STM32_ADCSEL == STM32_ADCSEL_PLLSAI2)) &&                           \
+      (STM32_PLLSRC == STM32_PLLSRC_HSE)
+    #error "HSE not enabled, required by STM32_ADCSEL"
   #endif
 
   #if STM32_RTCSEL == STM32_RTCSEL_HSEDIV
