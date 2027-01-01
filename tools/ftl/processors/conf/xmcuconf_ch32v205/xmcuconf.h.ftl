@@ -82,6 +82,8 @@
 #define CH32_IRQ_USART6_PRIORITY            ${doc.CH32_IRQ_USART6_PRIORITY!"3"}
 #define CH32_IRQ_USART7_PRIORITY            ${doc.CH32_IRQ_USART7_PRIORITY!"3"}
 #define CH32_IRQ_USART8_PRIORITY            ${doc.CH32_IRQ_USART8_PRIORITY!"3"}
+#define CH32_IRQ_I2C1_PRIORITY              ${doc.CH32_IRQ_I2C1_PRIORITY!"3"}
+#define CH32_IRQ_I2C2_PRIORITY              ${doc.CH32_IRQ_I2C2_PRIORITY!"3"}
 #define CH32_IRQ_SPI1_PRIORITY              ${doc.CH32_IRQ_SPI1_PRIORITY!"3"}
 #define CH32_IRQ_SPI2_PRIORITY              ${doc.CH32_IRQ_SPI2_PRIORITY!"3"}
 #define CH32_IRQ_USBHS_PRIORITY             ${doc.CH32_IRQ_USBHS_PRIORITY!"2"}
@@ -106,6 +108,14 @@
 #define CH32_GPT_USE_TIM2                   ${doc.CH32_GPT_USE_TIM2!"FALSE"}
 #define CH32_GPT_USE_TIM3                   ${doc.CH32_GPT_USE_TIM3!"FALSE"}
 #define CH32_GPT_USE_TIM4                   ${doc.CH32_GPT_USE_TIM4!"FALSE"}
+
+/*
+ * I2C driver system settings.
+ */
+#define CH32_I2C_USE_I2C1                   ${doc.CH32_I2C_USE_I2C1!"FALSE"}
+#define CH32_I2C_USE_I2C2                   ${doc.CH32_I2C_USE_I2C2!"FALSE"}
+#define CH32_I2C_I2C1_DMA_PRIORITY          ${doc.CH32_I2C_I2C1_DMA_PRIORITY!"1"}
+#define CH32_I2C_I2C2_DMA_PRIORITY          ${doc.CH32_I2C_I2C2_DMA_PRIORITY!"1"}
 
 /*
  * ICU driver system settings.

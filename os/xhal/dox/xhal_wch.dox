@@ -328,6 +328,20 @@
  *   `CH32_IRQ_SPI2_PRIORITY` in `xmcuconf.h`, the driver defaults do not fit.
  *   WCH requires CPOL=1, SPI mode 2 or 3, on both devices for a slave that
  *   transmits, a slave that only receives can use any mode.
+ * - **I2Cv1** is a master, up to 400 kHz, on the V205 as `I2CD1` and `I2CD2`,
+ *   on the V407 and the X035 as `I2CD1`. I2C1 takes the DMA1 channels 6 and 7,
+ *   I2C2 the channels 4 and 5, which are those of SPI2. The lines need external
+ *   pull-up resistors. The pads are open drain alternate outputs, on the V205
+ *   with AF7. The X035 has no open drain pads, there the pads are push-pull
+ *   alternate outputs as in the WCH examples, PA10 for SCL and PA11 for SDA
+ *   without a remap. The V205 has the interrupt priorities 0 to 3 only, set
+ *   `CH32_IRQ_I2C1_PRIORITY` and `CH32_IRQ_I2C2_PRIORITY` in `xmcuconf.h`.
+ *   The end of a transfer is signaled when its STOP is requested. A transfer
+ *   started right after that can return `HAL_RET_HW_BUSY`, try it again. After
+ *   a timeout stop the driver and start it again. A slave that was interrupted
+ *   in a read can hold SDA low, then every transfer returns `HAL_RET_HW_BUSY`.
+ *   Stop the driver, make SCL an output and clock it up to nine times until SDA
+ *   is high, then set the pads back and start the driver.
  * - **UARTv1 on CH5xx** has an eight-byte FIFO with a four-byte receive
  *   trigger. `MCR` gates interrupt output. Reading `LSR` consumes error
  *   flags, so the driver saves them even when checking TX. `THRE` signals
@@ -511,11 +525,8 @@
  * - **ETH** uses the internal PHY and needs a 25 MHz HSE. The buffers and
  *   the descriptors are in RAM and are sized by the `CH32_ETH_xxx` settings.
  *   `ethCH32GetFactoryAddressX()` returns the address programmed by WCH.
- * - **I2C** is a master, up to 400 kHz. The pins are open drain alternate
- *   outputs and need external pull-up resistors. The end of a transfer is
- *   signaled when its STOP is requested. A transfer started right after that
- *   can return `HAL_RET_HW_BUSY`, try it again. After a timeout stop the driver
- *   and start it again.
+ * - **I2C** uses PB6 for SCL and PB7 for SDA, with `AFIO_PCFR1_I2C_RM` set
+ *   PB8 and PB9. See the notes on I2Cv1 above.
  * - **SPI master** divides PCLK in another way when `SPI_HSCR_HSRXEN` is set
  *   in the `hscr` field: the codes of the `BR` field give 2, 3, 4 and so on up
  *   to 9, not the powers of two of the `SPI_CTLR1_BR_DIV_xxx` names. Without

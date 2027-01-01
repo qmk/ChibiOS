@@ -130,6 +130,22 @@
 
 #define CH32_HAS_SPI3                       FALSE
 
+/* I2C attributes, both units are on the PB1 bus. I2C2 has the DMA channels
+   of SPI2.*/
+#define CH32_I2C_HAS_RTR                    TRUE
+#define CH32_I2C_HAS_SMBUS                  TRUE
+#define CH32_HAS_I2C1                       TRUE
+#define CH32_I2C1_BASE                      I2C1_BASE
+#define CH32_I2C1_CLOCK                     CH32_PCLK1
+#define CH32_I2C1_RX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 7)
+#define CH32_I2C1_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 6)
+
+#define CH32_HAS_I2C2                       TRUE
+#define CH32_I2C2_BASE                      I2C2_BASE
+#define CH32_I2C2_CLOCK                     CH32_PCLK1
+#define CH32_I2C2_RX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 5)
+#define CH32_I2C2_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 4)
+
 /* CAN attributes. The limits of the time segment 2 and of the jump width are
    those of the register fields.*/
 #define CH32_HAS_CAN1                       TRUE

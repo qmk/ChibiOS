@@ -99,6 +99,18 @@
 #define CH32_HAS_SPI2                       FALSE
 #define CH32_HAS_SPI3                       FALSE
 
+/* I2C attributes. There is one unit, without the rise time register and
+   without the SMBus mode.*/
+#define CH32_I2C_HAS_RTR                    FALSE
+#define CH32_I2C_HAS_SMBUS                  FALSE
+#define CH32_HAS_I2C1                       TRUE
+#define CH32_I2C1_BASE                      I2C1_BASE
+#define CH32_I2C1_CLOCK                     CH32_HCLK
+#define CH32_I2C1_RX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 7)
+#define CH32_I2C1_TX_DMA_STREAM             CH32_DMA_STREAM_ID(1, 6)
+
+#define CH32_HAS_I2C2                       FALSE
+
 /* USB attributes. The full speed controller, device mode, on PC16 (D-)
    and PC17 (D+), reference manual chapter 18. WCH_USBFS_CH5 selects the
    CH5 variant of the USBFSv2 driver.*/
