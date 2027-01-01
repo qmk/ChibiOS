@@ -147,8 +147,8 @@
 #define STM32_SPDIFSEL                      STM32_SPDIFSEL_PLL1_Q_CK
 #define STM32_SPI45SEL                      STM32_SPI45SEL_PCLK2
 #define STM32_SPI123SEL                     STM32_SPI123SEL_PLL1_Q_CK
-#define STM32_SAI2BSEL                      STM32_SAI1SEL_PLL1_Q_CK
-#define STM32_SAI2ASEL                      STM32_SAI1SEL_PLL1_Q_CK
+#define STM32_SAI2BSEL                      STM32_SAI2BSEL_PLL1_Q_CK
+#define STM32_SAI2ASEL                      STM32_SAI2ASEL_PLL1_Q_CK
 #define STM32_SAI1SEL                       STM32_SAI1SEL_PLL1_Q_CK
 #define STM32_LPTIM1SEL                     STM32_LPTIM1SEL_PCLK1
 #define STM32_CECSEL                        STM32_CECSEL_LSE_CK
@@ -158,7 +158,7 @@
 #define STM32_USART16910SEL                 STM32_USART16910SEL_PCLK2
 #define STM32_USART234578SEL                STM32_USART234578SEL_PCLK1
 #define STM32_SPI6SEL                       STM32_SPI6SEL_PCLK4
-#define STM32_DFSDM2SEL                     STM32_DFSDM1SEL_PCLK2
+#define STM32_DFSDM2SEL                     STM32_DFSDM2SEL_PCLK4
 #define STM32_ADCSEL                        STM32_ADCSEL_PLL2_P_CK
 #define STM32_LPTIM3SEL                     STM32_LPTIM3SEL_PCLK4
 #define STM32_LPTIM2SEL                     STM32_LPTIM2SEL_PCLK4

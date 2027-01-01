@@ -127,12 +127,12 @@
  */
 #define STM32_SW                            ${doc.STM32_SW!"STM32_SW_PLL1_P_CK"}
 #define STM32_RTCSEL                        ${doc.STM32_RTCSEL!"STM32_RTCSEL_LSE_CK"}
-#define STM32_CDCPRE                        ${doc.STM32_D1CPRE!"STM32_CDCPRE_DIV1"}
-#define STM32_CDPPRE                        ${doc.STM32_D1CPRE!"STM32_CDPPRE_DIV1"}
-#define STM32_CDHPRE                        ${doc.STM32_D1HPRE!"STM32_CDHPRE_DIV1"}
-#define STM32_CDPPRE1                       ${doc.STM32_D1PPRE3!"STM32_CDPPRE1_DIV1"}
-#define STM32_CDPPRE2                       ${doc.STM32_D2PPRE1!"STM32_CDPPRE2_DIV1"}
-#define STM32_SRDPPRE                       ${doc.STM32_D2PPRE2!"STM32_SRDPPRE_DIV1"}
+#define STM32_CDCPRE                        ${doc.STM32_CDCPRE!"STM32_CDCPRE_DIV1"}
+#define STM32_CDPPRE                        ${doc.STM32_CDPPRE!"STM32_CDPPRE_DIV1"}
+#define STM32_CDHPRE                        ${doc.STM32_CDHPRE!"STM32_CDHPRE_DIV1"}
+#define STM32_CDPPRE1                       ${doc.STM32_CDPPRE1!"STM32_CDPPRE1_DIV1"}
+#define STM32_CDPPRE2                       ${doc.STM32_CDPPRE2!"STM32_CDPPRE2_DIV1"}
+#define STM32_SRDPPRE                       ${doc.STM32_SRDPPRE!"STM32_SRDPPRE_DIV1"}
 
 /*
  * Peripherals clocks static settings.
@@ -157,8 +157,8 @@
 #define STM32_SPDIFSEL                      ${doc.STM32_SPDIFSEL!"STM32_SPDIFSEL_PLL1_Q_CK"}
 #define STM32_SPI45SEL                      ${doc.STM32_SPI45SEL!"STM32_SPI45SEL_PCLK2"}
 #define STM32_SPI123SEL                     ${doc.STM32_SPI123SEL!"STM32_SPI123SEL_PLL1_Q_CK"}
-#define STM32_SAI2BSEL                      ${doc.STM32_SAI1SEL!"STM32_SAI2BSEL_PLL1_Q_CK"}
-#define STM32_SAI2ASEL                      ${doc.STM32_SAI1SEL!"STM32_SAI2ASEL_PLL1_Q_CK"}
+#define STM32_SAI2BSEL                      ${doc.STM32_SAI2BSEL!"STM32_SAI2BSEL_PLL1_Q_CK"}
+#define STM32_SAI2ASEL                      ${doc.STM32_SAI2ASEL!"STM32_SAI2ASEL_PLL1_Q_CK"}
 #define STM32_SAI1SEL                       ${doc.STM32_SAI1SEL!"STM32_SAI1SEL_PLL1_Q_CK"}
 #define STM32_LPTIM1SEL                     ${doc.STM32_LPTIM1SEL!"STM32_LPTIM1SEL_PCLK1"}
 #define STM32_CECSEL                        ${doc.STM32_CECSEL!"STM32_CECSEL_LSE_CK"}
@@ -168,9 +168,9 @@
 #define STM32_USART16910SEL                 ${doc.STM32_USART16910SEL!"STM32_USART16910SEL_PCLK2"}
 #define STM32_USART234578SEL                ${doc.STM32_USART234578SEL!"STM32_USART234578SEL_PCLK1"}
 #define STM32_SPI6SEL                       ${doc.STM32_SPI6SEL!"STM32_SPI6SEL_PCLK4"}
-#define STM32_DFSDM2SEL                     ${doc.STM32_DFSDM1SEL!"STM32_DFSDM2SEL_PCLK4"}
+#define STM32_DFSDM2SEL                     ${doc.STM32_DFSDM2SEL!"STM32_DFSDM2SEL_PCLK4"}
 #define STM32_ADCSEL                        ${doc.STM32_ADCSEL!"STM32_ADCSEL_PLL2_P_CK"}
-#define STM32_LPTIM3SEL                     ${doc.STM32_LPTIM345SEL!"STM32_LPTIM3SEL_PCLK4"}
+#define STM32_LPTIM3SEL                     ${doc.STM32_LPTIM3SEL!"STM32_LPTIM3SEL_PCLK4"}
 #define STM32_LPTIM2SEL                     ${doc.STM32_LPTIM2SEL!"STM32_LPTIM2SEL_PCLK4"}
 #define STM32_I2C4SEL                       ${doc.STM32_I2C4SEL!"STM32_I2C4SEL_PCLK4"}
 #define STM32_LPUART1SEL                    ${doc.STM32_LPUART1SEL!"STM32_LPUART1SEL_PCLK4"}
