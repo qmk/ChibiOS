@@ -34,7 +34,9 @@
  *          60MHz.
  * @note    The engine goes on by itself. If its interrupt is held off for
  *          longer than about 150us then another packet can take the place of
- *          the one received, even with a good CRC.
+ *          the one received, even with a good CRC. A CH572 waits with its
+ *          transmitter on instead if a frame of the driver was to follow, this
+ *          has been seen for up to 330us.
  * @note    A receive window is at most 0xFFF00000 microseconds long.
  * @note    While it is started and idle the driver serves an interrupt every
  *          16 seconds, its time would else stop to follow the counter.
