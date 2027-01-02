@@ -304,7 +304,11 @@
   /* Sink for discarded data.*/                                             \
   uint32_t                  rxsink;                                         \
   /* Source for default TX pattern.*/                                       \
-  uint32_t                  txsource
+  uint32_t                  txsource;                                       \
+  /* Timer of the check for lost frames.*/                                  \
+  virtual_timer_t           vt;                                             \
+  /* Missing frames at the last check, zero if none.*/                      \
+  size_t                    missing
 
 /**
  * @brief   Low level fields of the SPI configuration structure.

@@ -38,6 +38,9 @@
 #define SPI_STS_TXDMA_FAIL          (1U << 9)
 /** @} */
 
+/* Interval of the check for lost frames.*/
+#define SPI_CHECK_INTERVAL          TIME_MS2I(2)
+
 /*===========================================================================*/
 /* Driver exported variables.                                                */
 /*===========================================================================*/
@@ -285,6 +288,79 @@ static void spi_lld_serve_tx_interrupt(SPIDriver *spip, uint32_t flags) {
 }
 
 /**
+ * @brief   Checks if a lost frame can be detected in the current mode.
+ * @note    A slave cannot know if its master is going to send more clocks, a
+ *          circular transfer does not wait for a last frame.
+ *
+ * @param[in] spip      pointer to the @p SPIDriver object
+ */
+static bool spi_lld_is_checked(SPIDriver *spip) {
+
+  return (__spi_getfield(spip, mode) &
+          (SPI_MODE_SLAVE | SPI_MODE_CIRCULAR)) == 0U;
+}
+
+/**
+ * @brief   Periodic check for lost frames.
+ * @details Other DMA streams can keep the RX stream waiting until the next
+ *          frame arrives, one of the two is lost and the RX stream never
+ *          reaches the end of the transfer. The overrun flag is not enough to
+ *          find it, on a CH32V205 frames were lost without it being set.
+ *
+ * @param[in] vtp       pointer to the @p virtual_timer_t object
+ * @param[in] arg       pointer to the @p SPIDriver object
+ */
+static void spi_lld_check(virtual_timer_t *vtp, void *arg) {
+  SPIDriver *spip = (SPIDriver *)arg;
+  size_t missing = 0U;
+
+  chSysLockFromISR();
+
+  if ((spip->state == HAL_DRV_STATE_ACTIVE) && spi_lld_is_checked(spip)) {
+    if ((dmaStreamGetTransactionSize(spip->dmatx) == 0U) &&
+        ((spip->spi->STATR & (SPI_STATR_BSY | SPI_STATR_TXE |
+                              SPI_STATR_RXNE)) == SPI_STATR_TXE)) {
+      /* The SPI is idle and there is nothing to be read, no more frames can
+         arrive.*/
+      missing = dmaStreamGetTransactionSize(spip->dmarx);
+    }
+
+    if ((missing != 0U) && (missing == spip->missing)) {
+      /* No change since the last check, the frames are lost.*/
+      dmaStreamDisable(spip->dmatx);
+      dmaStreamDisable(spip->dmarx);
+
+      /* Reporting the failure.*/
+      _spi_isr_error_code_i(spip);
+    }
+    else {
+      spip->missing = missing;
+      chVTSetI(vtp, SPI_CHECK_INTERVAL, spi_lld_check, spip);
+    }
+  }
+
+  chSysUnlockFromISR();
+}
+
+/**
+ * @brief   Starts the DMA streams of a transfer.
+ * @note    The timer is left running at the end of a transfer, a sequence of
+ *          short transfers does not start it again each time.
+ *
+ * @param[in] spip      pointer to the @p SPIDriver object
+ */
+static void spi_lld_start_streams(SPIDriver *spip) {
+
+  spip->missing = 0U;
+  if (spi_lld_is_checked(spip) && !chVTIsArmedI(&spip->vt)) {
+    chVTSetI(&spip->vt, SPI_CHECK_INTERVAL, spi_lld_check, spip);
+  }
+
+  dmaStreamEnable(spip->dmarx);
+  dmaStreamEnable(spip->dmatx);
+}
+
+/**
  * @brief   DMA streams allocation.
  *
  * @param[in] spip      pointer to the @p SPIDriver object
@@ -334,6 +410,8 @@ void spi_lld_init(void) {
   SPID1.spi       = SPI1;
   SPID1.dmarx     = NULL;
   SPID1.dmatx     = NULL;
+  SPID1.missing   = 0U;
+  chVTObjectInit(&SPID1.vt);
   SPID1.rxdmamode = CH32_DMA_CR_PL(CH32_SPI_SPI1_DMA_PRIORITY) |
                     CH32_DMA_CR_DIR_P2M |
                     CH32_DMA_CR_TCIE |
@@ -348,6 +426,8 @@ void spi_lld_init(void) {
   SPID2.spi       = SPI2;
   SPID2.dmarx     = NULL;
   SPID2.dmatx     = NULL;
+  SPID2.missing   = 0U;
+  chVTObjectInit(&SPID2.vt);
   SPID2.rxdmamode = CH32_DMA_CR_PL(CH32_SPI_SPI2_DMA_PRIORITY) |
                     CH32_DMA_CR_DIR_P2M |
                     CH32_DMA_CR_TCIE |
@@ -362,6 +442,8 @@ void spi_lld_init(void) {
   SPID3.spi       = SPI3;
   SPID3.dmarx     = NULL;
   SPID3.dmatx     = NULL;
+  SPID3.missing   = 0U;
+  chVTObjectInit(&SPID3.vt);
   SPID3.rxdmamode = CH32_DMA_CR_PL(CH32_SPI_SPI3_DMA_PRIORITY) |
                     CH32_DMA_CR_DIR_P2M |
                     CH32_DMA_CR_TCIE |
@@ -465,6 +547,9 @@ msg_t spi_lld_start(SPIDriver *spip) {
  * @notapi
  */
 void spi_lld_stop(SPIDriver *spip) {
+
+  /* The check uses the DMA streams.*/
+  chVTReset(&spip->vt);
 
   /* Just in case this has been called uncleanly.*/
   spi_lld_disable(spip);
@@ -596,8 +681,7 @@ msg_t spi_lld_ignore(SPIDriver *spip, size_t n) {
   dmaStreamSetTransactionSize(spip->dmatx, n);
   dmaStreamSetMode(spip->dmatx, spip->txdmamode);
 
-  dmaStreamEnable(spip->dmarx);
-  dmaStreamEnable(spip->dmatx);
+  spi_lld_start_streams(spip);
 
   return HAL_RET_SUCCESS;
 }
@@ -635,8 +719,7 @@ msg_t spi_lld_exchange(SPIDriver *spip, size_t n,
   dmaStreamSetTransactionSize(spip->dmatx, n);
   dmaStreamSetMode(spip->dmatx, spip->txdmamode | CH32_DMA_CR_MINC);
 
-  dmaStreamEnable(spip->dmarx);
-  dmaStreamEnable(spip->dmatx);
+  spi_lld_start_streams(spip);
 
   return HAL_RET_SUCCESS;
 }
@@ -671,8 +754,7 @@ msg_t spi_lld_send(SPIDriver *spip, size_t n, const void *txbuf) {
   dmaStreamSetTransactionSize(spip->dmatx, n);
   dmaStreamSetMode(spip->dmatx, spip->txdmamode | CH32_DMA_CR_MINC);
 
-  dmaStreamEnable(spip->dmarx);
-  dmaStreamEnable(spip->dmatx);
+  spi_lld_start_streams(spip);
 
   return HAL_RET_SUCCESS;
 }
@@ -707,8 +789,7 @@ msg_t spi_lld_receive(SPIDriver *spip, size_t n, void *rxbuf) {
   dmaStreamSetTransactionSize(spip->dmatx, n);
   dmaStreamSetMode(spip->dmatx, spip->txdmamode);
 
-  dmaStreamEnable(spip->dmarx);
-  dmaStreamEnable(spip->dmatx);
+  spi_lld_start_streams(spip);
 
   return HAL_RET_SUCCESS;
 }
