@@ -396,6 +396,25 @@ static inline sioevents_t usart_get_events(SIODriver *siop, uint32_t statr) {
   return events;
 }
 
+/**
+ * @brief   Returns the pending RX events the callback has not been told about.
+ * @details Those are the enabled ones whose last interrupt was served while
+ *          there was no callback. It may have been the only one: a source
+ *          served is masked until its flag is cleared.
+ * @note    The TX events are left out: a transmission is started by writing
+ *          data, not by enabling an event.
+ *
+ * @param[in] siop      pointer to the @p SIODriver object
+ * @param[in] statr     status register value, without the flags that are
+ *                      in the latch
+ * @return              The missed event flags.
+ */
+static inline sioevents_t usart_get_missed(SIODriver *siop, uint32_t statr) {
+
+  return siop->unnotified & siop->enabled & usart_get_events(siop, statr) &
+         ~(SIO_EV_TX_NOTFULL | SIO_EV_TX_END);
+}
+
 /*===========================================================================*/
 /* Driver interrupt handlers.                                                */
 /*===========================================================================*/
@@ -691,6 +710,7 @@ const SIOConfig *sio_lld_setcfg(SIODriver *siop, const SIOConfig *config) {
   siop->latched     = (sioevents_t)0;
   siop->taken       = 0U;
   siop->delivered   = 0U;
+  siop->unnotified  = (sioevents_t)0;
   siop->txend_acked = true;
 
   /* Starting operations. The interrupt sources are those of the enabled
@@ -741,6 +761,9 @@ const hal_sio_config_t *sio_lld_selcfg(SIODriver *siop,
  *          received frame: without the multi buffer mode they have no
  *          interrupt source of their own, they are notified when the
  *          @p SIO_EV_RX_NOTEMPTY event is enabled.
+ * @note    Setting a callback does not notify the RX events whose interrupt
+ *          was served without one. This function does, if they are enabled and
+ *          still pending: it pends the USART vector.
  *
  * @param[in] siop      pointer to the @p SIODriver object
  */
@@ -788,6 +811,12 @@ void sio_lld_update_enable_flags(SIODriver *siop) {
   siop->usart->CTLR1 = ctlr1;
   siop->usart->CTLR2 = ctlr2;
   siop->usart->CTLR3 = ctlr3;
+
+  /* The masks are left alone, the missed events are not new ones.*/
+  if ((siop->cb != NULL) &&
+      (usart_get_missed(siop, siop->usart->STATR & ~siop->taken) != 0U)) {
+    pficSetPending(siop->irq);
+  }
 
   chSysRestoreStatusX(sts);
 }
@@ -1067,6 +1096,7 @@ msg_t sio_lld_control(SIODriver *siop, unsigned int operation, void *arg) {
 void sio_lld_serve_interrupt(SIODriver *siop) {
   USART_TypeDef *u = siop->usart;
   uint32_t ctlr1, ctlr2, ctlr3, rawstatr, statr, statrmask;
+  sioevents_t events;
 
   chDbgAssert((siop->state == HAL_DRV_STATE_STARTING) ||
                 (siop->state == HAL_DRV_STATE_READY) ||
@@ -1227,9 +1257,18 @@ void sio_lld_serve_interrupt(SIODriver *siop) {
   u->CTLR2 = ctlr2;
   u->CTLR3 = ctlr3;
 
-  /* The callback is invoked.*/
-  if (statr != 0U) {
-    __sio_callback(siop);
+  /* The callback is invoked, also for the events it has missed. Without a
+     callback they are recorded, see sio_lld_update_enable_flags().*/
+  events = usart_statr2latched(statr) | usart_statr2evt(statr);
+  if (siop->cb == NULL) {
+    siop->unnotified |= events;
+  }
+  else {
+    events |= usart_get_missed(siop, rawstatr & ~siop->taken);
+    siop->unnotified &= ~events;
+    if (events != 0U) {
+      __sio_callback(siop);
+    }
   }
 }
 

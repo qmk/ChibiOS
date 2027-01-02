@@ -325,6 +325,8 @@
   /* Status flags whose interrupt has been served and is masked until the   \
      flag is cleared.*/                                                     \
   uint32_t                  delivered;                                      \
+  /* Events whose last interrupt was served while there was no callback.*/  \
+  sioevents_t               unnotified;                                     \
   /* Awaited events taken before their interrupt, waiters to be woken.*/    \
   sioevents_t               wakeups;                                        \
   /* The end of the last transmission has been acknowledged.*/              \
