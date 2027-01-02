@@ -87,9 +87,17 @@
 
 /**
  * @brief       Limits OUT transfers to endpoint packet size.
+ * @note        When enabled each received packet is moved into the input queue
+ *              at once, there is one receive completion for each packet.
+ * @note        When disabled a transfer is @p SERIAL_USB_BUFFERS_SIZE bytes
+ *              long and completes when it is full or when a short packet
+ *              arrives. CDC-ACM hosts are not required to send a zero-length
+ *              packet after data that is an exact multiple of the packet size,
+ *              such data can stay out of the input queue until the host sends
+ *              more.
  */
 #if !defined(SERIAL_USB_RX_PACKET_MODE) || defined(__DOXYGEN__)
-#define SERIAL_USB_RX_PACKET_MODE           FALSE
+#define SERIAL_USB_RX_PACKET_MODE           TRUE
 #endif
 /** @} */
 

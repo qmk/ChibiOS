@@ -203,7 +203,7 @@
 #define SERIAL_USB_BUFFERS_SIZE             ${doc.SERIAL_USB_BUFFERS_SIZE!"256U"}
 #define SERIAL_USB_BUFFERS_NUMBER           ${doc.SERIAL_USB_BUFFERS_NUMBER!"2U"}
 #define SERIAL_USB_SEND_ZLP                 ${doc.SERIAL_USB_SEND_ZLP!"TRUE"}
-#define SERIAL_USB_RX_PACKET_MODE           ${doc.SERIAL_USB_RX_PACKET_MODE!"FALSE"}
+#define SERIAL_USB_RX_PACKET_MODE           ${doc.SERIAL_USB_RX_PACKET_MODE!"TRUE"}
 
 /*===========================================================================*/
 /* WSPI driver settings.                                                     */
