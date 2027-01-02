@@ -373,12 +373,14 @@
  *   test needs a wire or a host.
  * - **SRAM use on CH5xx** follows `CH5_SIO_COMPACT_FROM` in
  *   `cfg/xmcuconf.h`. At this HCLK and above only the FIFO read and the
- *   interrupt service run from SRAM and the rest of the fast path runs
- *   from flash. The CH572 and CH570 default is 60 MHz, so the split applies
- *   to both PLL profiles. Set it to zero to keep the reads, writes, status
- *   checks and interrupt service of the driver in SRAM, as the CH582, CH585
- *   and CH592 defaults do. The interrupt entry of the kernel and the error
- *   and enable functions of the driver still run from flash.
+ *   interrupt service run from SRAM. The rest of the fast path runs from
+ *   flash, including the code that wakes the threads and calls the callback
+ *   at the end of the interrupt service. The CH572 and CH570 default is
+ *   60 MHz, so the split applies to both PLL profiles. Set it to zero to
+ *   keep the reads, writes, status checks and interrupt service of the
+ *   driver in SRAM, as the CH582, CH585 and CH592 defaults do. The interrupt
+ *   entry of the kernel and the error and enable functions of the driver
+ *   still run from flash.
  *
  * @section wch_radio Using the CH5xx Bluetooth LE radio
  *
