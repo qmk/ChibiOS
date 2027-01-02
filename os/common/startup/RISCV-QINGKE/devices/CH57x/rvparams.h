@@ -115,9 +115,16 @@
 
 /**
  * @brief   Default value written in the core configuration CSR at reset.
- * @note    Matches the CH570 and CH572 EVT startup value.
+ * @details Prefetch mode 1, jump and loop acceleration for code in flash, and
+ *          a writable @p GINTENR.
+ * @note    The CH570 and CH572 EVT startup writes 0x25, without the loop
+ *          acceleration.
+ * @note    The loop buffer keeps its content when flash is programmed. Code
+ *          that does so has to clear @p CORECFGR_ROM_LOOP_ACC afterwards and
+ *          then restore the register before a new loop runs. Neither
+ *          @p fence.i nor writing the same value again is enough.
  */
-#define RISCV_QINGKE_CORECFGR_DEFAULT   0x00000025U
+#define RISCV_QINGKE_CORECFGR_DEFAULT   0x0000002DU
 
 /**
  * @brief   QingKe custom CSR addresses.
@@ -132,6 +139,14 @@
  */
 #define INTSYSCR_HWSTKEN            (1U << 0)   /* Hardware stacking        */
 #define INTSYSCR_INESTEN            (1U << 1)   /* Interrupt nesting        */
+
+/**
+ * @brief   CORECFGR bit definitions.
+ */
+#define CORECFGR_FETCH_MODE1        (1U << 0)   /* Instruction prefetch     */
+#define CORECFGR_ROM_JUMP_ACC       (1U << 2)   /* Flash jump acceleration  */
+#define CORECFGR_ROM_LOOP_ACC       (1U << 3)   /* Flash loop acceleration  */
+#define CORECFGR_IE_REMAP_EN        (1U << 5)   /* GINTENR writable         */
 
 /* Standard RISC-V CSR addresses, MSTATUS/MIE/MCAUSE bit definitions are
    provided by riscv_csr.h (included above).*/

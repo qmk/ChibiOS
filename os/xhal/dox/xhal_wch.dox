@@ -209,6 +209,20 @@
  *   the board, an unpowered source or a failed readback calls
  *   `chSysHalt()`. Read `ch0.dbg.panic_msg` with the debugger, it points
  *   to `CH572 clock` or `CH570 clock`.
+ * - **Loops in flash on the CH572 and CH570** run from a buffer in the core.
+ *   `crt0_qingke.S` turns this loop acceleration on with bit 3 of
+ *   `CSR_CORECFGR`, the WCH startup code leaves it off. A loop of up to 128
+ *   bytes then no longer waits for the serial flash, a loop of up to 256
+ *   bytes waits less. Set `UADEFS = -DCRT0_CORECFGR_INIT=0x25` in the
+ *   makefile to leave it off. The buffer is not emptied when flash is
+ *   erased or programmed, and `fence.i` does not empty it either: the core
+ *   can go on with the old loop. Code that programs flash has to clear the
+ *   bit after the last write and then restore the register, before it leaves
+ *   SRAM and with interrupts masked: `csrr t0, 0xBC0`, `csrci 0xBC0, 8`,
+ *   `csrw 0xBC0, t0`. The bit then stays off in an image that leaves it
+ *   off. Writing the same value again does not empty the buffer. So do not
+ *   rely on the startup code when a debugger starts a new image without a
+ *   reset. A reset clears the bit too.
  *
  * Kernel tests assume reset clocks of 8 MHz on the CH32V205 and CH32X035,
  * 20 MHz on the CH32V407, 6.4 MHz on CH582 and CH592 and 5.33 MHz on CH585.
