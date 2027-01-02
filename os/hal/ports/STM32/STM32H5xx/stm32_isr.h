@@ -318,6 +318,24 @@
 /* Driver pre-compile time settings.                                         */
 /*===========================================================================*/
 
+/**
+ * @brief   SDMMC1 interrupt priority level setting.
+ * @note    The default is for configurations made before this setting was
+ *          added in 21.11.6.
+ */
+#if !defined(STM32_IRQ_SDMMC1_PRIORITY) || defined(__DOXYGEN__)
+#define STM32_IRQ_SDMMC1_PRIORITY           10
+#endif
+
+/**
+ * @brief   SDMMC2 interrupt priority level setting.
+ * @note    The default is for configurations made before this setting was
+ *          added in 21.11.6.
+ */
+#if !defined(STM32_IRQ_SDMMC2_PRIORITY) || defined(__DOXYGEN__)
+#define STM32_IRQ_SDMMC2_PRIORITY           10
+#endif
+
 /*===========================================================================*/
 /* Derived constants and error checks.                                       */
 /*===========================================================================*/
