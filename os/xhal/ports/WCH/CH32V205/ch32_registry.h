@@ -162,6 +162,17 @@
 #define CH32_HAS_USBHS                      TRUE
 #define CH32_USBHS_BASE                     USBHS_BASE
 #define CH32_HAS_USBHS2                     FALSE
+
+/* EFL attributes. Every package has 256kB, programmed in 256 bytes pages
+   and erased in 2kB sectors (reference manual sections 27.1 and
+   27.3.5). The HSI, which the controller needs, can be switched off, the
+   driver starts it.*/
+#define CH32_HAS_EFL                        TRUE
+#define CH32_FLASH_MEMORY_BASE              0x08000000U
+#define CH32_FLASH_SIZE                     (256U * 1024U)
+#define CH32_FLASH_PAGE_SIZE                256U
+#define CH32_FLASH_SECTOR_SIZE              2048U
+#define CH32_HSI_ALWAYS_ON                  FALSE
 /** @} */
 
 #endif /* CH32_REGISTRY_H */

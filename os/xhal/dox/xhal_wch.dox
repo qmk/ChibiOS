@@ -418,6 +418,15 @@
  *   driver in SRAM, as the CH582, CH585 and CH592 defaults do. The interrupt
  *   entry of the kernel and the error and enable functions of the driver
  *   still run from flash.
+ * - **EFLv1 on the V205 and X035/X033** programs 256-byte pages and erases
+ *   sectors of 2 KiB (V205) or 1 KiB (X035/X033) of the flash the firmware
+ *   runs from. Both run from `.ramtext` with all interrupts disabled, the fast
+ *   ones included. A page takes about 2.2 ms and a sector 6.6 ms on the V205
+ *   at 144 MHz, 1.9 ms and 3.4 ms on the X035 at 48 MHz. Link with
+ *   `--no-warn-rwx-segments`. A page is programmed once between two erases
+ *   unless `CH32_EFL_REWRITABLE` is set, which MFS needs. The driver does not
+ *   keep the application out of its own image, reserve the sectors for data in
+ *   the linker script. It does not start on a read-protected device.
  *
  * @section wch_radio Using the CH5xx Bluetooth LE radio
  *
@@ -632,9 +641,9 @@
  *
  * | Device document | Where to look |
  * |-----------------|---------------|
- * | [CH32V205 reference manual](https://github.com/ch32-riscv-ug/CH32V205) | Clocks 3, PFIC 9, GPIO 10, USART 17, USBHS 22, CAN 25 |
+ * | [CH32V205 reference manual](https://github.com/ch32-riscv-ug/CH32V205) | Clocks 3, PFIC 9, GPIO 10, USART 17, USBHS 22, CAN 25, flash 27 |
  * | [CH32V407 reference manual](https://github.com/ch32-riscv-ug/CH32V407) | Clocks 3, PFIC 9, GPIO 10, flash 32 |
- * | [CH32X035 reference manual](https://github.com/openwch/ch32x035) | Clocks 3, PFIC 7, GPIO 8, USART 14, USBFS 18 |
+ * | [CH32X035 reference manual](https://github.com/openwch/ch32x035) | Clocks 3, PFIC 7, GPIO 8, USART 14, USBFS 18, flash 20 |
  * | [CH592](https://github.com/openwch/ch592) and [CH572/CH570](https://github.com/openwch/ch570) datasheets | Interrupts 3, safe access 4.2, GPIO 7, UART 9, USBFS 17 (CH592), 16 (CH572/CH570) |
  * | [CH583/CH582](https://github.com/openwch/ch583) datasheet | Interrupts 3, safe access 4.2, clocks 6, GPIO 7, UART 9 |
  * | [CH585](https://github.com/openwch/ch585) datasheet | Interrupts 3, safe access 4.2, clocks 6, GPIO 7, UART 9 |
