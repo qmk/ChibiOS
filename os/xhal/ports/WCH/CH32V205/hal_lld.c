@@ -95,6 +95,10 @@ static bool usbhs_pll_foreign;
     CH32_ENTRY_TIME(CH32_CFG_OSCILLATORS_STARTUP_TIME) > 0x7FFFFFFFU
 #error "CH32_CFG_OSCILLATORS_STARTUP_TIME too large for this HCLK"
 #endif
+#if ((CH32_HCLK + 999999U) / 1000000U) * CH32_CFG_LSE_STARTUP_TIME >        \
+    0x7FFFFFFFU
+#error "CH32_CFG_LSE_STARTUP_TIME too large for this HCLK"
+#endif
 
 #if (CH32_NO_INIT == FALSE) || defined(__DOXYGEN__)
 /**
@@ -203,6 +207,60 @@ static bool hal_lld_clock_configure(void) {
 
   return false;
 }
+
+/**
+ * @brief   Starts the low speed clocks and selects the RTC one.
+ * @details The access to the backup domain is left open if it is used.
+ *
+ * @return              The operation result.
+ * @retval false        if the operation succeeded.
+ * @retval true         if a timeout occurred.
+ */
+static bool hal_lld_low_speed_clocks_configure(void) {
+
+#if CH32_LSI_ENABLED == TRUE
+  RCC->RSTSCKR |= RCC_RSTSCKR_LSION;
+  if (halRegWaitAllSet32X(&RCC->RSTSCKR, RCC_RSTSCKR_LSIRDY,
+                          CH32_CFG_OSCILLATORS_STARTUP_TIME, NULL)) {
+    return true;
+  }
+#endif
+
+#if (CH32_LSE_ENABLED == TRUE) || (CH32_RTCSEL != CH32_RTCSEL_NOCLOCK)
+  rccEnablePWR(true);
+  rccEnableBKP(true);
+  PWR->CTLR |= PWR_CTLR_DBP;
+
+#if CH32_RTCSEL != CH32_RTCSEL_NOCLOCK
+  /* The clock source can only be changed by a reset of the domain.*/
+  if (((RCC->BDCTLR & RCC_BDCTLR_RTCSEL_Msk) != CH32_RTCSEL) &&
+      ((RCC->BDCTLR & RCC_BDCTLR_RTCSEL_Msk) != CH32_RTCSEL_NOCLOCK)) {
+    RCC->BDCTLR = RCC_BDCTLR_BDRST;
+    RCC->BDCTLR = 0U;
+  }
+#endif
+
+#if CH32_LSE_ENABLED == TRUE
+  if ((RCC->BDCTLR & RCC_BDCTLR_LSEON) == 0U) {
+#if defined(CH32_LSE_BYPASS)
+    RCC->BDCTLR |= RCC_BDCTLR_LSEBYP;
+#endif
+    RCC->BDCTLR |= RCC_BDCTLR_LSEON;
+  }
+  if (halRegWaitAllSet32X(&RCC->BDCTLR, RCC_BDCTLR_LSERDY,
+                          CH32_CFG_LSE_STARTUP_TIME, NULL)) {
+    return true;
+  }
+#endif
+
+#if CH32_RTCSEL != CH32_RTCSEL_NOCLOCK
+  /* No effect if already selected.*/
+  RCC->BDCTLR |= CH32_RTCSEL;
+#endif
+#endif
+
+  return false;
+}
 #endif /* CH32_NO_INIT == FALSE */
 
 /*===========================================================================*/
@@ -262,6 +320,7 @@ void ch32_clock_init(void) {
 
 #if CH32_NO_INIT == FALSE
   halSftFailOnError(hal_lld_clock_configure(), "clkinit");
+  halSftFailOnError(hal_lld_low_speed_clocks_configure(), "lsclkinit");
 #endif
 }
 

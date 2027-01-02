@@ -143,6 +143,11 @@
 
 #define CH32_USBHSPLLSRC_HSE    RCC_CFGR2_USBHSPLLSRC_HSE
 #define CH32_USBHSPLLSRC_HSI    RCC_CFGR2_USBHSPLLSRC_HSI
+
+#define CH32_RTCSEL_NOCLOCK     (0U << RCC_BDCTLR_RTCSEL_Pos)
+#define CH32_RTCSEL_LSE         (1U << RCC_BDCTLR_RTCSEL_Pos)
+#define CH32_RTCSEL_LSI         (2U << RCC_BDCTLR_RTCSEL_Pos)
+#define CH32_RTCSEL_HSEDIV      (3U << RCC_BDCTLR_RTCSEL_Pos)
 /** @} */
 
 /**
@@ -183,6 +188,29 @@
  */
 #if !defined(CH32_HSE_ENABLED) || defined(__DOXYGEN__)
 #define CH32_HSE_ENABLED                    TRUE
+#endif
+
+/**
+ * @brief   Enables or disables the LSI clock source.
+ */
+#if !defined(CH32_LSI_ENABLED) || defined(__DOXYGEN__)
+#define CH32_LSI_ENABLED                    FALSE
+#endif
+
+/**
+ * @brief   Enables or disables the LSE clock source.
+ */
+#if !defined(CH32_LSE_ENABLED) || defined(__DOXYGEN__)
+#define CH32_LSE_ENABLED                    FALSE
+#endif
+
+/**
+ * @brief   RTC clock source selection.
+ * @note    Another selection than the one found in the backup domain resets
+ *          the whole domain, including the RTC and the backup registers.
+ */
+#if !defined(CH32_RTCSEL) || defined(__DOXYGEN__)
+#define CH32_RTCSEL                         CH32_RTCSEL_NOCLOCK
 #endif
 
 /**
@@ -274,6 +302,13 @@
 #if !defined(CH32_CFG_OSCILLATORS_STARTUP_TIME) || defined(__DOXYGEN__)
 #define CH32_CFG_OSCILLATORS_STARTUP_TIME   20000U
 #endif
+
+/**
+ * @brief   Time allowed to the LSE to become stable, in microseconds.
+ */
+#if !defined(CH32_CFG_LSE_STARTUP_TIME) || defined(__DOXYGEN__)
+#define CH32_CFG_LSE_STARTUP_TIME           5000000U
+#endif
 /** @} */
 
 /*===========================================================================*/
@@ -309,6 +344,41 @@
     #error "HSE not enabled, required by CH32_SW and CH32_PLLSRC"
   #endif
 #endif /* CH32_HSE_ENABLED == FALSE */
+
+/*
+ * Low speed clocks related checks.
+ */
+#if CH32_LSE_ENABLED == TRUE
+  #if !defined(CH32_LSECLK)
+    #error "CH32_LSECLK not defined in board.h"
+  #elif CH32_LSECLK == 0
+    #error "LSE frequency not defined"
+  #endif
+#endif
+
+/**
+ * @brief   RTC clock frequency.
+ */
+#if (CH32_RTCSEL == CH32_RTCSEL_NOCLOCK) || defined(__DOXYGEN__)
+#define CH32_RTCCLK                         0U
+#elif CH32_RTCSEL == CH32_RTCSEL_LSE
+  #if CH32_LSE_ENABLED == FALSE
+    #error "LSE not enabled, required by CH32_RTCSEL"
+  #endif
+#define CH32_RTCCLK                         CH32_LSECLK
+#elif CH32_RTCSEL == CH32_RTCSEL_LSI
+  #if CH32_LSI_ENABLED == FALSE
+    #error "LSI not enabled, required by CH32_RTCSEL"
+  #endif
+#define CH32_RTCCLK                         CH32_LSICLK
+#elif CH32_RTCSEL == CH32_RTCSEL_HSEDIV
+  #if CH32_HSE_ENABLED == FALSE
+    #error "HSE not enabled, required by CH32_RTCSEL"
+  #endif
+#define CH32_RTCCLK                         (CH32_HSECLK / 128U)
+#else
+#error "invalid CH32_RTCSEL value specified"
+#endif
 
 /**
  * @brief   PLL activation flag.

@@ -60,6 +60,18 @@ static void datetime_add_seconds(rtc_datetime_t *timespec, unsigned seconds) {
   test_assert(msg == HAL_RET_SUCCESS);
 }
 
+#if defined(PORTAB_ENCODE_ALARM)
+static uint32_t encode_alarm(const rtc_datetime_t *timespec) {
+  rtc_time64_t tv;
+  msg_t msg;
+
+  /* The alarm of this unit is a time in seconds.*/
+  msg = rtcConvertDateTimeToTime64(timespec, &tv);
+  test_assert(msg == HAL_RET_SUCCESS);
+
+  return PORTAB_ENCODE_ALARM(tv.tv_sec);
+}
+#else
 static uint32_t encode_alarm(const rtc_datetime_t *timespec) {
   uint32_t seconds, minutes, hours;
 
@@ -75,6 +87,7 @@ static uint32_t encode_alarm(const rtc_datetime_t *timespec) {
          RTC_ALRM_ST(seconds / 10U) |
          RTC_ALRM_SU(seconds % 10U);
 }
+#endif
 
 static void wait_button_release(void) {
 
@@ -144,6 +157,19 @@ static void rtc_alarm_test(void) {
     retries++;
     test_assert(retries < 50U);
   }
+
+#if defined(PORTAB_ENCODE_ALARM)
+  {
+    rtc_datetime_t eventtime;
+
+    /* The event is seen in the second of the alarm.*/
+    msg = rtcGetDateTime(&RTCD1, &eventtime);
+    test_assert(msg == HAL_RET_SUCCESS);
+    datetime_add_seconds(&basetime, RTC_TEST_ALARM_A_SECONDS);
+    test_assert((eventtime.millisecond / 1000U) ==
+                (basetime.millisecond / 1000U));
+  }
+#endif
 
 #if RTC_ALARMS > 1
   while ((flags & RTC_FLAGS_ALARM_B) == 0U) {

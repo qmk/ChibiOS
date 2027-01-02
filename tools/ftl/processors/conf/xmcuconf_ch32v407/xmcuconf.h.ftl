@@ -81,6 +81,7 @@
 /*
  * IRQ system settings.
  */
+#define CH32_IRQ_RTC_PRIORITY               ${doc.CH32_IRQ_RTC_PRIORITY!"6"}
 #define CH32_IRQ_EXTI0_PRIORITY             ${doc.CH32_IRQ_EXTI0_PRIORITY!"6"}
 #define CH32_IRQ_EXTI1_PRIORITY             ${doc.CH32_IRQ_EXTI1_PRIORITY!"6"}
 #define CH32_IRQ_EXTI2_PRIORITY             ${doc.CH32_IRQ_EXTI2_PRIORITY!"6"}

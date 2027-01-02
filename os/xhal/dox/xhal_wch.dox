@@ -383,6 +383,16 @@
  *   in a read can hold SDA low, then every transfer returns `HAL_RET_HW_BUSY`.
  *   Stop the driver, make SCL an output and clock it up to nine times until SDA
  *   is high, then set the pads back and start the driver.
+ * - **RTCv1 on V205** drives the RTC as `RTCD1`, a 32 bits seconds counter
+ *   without calendar, with one alarm. Select the clock with `CH32_RTCSEL` and
+ *   enable it with `CH32_LSI_ENABLED` or `CH32_LSE_ENABLED`, both are off by
+ *   default. The LSE needs `CH32_LSECLK` in `board.h`. The LSI is not accurate,
+ *   use the LSE to keep the time. The interrupt priorities are 0 to 3 only, set
+ *   `CH32_IRQ_RTC_PRIORITY` in `xmcuconf.h`.
+ *   `RTC_ALARM()` makes the value for `rtcSetAlarm()` from a time in seconds
+ *   since the UNIX epoch, it must be later than the current time. The alarm
+ *   triggers when that second starts. Set it again after a reset or a restart
+ *   of the driver.
  * - **UARTv1 on CH5xx** has an eight-byte FIFO with a four-byte receive
  *   trigger. `MCR` gates interrupt output. Reading `LSR` consumes error
  *   flags, so the driver saves them even when checking TX. `THRE` signals
@@ -552,6 +562,7 @@
  * | ICU | ICUD1 to ICUD5, ICUD8 on TIM1 to TIM5, TIM8 | TIMv1 | - |
  * | PAL | Ports A to E, EXTI lines | GPIOv1 | - |
  * | PWM | PWMD1 to PWMD5, PWMD8 on TIM1 to TIM5, TIM8 | TIMv1 | - |
+ * | RTC | RTCD1 | RTCv1 | - |
  * | SIO | SIOD1 to SIOD10 | USARTv1 | - |
  * | SPI | SPID1 to SPID3 | SPIv1 | DMA1 2 to 5, DMA2 1 and 2 |
  * | TRNG | TRNGD1 | RNGv1 | - |
@@ -572,6 +583,13 @@
  *   `ethCH32GetFactoryAddressX()` returns the address programmed by WCH.
  * - **I2C** uses PB6 for SCL and PB7 for SDA, with `AFIO_PCFR1_I2C_RM` set
  *   PB8 and PB9. See the notes on I2Cv1 above.
+ * - **RTC** is a 32 bits seconds counter without calendar, with one alarm.
+ *   The clock is selected by `CH32_RTCSEL`. The LSI is not accurate, use the
+ *   LSE to keep the time.
+ *   `RTC_ALARM()` makes the value for `rtcSetAlarm()` from a time in seconds
+ *   since the UNIX epoch, it must be later than the current time. The alarm
+ *   triggers when that second starts. Set it again after a reset or a restart
+ *   of the driver.
  * - **SPI master** divides PCLK in another way when `SPI_HSCR_HSRXEN` is set
  *   in the `hscr` field: the codes of the `BR` field give 2, 3, 4 and so on up
  *   to 9, not the powers of two of the `SPI_CTLR1_BR_DIV_xxx` names. Without

@@ -102,6 +102,12 @@
 #define CH32_I2C2_ERROR_NUMBER              50U
 
 /*
+ * RTC unit.
+ */
+#define CH32_RTC_HANDLER                    Vector4C
+#define CH32_RTC_NUMBER                     19U
+
+/*
  * TIM units.
  */
 #define CH32_TIM1_BRK_HANDLER               VectorA0

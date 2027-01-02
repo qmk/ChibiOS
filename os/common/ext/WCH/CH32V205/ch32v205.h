@@ -340,6 +340,14 @@ typedef struct {
 } CAN_TypeDef;
 
 /**
+ * @brief   Power control.
+ */
+typedef struct {
+  __IO uint32_t  CTLR;  /* 0x00 Power control register (PWR_CTLR). */
+  __IO uint32_t  CSR;  /* 0x04 Power control/status register (PWR_CSR). */
+} PWR_TypeDef;
+
+/**
  * @brief   Alternate function I/O.
  */
 typedef struct {
@@ -684,6 +692,7 @@ typedef struct {
 #define I2C1_BASE                               0x40005400U
 #define I2C2_BASE                               0x40005800U
 #define CAN1_BASE                               0x40006400U
+#define PWR_BASE                                0x40007000U
 #define AFIO_BASE                               0x40010000U
 #define EXTI_BASE                               0x40010400U
 #define GPIOA_BASE                              0x40010800U
@@ -726,6 +735,7 @@ typedef struct {
 #define I2C1                                    ((I2C_TypeDef *)I2C1_BASE)
 #define I2C2                                    ((I2C_TypeDef *)I2C2_BASE)
 #define CAN1                                    ((CAN_TypeDef *)CAN1_BASE)
+#define PWR                                     ((PWR_TypeDef *)PWR_BASE)
 #define AFIO                                    ((AFIO_TypeDef *)AFIO_BASE)
 #define EXTI                                    ((EXTI_TypeDef *)EXTI_BASE)
 #define GPIOA                                   ((GPIO_TypeDef *)GPIOA_BASE)
@@ -2896,6 +2906,74 @@ typedef struct {
 #define PIOC_SYS_CFG_INT_REQ_Pos                7U
 #define PIOC_SYS_CFG_INT_REQ_Msk                (0x1U << PIOC_SYS_CFG_INT_REQ_Pos)
 #define PIOC_SYS_CFG_INT_REQ                    PIOC_SYS_CFG_INT_REQ_Msk
+
+/*===========================================================================*/
+/* PWR (v205) fields.                                                        */
+/*===========================================================================*/
+
+/* PWR_CTLR */
+#define PWR_CTLR_LPDS_Pos                       0U
+#define PWR_CTLR_LPDS_Msk                       (0x1U << PWR_CTLR_LPDS_Pos)
+#define PWR_CTLR_LPDS                           PWR_CTLR_LPDS_Msk
+#define PWR_CTLR_PDDS_Pos                       1U
+#define PWR_CTLR_PDDS_Msk                       (0x1U << PWR_CTLR_PDDS_Pos)
+#define PWR_CTLR_PDDS                           PWR_CTLR_PDDS_Msk
+#define PWR_CTLR_CWUF_Pos                       2U
+#define PWR_CTLR_CWUF_Msk                       (0x1U << PWR_CTLR_CWUF_Pos)
+#define PWR_CTLR_CWUF                           PWR_CTLR_CWUF_Msk
+#define PWR_CTLR_CSBF_Pos                       3U
+#define PWR_CTLR_CSBF_Msk                       (0x1U << PWR_CTLR_CSBF_Pos)
+#define PWR_CTLR_CSBF                           PWR_CTLR_CSBF_Msk
+#define PWR_CTLR_PVDE_Pos                       4U
+#define PWR_CTLR_PVDE_Msk                       (0x1U << PWR_CTLR_PVDE_Pos)
+#define PWR_CTLR_PVDE                           PWR_CTLR_PVDE_Msk
+#define PWR_CTLR_PLS_Pos                        5U
+#define PWR_CTLR_PLS_Msk                        (0x7U << PWR_CTLR_PLS_Pos)
+#define PWR_CTLR_PLS                            PWR_CTLR_PLS_Msk
+#define PWR_CTLR_DBP_Pos                        8U
+#define PWR_CTLR_DBP_Msk                        (0x1U << PWR_CTLR_DBP_Pos)
+#define PWR_CTLR_DBP                            PWR_CTLR_DBP_Msk
+#define PWR_CTLR_FLASH_LP_REG_Pos               9U
+#define PWR_CTLR_FLASH_LP_REG_Msk               (0x1U << PWR_CTLR_FLASH_LP_REG_Pos)
+#define PWR_CTLR_FLASH_LP_REG                   PWR_CTLR_FLASH_LP_REG_Msk
+#define PWR_CTLR_FLASH_LP_Pos                   10U
+#define PWR_CTLR_FLASH_LP_Msk                   (0x3U << PWR_CTLR_FLASH_LP_Pos)
+#define PWR_CTLR_FLASH_LP                       PWR_CTLR_FLASH_LP_Msk
+#define PWR_CTLR_AUTO_LDO_EC_Pos                12U
+#define PWR_CTLR_AUTO_LDO_EC_Msk                (0x1U << PWR_CTLR_AUTO_LDO_EC_Pos)
+#define PWR_CTLR_AUTO_LDO_EC                    PWR_CTLR_AUTO_LDO_EC_Msk
+#define PWR_CTLR_LDO_EC_Pos                     13U
+#define PWR_CTLR_LDO_EC_Msk                     (0x1U << PWR_CTLR_LDO_EC_Pos)
+#define PWR_CTLR_LDO_EC                         PWR_CTLR_LDO_EC_Msk
+#define PWR_CTLR_R4KSTY_Pos                     16U
+#define PWR_CTLR_R4KSTY_Msk                     (0x1U << PWR_CTLR_R4KSTY_Pos)
+#define PWR_CTLR_R4KSTY                         PWR_CTLR_R4KSTY_Msk
+#define PWR_CTLR_R28KSTY_Pos                    17U
+#define PWR_CTLR_R28KSTY_Msk                    (0x1U << PWR_CTLR_R28KSTY_Pos)
+#define PWR_CTLR_R28KSTY                        PWR_CTLR_R28KSTY_Msk
+#define PWR_CTLR_R4KVBAT_Pos                    18U
+#define PWR_CTLR_R4KVBAT_Msk                    (0x1U << PWR_CTLR_R4KVBAT_Pos)
+#define PWR_CTLR_R4KVBAT                        PWR_CTLR_R4KVBAT_Msk
+#define PWR_CTLR_R28KVBAT_Pos                   19U
+#define PWR_CTLR_R28KVBAT_Msk                   (0x1U << PWR_CTLR_R28KVBAT_Pos)
+#define PWR_CTLR_R28KVBAT                       PWR_CTLR_R28KVBAT_Msk
+#define PWR_CTLR_RAMLV_Pos                      20U
+#define PWR_CTLR_RAMLV_Msk                      (0x1U << PWR_CTLR_RAMLV_Pos)
+#define PWR_CTLR_RAMLV                          PWR_CTLR_RAMLV_Msk
+
+/* PWR_CSR */
+#define PWR_CSR_WUF_Pos                         0U
+#define PWR_CSR_WUF_Msk                         (0x1U << PWR_CSR_WUF_Pos)
+#define PWR_CSR_WUF                             PWR_CSR_WUF_Msk
+#define PWR_CSR_SBF_Pos                         1U
+#define PWR_CSR_SBF_Msk                         (0x1U << PWR_CSR_SBF_Pos)
+#define PWR_CSR_SBF                             PWR_CSR_SBF_Msk
+#define PWR_CSR_PVDO_Pos                        2U
+#define PWR_CSR_PVDO_Msk                        (0x1U << PWR_CSR_PVDO_Pos)
+#define PWR_CSR_PVDO                            PWR_CSR_PVDO_Msk
+#define PWR_CSR_EWUP_Pos                        8U
+#define PWR_CSR_EWUP_Msk                        (0x1U << PWR_CSR_EWUP_Pos)
+#define PWR_CSR_EWUP                            PWR_CSR_EWUP_Msk
 
 /*===========================================================================*/
 /* QSPI (v205) fields.                                                       */

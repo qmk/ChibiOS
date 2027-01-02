@@ -212,6 +212,7 @@
 
 /* RTC attributes. The RTC is a 32 bits counter with one alarm.*/
 #define CH32_HAS_RTC                        TRUE
+#define CH32_RTC_BUS_CLOCK                  CH32_PCLK1
 #define CH32_RTC_ALARM_EXTI                 17
 
 /* Watchdogs attributes.*/

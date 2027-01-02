@@ -47,6 +47,8 @@
  */
 #define CH32_NO_INIT                        ${doc.CH32_NO_INIT!"FALSE"}
 #define CH32_HSE_ENABLED                    ${doc.CH32_HSE_ENABLED!"TRUE"}
+#define CH32_LSI_ENABLED                    ${doc.CH32_LSI_ENABLED!"FALSE"}
+#define CH32_LSE_ENABLED                    ${doc.CH32_LSE_ENABLED!"FALSE"}
 #define CH32_SW                             ${doc.CH32_SW!"CH32_SW_PLL"}
 #define CH32_PLLSRC                         ${doc.CH32_PLLSRC!"CH32_PLLSRC_HSE"}
 #define CH32_PLLPRE_VALUE                   ${doc.CH32_PLLPRE_VALUE!"1"}
@@ -54,9 +56,11 @@
 #define CH32_HPRE                           ${doc.CH32_HPRE!"CH32_HPRE_DIV1"}
 #define CH32_PPRE1                          ${doc.CH32_PPRE1!"CH32_PPRE1_DIV2"}
 #define CH32_PPRE2                          ${doc.CH32_PPRE2!"CH32_PPRE2_DIV2"}
+#define CH32_RTCSEL                         ${doc.CH32_RTCSEL!"CH32_RTCSEL_NOCLOCK"}
 #define CH32_FLASH_PREFETCH                 ${doc.CH32_FLASH_PREFETCH!"TRUE"}
 #define CH32_PCLK_MAX                       ${doc.CH32_PCLK_MAX!"144000000U"}
 #define CH32_CFG_OSCILLATORS_STARTUP_TIME   ${doc.CH32_CFG_OSCILLATORS_STARTUP_TIME!"20000U"}
+#define CH32_CFG_LSE_STARTUP_TIME           ${doc.CH32_CFG_LSE_STARTUP_TIME!"5000000U"}
 
 /*
  * USBHS PLL settings.
@@ -69,6 +73,7 @@
  */
 #define CH32_IRQ_ADC1_PRIORITY              ${doc.CH32_IRQ_ADC1_PRIORITY!"3"}
 #define CH32_IRQ_CAN1_PRIORITY              ${doc.CH32_IRQ_CAN1_PRIORITY!"3"}
+#define CH32_IRQ_RTC_PRIORITY               ${doc.CH32_IRQ_RTC_PRIORITY!"3"}
 #define CH32_IRQ_TIM1_UP_PRIORITY           ${doc.CH32_IRQ_TIM1_UP_PRIORITY!"3"}
 #define CH32_IRQ_TIM1_CC_PRIORITY           ${doc.CH32_IRQ_TIM1_CC_PRIORITY!"3"}
 #define CH32_IRQ_TIM2_PRIORITY              ${doc.CH32_IRQ_TIM2_PRIORITY!"3"}

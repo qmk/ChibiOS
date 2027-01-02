@@ -153,6 +153,10 @@
 #define CH32_CAN_MAX_TS2                    16
 #define CH32_CAN_MAX_SJW                    16
 
+/* RTC attributes. The RTC is a 32 bits counter with one alarm.*/
+#define CH32_HAS_RTC                        TRUE
+#define CH32_RTC_BUS_CLOCK                  CH32_PCLK1
+
 /* USB attributes. The high speed controller, which also operates at full
    speed, is on PB6 (D+) and PB7 (D-).*/
 #define CH32_HAS_USBHS                      TRUE

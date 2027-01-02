@@ -32,8 +32,8 @@ core peripherals (PFIC, SysTick) are left out: the kernel port has its own
 definitions for them.
 
 Corrections applied on top of ch32-data are listed in each chip's FIXUPS,
-REG_FIXUPS, EXTRA_FIELDS and EXTRA_REGS, each with the reference manual
-location that justifies it.
+REG_FIXUPS, EXTRA_FIELDS, EXTRA_REGS and EXTRA_PERIPHS, each with the
+reference manual location that justifies it.
 """
 import sys, os, re, subprocess, yaml
 
@@ -96,6 +96,47 @@ CHIPS = {
                 {"name": "OSMOD", "description": "Oversampling mode.", "bit_offset": 15, "bit_size": 1},
             ],
         },
+        # Peripherals missing in the data, with their register file.
+        "extra_periphs": [
+            # RM section 2.4. Bit 12 of CTLR is in the figure of section 2.4.1
+            # but not in its table, the vendor header has it. The same goes for
+            # WUF, bit 0 of CSR, and the figure of section 2.4.2.
+            {
+                "name": "PWR",
+                "address": 0x40007000,
+                "registers": {"kind": "pwr", "version": "v205", "block": "PWR"},
+                "data": {
+                    "block/PWR": {"description": "Power control.", "items": [
+                        {"name": "CTLR", "description": "Power control register (PWR_CTLR).", "byte_offset": 0, "fieldset": "CTLR"},
+                        {"name": "CSR", "description": "Power control/status register (PWR_CSR).", "byte_offset": 4, "fieldset": "CSR"},
+                    ]},
+                    "fieldset/CTLR": {"fields": [
+                        {"name": "LPDS", "description": "Regulator in low power mode during Stop.", "bit_offset": 0, "bit_size": 1},
+                        {"name": "PDDS", "description": "Standby instead of Stop on deep sleep.", "bit_offset": 1, "bit_size": 1},
+                        {"name": "CWUF", "description": "Clear the wake-up flag.", "bit_offset": 2, "bit_size": 1},
+                        {"name": "CSBF", "description": "Clear the standby flag.", "bit_offset": 3, "bit_size": 1},
+                        {"name": "PVDE", "description": "Voltage detector enable.", "bit_offset": 4, "bit_size": 1},
+                        {"name": "PLS", "description": "Voltage detector threshold.", "bit_offset": 5, "bit_size": 3},
+                        {"name": "DBP", "description": "Backup domain write enable.", "bit_offset": 8, "bit_size": 1},
+                        {"name": "FLASH_LP_REG", "description": "Flash low power mode enable.", "bit_offset": 9, "bit_size": 1},
+                        {"name": "FLASH_LP", "description": "Flash low power mode.", "bit_offset": 10, "bit_size": 2},
+                        {"name": "AUTO_LDO_EC", "description": "Automatic LDO power saving mode.", "bit_offset": 12, "bit_size": 1},
+                        {"name": "LDO_EC", "description": "LDO power saving mode.", "bit_offset": 13, "bit_size": 1},
+                        {"name": "R4KSTY", "description": "4K RAM powered in Standby.", "bit_offset": 16, "bit_size": 1},
+                        {"name": "R28KSTY", "description": "28K RAM powered in Standby.", "bit_offset": 17, "bit_size": 1},
+                        {"name": "R4KVBAT", "description": "4K RAM powered from VBAT in Standby.", "bit_offset": 18, "bit_size": 1},
+                        {"name": "R28KVBAT", "description": "28K RAM powered from VBAT in Standby.", "bit_offset": 19, "bit_size": 1},
+                        {"name": "RAMLV", "description": "RAM low voltage mode.", "bit_offset": 20, "bit_size": 1},
+                    ]},
+                    "fieldset/CSR": {"fields": [
+                        {"name": "WUF", "description": "Wake-up flag.", "bit_offset": 0, "bit_size": 1},
+                        {"name": "SBF", "description": "Standby flag.", "bit_offset": 1, "bit_size": 1},
+                        {"name": "PVDO", "description": "Voltage detector output.", "bit_offset": 2, "bit_size": 1},
+                        {"name": "EWUP", "description": "WKUP pin enable.", "bit_offset": 8, "bit_size": 1},
+                    ]},
+                },
+            },
+        ],
     },
     "ch32x035": {
         # The superset package. The CH32X033 is the same family without the
@@ -248,6 +289,7 @@ FIXUPS = prof["fixups"]
 REG_FIXUPS = prof["reg_fixups"]
 EXTRA_FIELDS = prof["extra_fields"]
 EXTRA_REGS = prof.get("extra_regs", {})
+EXTRA_PERIPHS = prof.get("extra_periphs", [])
 
 # The revision of ch32-data, recorded in the header.
 try:
@@ -283,6 +325,12 @@ for p in periphs:
     key = (r["kind"], r["version"])
     if key not in regs:
         regs[key] = load(os.path.join(data, "registers", "%s_%s.yaml" % key))
+for p in EXTRA_PERIPHS:
+    # A peripheral the data gained since must not be emitted twice.
+    if p["name"] in [q["name"] for q in periphs]:
+        raise SystemExit("extra peripheral %s already described" % p["name"])
+    periphs.append(p)
+    regs[(p["registers"]["kind"], p["registers"]["version"])] = p["data"]
 
 # Type names: one per (kind, version, block). The block name is used when it
 # is unique among the files in use, otherwise the kind is prefixed.

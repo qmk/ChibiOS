@@ -684,6 +684,43 @@
 /** @} */
 
 /**
+ * @name    Backup domain peripherals specific RCC operations
+ * @{
+ */
+/**
+ * @brief   Enables the backup registers interface clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnableBKP(lp) rccEnablePB1(RCC_PB1PCENR_BKPEN, lp)
+
+/**
+ * @brief   Disables the backup registers interface clock.
+ *
+ * @api
+ */
+#define rccDisableBKP() rccDisablePB1(RCC_PB1PCENR_BKPEN)
+
+/**
+ * @brief   Enables the PWR interface clock.
+ *
+ * @param[in] lp        low power enable flag
+ *
+ * @api
+ */
+#define rccEnablePWR(lp) rccEnablePB1(RCC_PB1PCENR_PWREN, lp)
+
+/**
+ * @brief   Disables the PWR interface clock.
+ *
+ * @api
+ */
+#define rccDisablePWR() rccDisablePB1(RCC_PB1PCENR_PWREN)
+/** @} */
+
+/**
  * @name    USB peripherals specific RCC operations
  * @{
  */

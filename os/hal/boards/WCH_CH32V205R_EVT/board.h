@@ -32,8 +32,9 @@
 #define BOARD_NAME                  "WCH CH32V205R EVT"
 
 /*
- * Board frequencies, 8MHz crystal.
+ * Board frequencies, 8MHz and 32.768kHz crystals.
  */
+#define CH32_LSECLK                 32768U
 #define CH32_HSECLK                 8000000U
 
 /*
