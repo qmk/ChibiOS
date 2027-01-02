@@ -111,6 +111,43 @@ static inline bool stm32_flash_dual_bank(hal_efl_driver_c *self) {
 #endif
 }
 
+/* Disables the data cache, returns its previous enable bit.*/
+static uint32_t stm32_flash_disable_dcache(hal_efl_driver_c *self) {
+  uint32_t acr;
+  syssts_t sts;
+
+  /* FLASH_ACR is shared with the clock initialization and switching code.*/
+  sts = chSysGetStatusAndLockX();
+  acr = self->flash->ACR;
+  self->flash->ACR = acr & ~FLASH_ACR_DCEN;
+  chSysRestoreStatusX(sts);
+
+  return acr & FLASH_ACR_DCEN;
+}
+
+/* Flushes and enables the caches specified as a mask of FLASH_ACR_ICEN and
+   FLASH_ACR_DCEN, the caches can only be reset while disabled.*/
+static void stm32_flash_flush_caches(hal_efl_driver_c *self, uint32_t caches) {
+  uint32_t acr, reset;
+  syssts_t sts;
+
+  reset = 0U;
+  if ((caches & FLASH_ACR_ICEN) != 0U) {
+    reset |= FLASH_ACR_ICRST;
+  }
+  if ((caches & FLASH_ACR_DCEN) != 0U) {
+    reset |= FLASH_ACR_DCRST;
+  }
+
+  sts = chSysGetStatusAndLockX();
+  acr = self->flash->ACR & ~caches;
+  self->flash->ACR = acr;
+  self->flash->ACR = acr | reset;
+  self->flash->ACR = acr;
+  self->flash->ACR = acr | caches;
+  chSysRestoreStatusX(sts);
+}
+
 static inline flash_error_t stm32_flash_check_errors(hal_efl_driver_c *self) {
   uint32_t sr = self->flash->SR;
 
@@ -218,12 +255,18 @@ flash_error_t efl_lld_read(hal_efl_driver_c *self, flash_offset_t offset,
 flash_error_t efl_lld_program(hal_efl_driver_c *self, flash_offset_t offset,
                               size_t n, const uint8_t *pp) {
   flash_error_t err = FLASH_NO_ERROR;
+  uint32_t dcen;
 
   chDbgCheck((self != NULL) && (pp != NULL) && (n > 0U));
   chDbgCheck((size_t)offset + n <= (size_t)self->descriptor.size);
   chDbgAssert(self->state == FLASH_PGM, "invalid state");
 
   stm32_flash_clear_status(self);
+
+  /* The data cache must be disabled while programming, it could be corrupted
+     by reads from the other bank, see erratum ES0430, 2.2.2.*/
+  dcen = stm32_flash_disable_dcache(self);
+
   stm32_flash_enable_pgm(self);
 
   while (n > 0U) {
@@ -264,6 +307,9 @@ flash_error_t efl_lld_program(hal_efl_driver_c *self, flash_offset_t offset,
   }
 
   stm32_flash_disable_pgm(self);
+
+  /* Data cache enabled again, if it was, after a flush.*/
+  stm32_flash_flush_caches(self, dcen);
 
   return err;
 }
@@ -351,6 +397,11 @@ flash_error_t efl_lld_query_erase(hal_efl_driver_c *self, unsigned *msec) {
                          FLASH_CR_MER2 |
 #endif
                          FLASH_CR_PER);
+
+    /* The caches could still hold the previous content.*/
+    stm32_flash_flush_caches(self, self->flash->ACR &
+                                   (FLASH_ACR_ICEN | FLASH_ACR_DCEN));
+
     return stm32_flash_check_errors(self);
   }
 

@@ -16,7 +16,7 @@
 
 /**
  * @file    hal_efl_lld.c
- * @brief   STM32L4R/Snxx Embedded Flash subsystem low level driver source.
+ * @brief   STM32L4+ Embedded Flash subsystem low level driver source.
  *
  * @addtogroup HAL_EFL
  * @{
@@ -32,17 +32,10 @@
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
 
-#define STM32_FLASH_LINE_SIZE               8U
 #define STM32_FLASH_LINE_MASK               (STM32_FLASH_LINE_SIZE - 1U)
-
-#define FLASH_PDKEY1                        0x04152637U
-#define FLASH_PDKEY2                        0xFAFBFCFDU
 
 #define FLASH_KEY1                          0x45670123U
 #define FLASH_KEY2                          0xCDEF89ABU
-
-#define FLASH_OPTKEY1                       0x08192A3BU
-#define FLASH_OPTKEY2                       0x4C5D6E7FU
 
 /*===========================================================================*/
 /* Driver exported variables.                                                */
@@ -51,153 +44,125 @@
 /**
  * @brief   EFL1 driver identifier.
  */
-EFlashDriver EFLD1;
+hal_efl_driver_c EFLD1;
 
 /*===========================================================================*/
 /* Driver local variables and types.                                         */
 /*===========================================================================*/
 
-/* The descriptors for 1M device. */
-static const flash_descriptor_t efl_lld_size1[STM32_FLASH_NUMBER_OF_BANKS] = {
-      { /* Bank 1 (SBM) organisation. */
-       .attributes        = FLASH_ATTR_ERASED_IS_ONE |
-                            FLASH_ATTR_MEMORY_MAPPED |
-                            FLASH_ATTR_ECC_CAPABLE   |
-                            FLASH_ATTR_ECC_ZERO_LINE_CAPABLE,
-       .page_size         = STM32_FLASH_LINE_SIZE,
-       .sectors_count     = STM32_FLASH_SECTORS_TOTAL_1M,
-       .sectors           = NULL,
-       .sectors_size      = STM32_FLASH_SECTOR_SIZE_1M,
-       .address           = (uint8_t *)FLASH_BASE,
-       .size              = STM32_FLASH_SIZE_1M * STM32_FLASH_SIZE_SCALE
-      },
-      { /* Bank 1 & 2 (DBM) organisation. */
-      .attributes        = FLASH_ATTR_ERASED_IS_ONE |
-                           FLASH_ATTR_MEMORY_MAPPED |
-                           FLASH_ATTR_ECC_CAPABLE   |
-                           FLASH_ATTR_ECC_ZERO_LINE_CAPABLE,
-      .page_size         = STM32_FLASH_LINE_SIZE,
-      .sectors_count     = (STM32_FLASH_SECTORS_TOTAL_1M * 2),
-      .sectors           = NULL,
-      .sectors_size      = STM32_FLASH_DUAL_SECTOR_SIZE_1M,
-      .address           = (uint8_t *)FLASH_BASE,
-      .size              = STM32_FLASH_SIZE_1M * STM32_FLASH_SIZE_SCALE
-      }
-};
-
-/* The descriptors for 2M device. */
-static const flash_descriptor_t efl_lld_size2[STM32_FLASH_NUMBER_OF_BANKS] = {
-      { /* Bank 1 (SBM) organisation. */
-       .attributes        = FLASH_ATTR_ERASED_IS_ONE |
-                            FLASH_ATTR_MEMORY_MAPPED |
-                            FLASH_ATTR_ECC_CAPABLE   |
-                            FLASH_ATTR_ECC_ZERO_LINE_CAPABLE,
-       .page_size         = STM32_FLASH_LINE_SIZE,
-       .sectors_count     = STM32_FLASH_SECTORS_TOTAL_2M,
-       .sectors           = NULL,
-       .sectors_size      = STM32_FLASH_SECTOR_SIZE_2M,
-       .address           = (uint8_t *)FLASH_BASE,
-       .size              = STM32_FLASH_SIZE_2M * STM32_FLASH_SIZE_SCALE
-      },
-      { /* Bank 1 & 2 (DBM) organisation. */
-      .attributes        = FLASH_ATTR_ERASED_IS_ONE |
-                           FLASH_ATTR_MEMORY_MAPPED |
-                           FLASH_ATTR_ECC_CAPABLE   |
-                           FLASH_ATTR_ECC_ZERO_LINE_CAPABLE,
-      .page_size         = STM32_FLASH_LINE_SIZE,
-      .sectors_count     = (STM32_FLASH_SECTORS_TOTAL_2M * 2),
-      .sectors           = NULL,
-      .sectors_size      = STM32_FLASH_DUAL_SECTOR_SIZE_2M,
-      .address           = (uint8_t *)FLASH_BASE,
-      .size              = STM32_FLASH_SIZE_2M * STM32_FLASH_SIZE_SCALE
-      }
-};
-
-/* Table describing possible flash sizes and descriptors for this device. */
-static const efl_lld_size_t efl_lld_flash_sizes[] = {
-      {
-       .desc = efl_lld_size1
-      },
-      {
-       .desc = efl_lld_size2
-      }
-};
-
 /*===========================================================================*/
 /* Driver local functions.                                                   */
 /*===========================================================================*/
 
-static inline void stm32_flash_lock(EFlashDriver *eflp) {
+static inline void stm32_flash_lock(hal_efl_driver_c *self) {
 
-  eflp->flash->CR |= FLASH_CR_LOCK;
+  self->flash->CR |= FLASH_CR_LOCK;
 }
 
-static inline void stm32_flash_unlock(EFlashDriver *eflp) {
+static inline void stm32_flash_unlock(hal_efl_driver_c *self) {
 
-  eflp->flash->KEYR |= FLASH_KEY1;
-  eflp->flash->KEYR |= FLASH_KEY2;
+  self->flash->KEYR = FLASH_KEY1;
+  self->flash->KEYR = FLASH_KEY2;
 }
 
-static inline void stm32_flash_enable_pgm(EFlashDriver *eflp) {
+static inline void stm32_flash_enable_pgm(hal_efl_driver_c *self) {
 
-  eflp->flash->CR |= FLASH_CR_PG;
+  self->flash->CR |= FLASH_CR_PG;
 }
 
-static inline void stm32_flash_disable_pgm(EFlashDriver *eflp) {
+static inline void stm32_flash_disable_pgm(hal_efl_driver_c *self) {
 
-  eflp->flash->CR &= ~FLASH_CR_PG;
+  self->flash->CR &= ~FLASH_CR_PG;
 }
 
-static inline void stm32_flash_clear_status(EFlashDriver *eflp) {
+static inline void stm32_flash_clear_status(hal_efl_driver_c *self) {
 
-  eflp->flash->SR = 0x0000FFFFU;
+  self->flash->SR = 0x0000FFFFU;
 }
 
-static inline void stm32_flash_wait_busy(EFlashDriver *eflp) {
+static inline void stm32_flash_wait_busy(hal_efl_driver_c *self) {
 
-  /* Wait for busy bit clear.*/
-  while ((eflp->flash->SR & FLASH_SR_BSY) != 0U) {
+  while ((self->flash->SR & FLASH_SR_BSY) != 0U) {
   }
 }
 
-static inline size_t stm32_flash_get_size(void) {
-  return *(uint16_t*)((uint32_t) STM32_FLASH_SIZE_REGISTER) * STM32_FLASH_SIZE_SCALE;
+static inline uint32_t stm32_flash_get_size_kb(void) {
+
+  return (uint32_t)*(const volatile uint16_t *)STM32_FLASH_SIZE_REGISTER;
 }
 
-static inline bool stm32_flash_dual_bank(EFlashDriver *eflp) {
+static inline bool stm32_flash_dual_bank(hal_efl_driver_c *self) {
+  uint32_t mask;
 
-#if STM32_FLASH_NUMBER_OF_BANKS > 1
-  return ((eflp->flash->OPTR & (FLASH_OPTR_DBANK | FLASH_OPTR_DB1M)) != 0U);
-#endif
-  return false;
+  /* The dual bank mode is controlled by DBANK in devices with the maximum
+     flash size and by DB1M (DB512K) in devices with half that size, the
+     other bit has no meaning and must be ignored.*/
+  if (stm32_flash_get_size_kb() == STM32_FLASH_MAX_SIZE_KB) {
+    mask = FLASH_OPTR_DBANK;
+  }
+  else {
+    mask = FLASH_OPTR_DB1M;
+  }
+
+  return (self->flash->OPTR & mask) != 0U;
 }
 
-static inline flash_error_t stm32_flash_check_errors(EFlashDriver *eflp) {
-  uint32_t sr = eflp->flash->SR;
+/* Disables the data cache, returns its previous enable bit.*/
+static uint32_t stm32_flash_disable_dcache(hal_efl_driver_c *self) {
+  uint32_t acr;
+  syssts_t sts;
 
-  /* Clearing error conditions.*/
-  eflp->flash->SR = sr & 0x0000FFFFU;
+  /* FLASH_ACR is shared with the clock initialization and switching code.*/
+  sts = chSysGetStatusAndLockX();
+  acr = self->flash->ACR;
+  self->flash->ACR = acr & ~FLASH_ACR_DCEN;
+  chSysRestoreStatusX(sts);
 
-  /* Some errors are only caught by assertion.*/
+  return acr & FLASH_ACR_DCEN;
+}
+
+/* Flushes and enables the caches specified as a mask of FLASH_ACR_ICEN and
+   FLASH_ACR_DCEN, the caches can only be reset while disabled.*/
+static void stm32_flash_flush_caches(hal_efl_driver_c *self, uint32_t caches) {
+  uint32_t acr, reset;
+  syssts_t sts;
+
+  reset = 0U;
+  if ((caches & FLASH_ACR_ICEN) != 0U) {
+    reset |= FLASH_ACR_ICRST;
+  }
+  if ((caches & FLASH_ACR_DCEN) != 0U) {
+    reset |= FLASH_ACR_DCRST;
+  }
+
+  sts = chSysGetStatusAndLockX();
+  acr = self->flash->ACR & ~caches;
+  self->flash->ACR = acr;
+  self->flash->ACR = acr | reset;
+  self->flash->ACR = acr;
+  self->flash->ACR = acr | caches;
+  chSysRestoreStatusX(sts);
+}
+
+static inline flash_error_t stm32_flash_check_errors(hal_efl_driver_c *self) {
+  uint32_t sr = self->flash->SR;
+
+  self->flash->SR = sr & 0x0000FFFFU;
+
   chDbgAssert((sr & (FLASH_SR_FASTERR |
                        FLASH_SR_MISERR |
                        FLASH_SR_SIZERR)) == 0U, "unexpected flash error");
 
-  /* Decoding relevant errors.*/
   if ((sr & FLASH_SR_WRPERR) != 0U) {
     return FLASH_ERROR_HW_FAILURE;
   }
 
   if ((sr & (FLASH_SR_PGAERR | FLASH_SR_PROGERR | FLASH_SR_OPERR)) != 0U) {
-    return eflp->state == FLASH_PGM ? FLASH_ERROR_PROGRAM : FLASH_ERROR_ERASE;
+    return self->state == FLASH_PGM ? FLASH_ERROR_PROGRAM : FLASH_ERROR_ERASE;
   }
 
   return FLASH_NO_ERROR;
 }
-
-/*===========================================================================*/
-/* Driver interrupt handlers.                                                */
-/*===========================================================================*/
 
 /*===========================================================================*/
 /* Driver exported functions.                                                */
@@ -209,311 +174,221 @@ static inline flash_error_t stm32_flash_check_errors(EFlashDriver *eflp) {
  * @notapi
  */
 void efl_lld_init(void) {
+  uint32_t size_kb, sector_size;
 
-  /* Driver initialization.*/
+  size_kb = stm32_flash_get_size_kb();
+  chDbgAssert((size_kb == STM32_FLASH_MAX_SIZE_KB) ||
+              (size_kb == (STM32_FLASH_MAX_SIZE_KB / 2U)),
+              "unexpected flash size");
+
   eflObjectInit(&EFLD1);
   EFLD1.flash = FLASH;
-  /* Find the size of the flash and set descriptor reference. */
-  uint8_t i;
-  for (i = 0; i < (sizeof(efl_lld_flash_sizes) / sizeof(efl_lld_size_t)); i++) {
-    if (efl_lld_flash_sizes[i].desc->size == stm32_flash_get_size()) {
-      EFLD1.descriptor = efl_lld_flash_sizes[i].desc;
-      if (stm32_flash_dual_bank(&EFLD1)) {
-        /* Point to the dual bank descriptor. */
-        EFLD1.descriptor++;
-      }
-      return;
-    }
+
+  /* The size of the sectors depends on the bank mode.*/
+  if (stm32_flash_dual_bank(&EFLD1)) {
+    sector_size = STM32_FLASH_SECTOR_SIZE_DUAL;
   }
-  chDbgAssert(false, "invalid flash configuration");
+  else {
+    sector_size = STM32_FLASH_SECTOR_SIZE_SINGLE;
+  }
+
+  EFLD1.descriptor.attributes    = FLASH_ATTR_ERASED_IS_ONE |
+                                   FLASH_ATTR_MEMORY_MAPPED |
+                                   FLASH_ATTR_ECC_CAPABLE   |
+                                   FLASH_ATTR_ECC_ZERO_LINE_CAPABLE;
+  EFLD1.descriptor.page_size     = STM32_FLASH_LINE_SIZE;
+  EFLD1.descriptor.sectors_count = (size_kb * 1024U) / sector_size;
+  EFLD1.descriptor.sectors       = NULL;
+  EFLD1.descriptor.sectors_size  = sector_size;
+  EFLD1.descriptor.address       = (uint8_t *)FLASH_BASE;
+  EFLD1.descriptor.size          = size_kb * 1024U;
 }
 
 /**
  * @brief   Configures and activates the Embedded Flash peripheral.
  *
- * @param[in] eflp      pointer to a @p EFlashDriver structure
+ * @param[in,out] self          Pointer to an EFL driver instance.
+ * @return                      The operation status.
  *
  * @notapi
  */
-void efl_lld_start(EFlashDriver *eflp) {
-  stm32_flash_unlock(eflp);
-  FLASH->CR = 0x00000000U;
+msg_t efl_lld_start(hal_efl_driver_c *self) {
+
+  stm32_flash_unlock(self);
+  self->flash->CR = 0x00000000U;
+
+  return HAL_RET_SUCCESS;
 }
 
 /**
  * @brief   Deactivates the Embedded Flash peripheral.
  *
- * @param[in] eflp      pointer to a @p EFlashDriver structure
+ * @param[in,out] self          Pointer to an EFL driver instance.
  *
  * @notapi
  */
-void efl_lld_stop(EFlashDriver *eflp) {
+void efl_lld_stop(hal_efl_driver_c *self) {
 
-  stm32_flash_lock(eflp);
-}
-
-/**
- * @brief   Gets the flash descriptor structure.
- *
- * @param[in] ip                    pointer to a @p EFlashDriver instance
- * @return                          A flash device descriptor.
- * @retval                          Pointer to single bank if DBM not enabled.
- * @retval                          Pointer to bank1 if DBM enabled.
- *
- * @notapi
- */
-const flash_descriptor_t *efl_lld_get_descriptor(void *instance) {
-  EFlashDriver *devp = (EFlashDriver *)instance;
-  return devp->descriptor;
+  stm32_flash_lock(self);
 }
 
 /**
  * @brief   Read operation.
  *
- * @param[in] ip                    pointer to a @p EFlashDriver instance
- * @param[in] offset                offset within full flash address space
- * @param[in] n                     number of bytes to be read
- * @param[out] rp                   pointer to the data buffer
- * @return                          An error code.
- * @retval FLASH_NO_ERROR           if there is no erase operation in progress.
- * @retval FLASH_BUSY_ERASING       if there is an erase operation in progress.
- * @retval FLASH_ERROR_READ         if the read operation failed.
- * @retval FLASH_ERROR_HW_FAILURE   if access to the memory failed.
+ * @param[in,out] self          Pointer to an EFL driver instance.
+ * @param[in]     offset        Offset within the flash address space.
+ * @param[in]     n             Number of bytes to be read.
+ * @param[out]    rp            Pointer to the data buffer.
+ * @return                      An error code.
  *
  * @notapi
  */
-flash_error_t efl_lld_read(void *instance, flash_offset_t offset,
+flash_error_t efl_lld_read(hal_efl_driver_c *self, flash_offset_t offset,
                            size_t n, uint8_t *rp) {
-  EFlashDriver *devp = (EFlashDriver *)instance;
   flash_error_t err = FLASH_NO_ERROR;
 
-  chDbgCheck((instance != NULL) && (rp != NULL) && (n > 0U));
+  chDbgCheck((self != NULL) && (rp != NULL) && (n > 0U));
+  chDbgCheck((size_t)offset + n <= (size_t)self->descriptor.size);
+  chDbgAssert(self->state == FLASH_READ, "invalid state");
 
-  const flash_descriptor_t *bank = efl_lld_get_descriptor(instance);
-  chDbgCheck((size_t)offset + n <= (size_t)bank->size);
-  chDbgAssert((devp->state == FLASH_READY) || (devp->state == FLASH_ERASE),
-                "invalid state");
+  stm32_flash_clear_status(self);
+  memcpy((void *)rp, (const void *)(self->descriptor.address + offset), n);
 
-  /* No reading while erasing.*/
-  if (devp->state == FLASH_ERASE) {
-    return FLASH_BUSY_ERASING;
-  }
-
-  /* FLASH_READ state while the operation is performed.*/
-  devp->state = FLASH_READ;
-
-  /* Clearing error status bits.*/
-  stm32_flash_clear_status(devp);
-
-  /* Actual read implementation.*/
-  memcpy((void *)rp, (const void *)efl_lld_get_descriptor(instance)->address
-                                   + offset, n);
-
-  /* Checking for errors after reading.*/
-  if ((devp->flash->SR & FLASH_SR_RDERR) != 0U) {
+  if ((self->flash->SR & FLASH_SR_RDERR) != 0U) {
     err = FLASH_ERROR_READ;
   }
 
-  /* Ready state again.*/
-  devp->state = FLASH_READY;
-
   return err;
-
 }
 
 /**
  * @brief   Program operation.
- * @note    The device supports ECC. It is only possible to write erased
- *          pages once except when writing all zeroes to a location.
  *
- * @param[in] ip                    pointer to a @p EFlashDriver instance
- * @param[in] offset                offset within full flash address space
- * @param[in] n                     number of bytes to be programmed
- * @param[in] pp                    pointer to the data buffer
- * @return                          An error code.
- * @retval FLASH_NO_ERROR           if there is no erase operation in progress.
- * @retval FLASH_BUSY_ERASING       if there is an erase operation in progress.
- * @retval FLASH_ERROR_PROGRAM      if the program operation failed.
- * @retval FLASH_ERROR_HW_FAILURE   if access to the memory failed.
+ * @param[in,out] self          Pointer to an EFL driver instance.
+ * @param[in]     offset        Offset within the flash address space.
+ * @param[in]     n             Number of bytes to be programmed.
+ * @param[in]     pp            Pointer to the data buffer.
+ * @return                      An error code.
  *
  * @notapi
  */
-flash_error_t efl_lld_program(void *instance, flash_offset_t offset,
+flash_error_t efl_lld_program(hal_efl_driver_c *self, flash_offset_t offset,
                               size_t n, const uint8_t *pp) {
-  EFlashDriver *devp = (EFlashDriver *)instance;
-  const flash_descriptor_t *bank = efl_lld_get_descriptor(instance);
   flash_error_t err = FLASH_NO_ERROR;
+  uint32_t dcen;
 
-  chDbgCheck((instance != NULL) && (pp != NULL) && (n > 0U));
-  chDbgCheck((size_t)offset + n <= (size_t)bank->size);
-  chDbgAssert((devp->state == FLASH_READY) || (devp->state == FLASH_ERASE),
-                "invalid state");
+  chDbgCheck((self != NULL) && (pp != NULL) && (n > 0U));
+  chDbgCheck((size_t)offset + n <= (size_t)self->descriptor.size);
+  chDbgAssert(self->state == FLASH_PGM, "invalid state");
 
-  /* No programming while erasing.*/
-  if (devp->state == FLASH_ERASE) {
-    return FLASH_BUSY_ERASING;
-  }
+  stm32_flash_clear_status(self);
 
-  /* FLASH_PGM state while the operation is performed.*/
-  devp->state = FLASH_PGM;
+  /* The data cache must be disabled while programming, it could be corrupted
+     by reads from the other bank, see erratum ES0393, 2.2.2.*/
+  dcen = stm32_flash_disable_dcache(self);
 
-  /* Clearing error status bits.*/
-  stm32_flash_clear_status(devp);
+  stm32_flash_enable_pgm(self);
 
-  /* Enabling PGM mode in the controller.*/
-  stm32_flash_enable_pgm(devp);
-
-  /* Actual program implementation.*/
   while (n > 0U) {
     volatile uint32_t *address;
-
+    uintptr_t address_value;
     union {
-      uint32_t  w[STM32_FLASH_LINE_SIZE / sizeof (uint32_t)];
-      uint8_t   b[STM32_FLASH_LINE_SIZE / sizeof (uint8_t)];
+      uint32_t  w[STM32_FLASH_LINE_SIZE / sizeof(uint32_t)];
+      uint8_t   b[STM32_FLASH_LINE_SIZE / sizeof(uint8_t)];
     } line;
+    unsigned i;
 
-    /* Unwritten bytes are initialized to all ones.*/
-    line.w[0] = 0xFFFFFFFFU;
-    line.w[1] = 0xFFFFFFFFU;
+    for (i = 0U; i < (unsigned)(STM32_FLASH_LINE_SIZE / sizeof(uint32_t)); i++) {
+      line.w[i] = 0xFFFFFFFFU;
+    }
 
-    /* Programming address aligned to flash lines.*/
-    address = (volatile uint32_t *)(bank->address +
-                                    (offset & ~STM32_FLASH_LINE_MASK));
+    address_value = (uintptr_t)self->descriptor.address +
+                    (uintptr_t)(offset & ~STM32_FLASH_LINE_MASK);
+    chDbgAssert((address_value & (uintptr_t)(sizeof(uint32_t) - 1U)) == 0U,
+                  "unaligned flash line");
+    address = (volatile uint32_t *)address_value;
 
-    /* Copying data inside the prepared line.*/
     do {
       line.b[offset & STM32_FLASH_LINE_MASK] = *pp;
       offset++;
       n--;
       pp++;
-    }
-    while ((n > 0U) & ((offset & STM32_FLASH_LINE_MASK) != 0U));
+    } while ((n > 0U) && ((offset & STM32_FLASH_LINE_MASK) != 0U));
 
-    /* Programming line.*/
-    address[0] = line.w[0];
-    address[1] = line.w[1];
-    stm32_flash_wait_busy(devp);
-    err = stm32_flash_check_errors(devp);
+    for (i = 0U; i < (unsigned)(STM32_FLASH_LINE_SIZE / sizeof(uint32_t)); i++) {
+      address[i] = line.w[i];
+    }
+
+    stm32_flash_wait_busy(self);
+    err = stm32_flash_check_errors(self);
     if (err != FLASH_NO_ERROR) {
       break;
     }
   }
 
-  /* Disabling PGM mode in the controller.*/
-  stm32_flash_disable_pgm(devp);
+  stm32_flash_disable_pgm(self);
 
-  /* Ready state again.*/
-  devp->state = FLASH_READY;
+  /* Data cache enabled again, if it was, after a flush.*/
+  stm32_flash_flush_caches(self, dcen);
 
   return err;
 }
 
 /**
  * @brief   Starts a whole-device erase operation.
- * @note    This function only erases bank 2 if it is present. Bank 1 is not
- *          allowed since it is normally where the primary program is located.
- *          Pages on bank 1 can be individually erased.
+ * @note    Only bank 2 is erased, and only in dual bank mode, bank 1 is
+ *          normally where the program is located.
  *
- * @param[in] ip                    pointer to a @p EFlashDriver instance
- * @return                          An error code.
- * @retval FLASH_NO_ERROR           if there is no erase operation in progress.
- * @retval FLASH_BUSY_ERASING       if there is an erase operation in progress.
- * @retval FLASH_ERROR_HW_FAILURE   if access to the memory failed.
+ * @param[in,out] self          Pointer to an EFL driver instance.
+ * @return                      An error code.
  *
  * @notapi
  */
-flash_error_t efl_lld_start_erase_all(void *instance) {
-  EFlashDriver *devp = (EFlashDriver *)instance;
+flash_error_t efl_lld_start_erase_all(hal_efl_driver_c *self) {
 
-  chDbgCheck(instance != NULL);
-  chDbgAssert((devp->state == FLASH_READY) || (devp->state == FLASH_ERASE),
-                "invalid state");
+  chDbgCheck(self != NULL);
+  chDbgAssert(self->state == FLASH_ERASE, "invalid state");
 
-  /* No erasing while erasing.*/
-  if (devp->state == FLASH_ERASE) {
-    return FLASH_BUSY_ERASING;
-  }
-
-#if defined(FLASH_CR_MER2)
-  /* If dual bank is active then mass erase bank2. */
-  if (stm32_flash_dual_bank(devp)) {
-
-    /* FLASH_ERASE state while the operation is performed.*/
-    devp->state = FLASH_ERASE;
-
-    /* Clearing error status bits.*/
-    stm32_flash_clear_status(devp);
-
-    devp->flash->CR |= FLASH_CR_MER2;
-    devp->flash->CR |= FLASH_CR_STRT;
+  if (stm32_flash_dual_bank(self)) {
+    stm32_flash_clear_status(self);
+    self->flash->CR |= FLASH_CR_MER2;
+    self->flash->CR |= FLASH_CR_STRT;
     return FLASH_NO_ERROR;
   }
-#endif
 
-  /* Mass erase not allowed. */
   return FLASH_ERROR_UNIMPLEMENTED;
 }
 
 /**
- * @brief   Starts an sector erase operation.
+ * @brief   Starts a sector erase operation.
  *
- * @param[in] ip                    pointer to a @p EFlashDriver instance
- * @param[in] sector                sector to be erased
- *                                  this is an index within the total sectors
- *                                  in a flash bank
- * @return                          An error code.
- * @retval FLASH_NO_ERROR           if there is no erase operation in progress.
- * @retval FLASH_BUSY_ERASING       if there is an erase operation in progress.
- * @retval FLASH_ERROR_HW_FAILURE   if access to the memory failed.
+ * @param[in,out] self          Pointer to an EFL driver instance.
+ * @param[in]     sector        Sector to be erased.
+ * @return                      An error code.
  *
  * @notapi
  */
-flash_error_t efl_lld_start_erase_sector(void *instance,
+flash_error_t efl_lld_start_erase_sector(hal_efl_driver_c *self,
                                          flash_sector_t sector) {
-  EFlashDriver *devp = (EFlashDriver *)instance;
-  const flash_descriptor_t *bank = efl_lld_get_descriptor(instance);
-  chDbgCheck(instance != NULL);
-  chDbgCheck(sector < bank->sectors_count);
-  chDbgAssert((devp->state == FLASH_READY) || (devp->state == FLASH_ERASE),
-                "invalid state");
 
-  /* No erasing while erasing.*/
-  if (devp->state == FLASH_ERASE) {
-    return FLASH_BUSY_ERASING;
+  chDbgCheck(self != NULL);
+  chDbgCheck(sector < self->descriptor.sectors_count);
+  chDbgAssert(self->state == FLASH_ERASE, "invalid state");
+
+  stm32_flash_clear_status(self);
+  self->flash->CR |= FLASH_CR_PER;
+
+  /* Bank selection, the bit must be zero in single bank mode.*/
+  self->flash->CR &= ~FLASH_CR_BKER;
+  if (stm32_flash_dual_bank(self) &&
+      (sector >= (self->descriptor.sectors_count / 2U))) {
+    sector -= (self->descriptor.sectors_count / 2U);
+    self->flash->CR |= FLASH_CR_BKER;
   }
 
-  /* FLASH_PGM state while the operation is performed.*/
-  devp->state = FLASH_ERASE;
-
-  /* Clearing error status bits.*/
-  stm32_flash_clear_status(devp);
-
-  /* Enable page erase.*/
-  devp->flash->CR |= FLASH_CR_PER;
-
-#if defined(FLASH_CR_BKER)
-  /* If dual bank is active then setup relevant bank. */
-  if (stm32_flash_dual_bank(devp)) {
-    if (sector < (bank->sectors_count / 2)) {
-      /* First bank.*/
-      devp->flash->CR &= ~FLASH_CR_BKER;
-    }
-    else {
-      /* Second bank. Adjust sector index. */
-      sector -= (bank->sectors_count / 2);
-      devp->flash->CR |= FLASH_CR_BKER;
-    }
-  }
-#endif
-
-  /* Mask off the page selection bits.*/
-  devp->flash->CR &= ~FLASH_CR_PNB;
-
-  /* Set the page selection bits.*/
-  devp->flash->CR |= sector << FLASH_CR_PNB_Pos;
-
-  /* Start the erase.*/
-  devp->flash->CR |= FLASH_CR_STRT;
+  self->flash->CR &= ~FLASH_CR_PNB;
+  self->flash->CR |= sector << FLASH_CR_PNB_Pos;
+  self->flash->CR |= FLASH_CR_STRT;
 
   return FLASH_NO_ERROR;
 }
@@ -521,107 +396,69 @@ flash_error_t efl_lld_start_erase_sector(void *instance,
 /**
  * @brief   Queries the driver for erase operation progress.
  *
- * @param[in] ip                    pointer to a @p EFlashDriver instance
- * @param[out] msec                 recommended time, in milliseconds, that
- *                                  should be spent before calling this
- *                                  function again, can be @p NULL
- * @return                          An error code.
- * @retval FLASH_NO_ERROR           if there is no erase operation in progress.
- * @retval FLASH_BUSY_ERASING       if there is an erase operation in progress.
- * @retval FLASH_ERROR_ERASE        if the erase operation failed.
- * @retval FLASH_ERROR_HW_FAILURE   if access to the memory failed.
+ * @param[in,out] self          Pointer to an EFL driver instance.
+ * @param[out]    msec          Recommended delay before polling again.
+ * @return                      An error code.
  *
- * @api
+ * @notapi
  */
-flash_error_t efl_lld_query_erase(void *instance, uint32_t *msec) {
-  EFlashDriver *devp = (EFlashDriver *)instance;
-  flash_error_t err;
+flash_error_t efl_lld_query_erase(hal_efl_driver_c *self, unsigned *msec) {
 
-  /* If there is an erase in progress then the device must be checked.*/
-  if (devp->state == FLASH_ERASE) {
+  chDbgCheck(self != NULL);
+  chDbgAssert(self->state == FLASH_ERASE, "invalid state");
 
-    /* Checking for operation in progress.*/
-    if ((devp->flash->SR & FLASH_SR_BSY) == 0U) {
+  if ((self->flash->SR & FLASH_SR_BSY) == 0U) {
+    self->flash->CR &= ~(FLASH_CR_MER1 | FLASH_CR_MER2 | FLASH_CR_PER);
 
-      /* Disabling the various erase control bits.*/
-      devp->flash->CR &= ~(FLASH_CR_MER1 |
-#if defined(FLASH_CR_MER2)
-                           FLASH_CR_MER2 |
-#endif
-                           FLASH_CR_PER);
+    /* The caches could still hold the previous content.*/
+    stm32_flash_flush_caches(self, self->flash->ACR &
+                                   (FLASH_ACR_ICEN | FLASH_ACR_DCEN));
 
-      /* No operation in progress, checking for errors.*/
-      err = stm32_flash_check_errors(devp);
-
-      /* Back to ready state.*/
-      devp->state = FLASH_READY;
-    }
-    else {
-      /* Recommended time before polling again. This is a simplified
-         implementation.*/
-      if (msec != NULL) {
-        *msec = (uint32_t)STM32_FLASH_WAIT_TIME_MS;
-      }
-
-      err = FLASH_BUSY_ERASING;
-    }
-  }
-  else {
-    err = FLASH_NO_ERROR;
+    return stm32_flash_check_errors(self);
   }
 
-  return err;
+  if (msec != NULL) {
+    *msec = (unsigned)STM32_FLASH_WAIT_TIME_MS;
+  }
+
+  return FLASH_BUSY_ERASING;
 }
 
 /**
  * @brief   Returns the erase state of a sector.
  *
- * @param[in] ip                    pointer to a @p EFlashDriver instance
- * @param[in] sector                sector to be verified
- * @return                          An error code.
- * @retval FLASH_NO_ERROR           if the sector is erased.
- * @retval FLASH_BUSY_ERASING       if there is an erase operation in progress.
- * @retval FLASH_ERROR_VERIFY       if the verify operation failed.
- * @retval FLASH_ERROR_HW_FAILURE   if access to the memory failed.
+ * @param[in,out] self          Pointer to an EFL driver instance.
+ * @param[in]     sector        Sector to be verified.
+ * @return                      An error code.
  *
  * @notapi
  */
-flash_error_t efl_lld_verify_erase(void *instance, flash_sector_t sector) {
-  EFlashDriver *devp = (EFlashDriver *)instance;
+flash_error_t efl_lld_verify_erase(hal_efl_driver_c *self,
+                                   flash_sector_t sector) {
   uint32_t *address;
-  const flash_descriptor_t *bank = efl_lld_get_descriptor(instance);
+  uintptr_t address_value;
   flash_error_t err = FLASH_NO_ERROR;
+  uint32_t sector_size;
   unsigned i;
 
-  chDbgCheck(instance != NULL);
-  chDbgCheck(sector < bank->sectors_count);
-  chDbgAssert((devp->state == FLASH_READY) || (devp->state == FLASH_ERASE),
-                "invalid state");
+  chDbgCheck(self != NULL);
+  chDbgCheck(sector < self->descriptor.sectors_count);
+  chDbgAssert(self->state == FLASH_READ, "invalid state");
 
-  /* No verifying while erasing.*/
-  if (devp->state == FLASH_ERASE) {
-    return FLASH_BUSY_ERASING;
-  }
+  address_value = (uintptr_t)self->descriptor.address +
+                  (uintptr_t)flashGetSectorOffset(self, sector);
+  chDbgAssert((address_value & (uintptr_t)(sizeof(uint32_t) - 1U)) == 0U,
+                "unaligned flash sector");
+  address = (uint32_t *)address_value;
+  sector_size = flashGetSectorSize(self, sector);
 
-  /* Address of the sector in the bank.*/
-  address = (uint32_t *)(bank->address +
-                        flashGetSectorOffset(getBaseFlash(devp), sector));
-
-  /* FLASH_READ state while the operation is performed.*/
-  devp->state = FLASH_READ;
-
-  /* Scanning the sector space.*/
-  uint32_t sector_size = flashGetSectorSize(getBaseFlash(devp), sector);
-  for (i = 0U; i < sector_size / sizeof(uint32_t); i++) {
+  for (i = 0U; i < (unsigned)(sector_size / sizeof(uint32_t)); i++) {
     if (*address != 0xFFFFFFFFU) {
       err = FLASH_ERROR_VERIFY;
       break;
     }
     address++;
   }
-
-  /* Ready state again.*/
-  devp->state = FLASH_READY;
 
   return err;
 }

@@ -111,6 +111,43 @@ static inline void stm32_flash_wait_busy(EFlashDriver *eflp) {
   }
 }
 
+/* Disables the data cache, returns its previous enable bit.*/
+static uint32_t stm32_flash_disable_dcache(EFlashDriver *eflp) {
+  uint32_t acr;
+  syssts_t sts;
+
+  /* FLASH_ACR is shared with the clock initialization and switching code.*/
+  sts = osalSysGetStatusAndLockX();
+  acr = eflp->flash->ACR;
+  eflp->flash->ACR = acr & ~FLASH_ACR_DCEN;
+  osalSysRestoreStatusX(sts);
+
+  return acr & FLASH_ACR_DCEN;
+}
+
+/* Flushes and enables the caches specified as a mask of FLASH_ACR_ICEN and
+   FLASH_ACR_DCEN, the caches can only be reset while disabled.*/
+static void stm32_flash_flush_caches(EFlashDriver *eflp, uint32_t caches) {
+  uint32_t acr, reset;
+  syssts_t sts;
+
+  reset = 0U;
+  if ((caches & FLASH_ACR_ICEN) != 0U) {
+    reset |= FLASH_ACR_ICRST;
+  }
+  if ((caches & FLASH_ACR_DCEN) != 0U) {
+    reset |= FLASH_ACR_DCRST;
+  }
+
+  sts = osalSysGetStatusAndLockX();
+  acr = eflp->flash->ACR & ~caches;
+  eflp->flash->ACR = acr;
+  eflp->flash->ACR = acr | reset;
+  eflp->flash->ACR = acr;
+  eflp->flash->ACR = acr | caches;
+  osalSysRestoreStatusX(sts);
+}
+
 static inline flash_error_t stm32_flash_check_errors(EFlashDriver *eflp) {
   uint32_t sr = eflp->flash->SR;
 
@@ -266,6 +303,7 @@ flash_error_t efl_lld_program(void *instance, flash_offset_t offset,
                               size_t n, const uint8_t *pp) {
   EFlashDriver *devp = (EFlashDriver *)instance;
   flash_error_t err = FLASH_NO_ERROR;
+  uint32_t dcen;
 
   osalDbgCheck((instance != NULL) && (pp != NULL) && (n > 0U));
   osalDbgCheck((size_t)offset + n <= (size_t)efl_lld_descriptor.size);
@@ -283,6 +321,10 @@ flash_error_t efl_lld_program(void *instance, flash_offset_t offset,
 
   /* Clearing error status bits.*/
   stm32_flash_clear_status(devp);
+
+  /* The data cache must be disabled while programming, it could be corrupted
+     by reads from the other bank, see erratum ES0250, 2.2.14.*/
+  dcen = stm32_flash_disable_dcache(devp);
 
   /* Enabling PGM mode in the controller.*/
   stm32_flash_enable_pgm(devp);
@@ -325,6 +367,9 @@ flash_error_t efl_lld_program(void *instance, flash_offset_t offset,
 
   /* Disabling PGM mode in the controller.*/
   stm32_flash_disable_pgm(devp);
+
+  /* Data cache enabled again, if it was, after a flush.*/
+  stm32_flash_flush_caches(devp, dcen);
 
   /* Ready state again.*/
   devp->state = FLASH_READY;
@@ -465,6 +510,10 @@ flash_error_t efl_lld_query_erase(void *instance, uint32_t *msec) {
 
       /* No operation in progress, checking for errors.*/
       err = stm32_flash_check_errors(devp);
+
+      /* The caches could still hold the previous content.*/
+      stm32_flash_flush_caches(devp, devp->flash->ACR &
+                                     (FLASH_ACR_ICEN | FLASH_ACR_DCEN));
 
       /* Back to ready state.*/
       devp->state = FLASH_READY;

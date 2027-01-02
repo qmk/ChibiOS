@@ -31,12 +31,47 @@
 /* Driver constants.                                                         */
 /*===========================================================================*/
 
+/**
+ * @name    Flash memory organization
+ * @note    The flash size is the maximum size of the device or half of it.
+ * @{
+ */
+/**
+ * @brief   Address of the flash size register, the size is in KB.
+ */
+#define STM32_FLASH_SIZE_REGISTER           FLASHSIZE_BASE
+
+/**
+ * @brief   Maximum flash size of the selected device in KB.
+ */
+#if defined(STM32L4P5xx) || defined(STM32L4Q5xx) || defined(__DOXYGEN__)
+#define STM32_FLASH_MAX_SIZE_KB             1024U
+#else
+#define STM32_FLASH_MAX_SIZE_KB             2048U
+#endif
+
+/**
+ * @brief   Programming unit in bytes.
+ */
+#define STM32_FLASH_LINE_SIZE               8U
+
+/**
+ * @brief   Sector size in single bank mode.
+ */
+#define STM32_FLASH_SECTOR_SIZE_SINGLE      8192U
+
+/**
+ * @brief   Sector size in dual bank mode.
+ */
+#define STM32_FLASH_SECTOR_SIZE_DUAL        4096U
+/** @} */
+
 /*===========================================================================*/
 /* Driver pre-compile time settings.                                         */
 /*===========================================================================*/
 
 /**
- * @name    STM32L4xx configuration options
+ * @name    STM32L4+ configuration options
  * @{
  */
 /**
@@ -51,59 +86,11 @@
 /* Derived constants and error checks.                                       */
 /*===========================================================================*/
 
-#if defined(STM32L4P5xx) || defined(STM32L4Q5xx) || defined(STM32L4R5xx) || \
-    defined(STM32L4R7xx) || defined(STM32L4R9xx) || defined(STM32L4S5xx) || \
-    defined(STM32L4S7xx) || defined(STM32L4S9xx) || defined(__DOXYGEN__)
-
-/* Flash size register. */
-#define STM32_FLASH_SIZE_REGISTER           FLASHSIZE_BASE
-#define STM32_FLASH_SIZE_SCALE              1024U
-
-/*
- * Device flash size is:
- *  1M for STM32L4+ suffix G devices
- *  2M for STM32L4+ suffix I devices.
- *
- * For 1M devices SBM is organised as 128 x 8K pages.
- * For 1M devices DBM is organised as 128 x 4K pages per bank.
- *
- * For 2M devices SBM is organised as 256 x 8K pages.
- * For 2M devices DBM is organised as 256 x 4K pages per bank.
- */
-
-#define STM32_FLASH_SIZE_1M                 1024U
-#define STM32_FLASH_SIZE_2M                 2048U
-#define STM32_FLASH_SECTORS_TOTAL_1M        128
-#define STM32_FLASH_SECTORS_TOTAL_2M        256
-
-/* Single bank mode bank 1 for 1M device.*/
-#define STM32_FLASH_SECTOR_SIZE_1M          ((STM32_FLASH_SIZE_1M           \
-                                              * STM32_FLASH_SIZE_SCALE)     \
-                                             / STM32_FLASH_SECTORS_TOTAL_1M)
-
-/* Dual bank mode banks 1 & 2 for 1M device.*/
-#define STM32_FLASH_DUAL_SECTOR_SIZE_1M     (STM32_FLASH_SECTOR_SIZE_1M / 2)
-
-/* Single bank mode bank 1 for 2M device.*/
-#define STM32_FLASH_SECTOR_SIZE_2M          ((STM32_FLASH_SIZE_2M           \
-                                              * STM32_FLASH_SIZE_SCALE)     \
-                                             / STM32_FLASH_SECTORS_TOTAL_2M)
-
-/* Dual bank mode banks 1 & 2 for 2M device.*/
-#define STM32_FLASH_DUAL_SECTOR_SIZE_2M     (STM32_FLASH_SECTOR_SIZE_2M / 2)
-
-#else
+#if !defined(STM32L4P5xx) && !defined(STM32L4Q5xx) && !defined(STM32L4R5xx) && \
+    !defined(STM32L4R7xx) && !defined(STM32L4R9xx) && !defined(STM32L4S5xx) && \
+    !defined(STM32L4S7xx) && !defined(STM32L4S9xx)
 #error "This EFL driver does not support the selected device"
 #endif
-
-/*===========================================================================*/
-/* Driver data structures and types.                                         */
-/*===========================================================================*/
-
-/* A flash size declaration. */
-typedef struct {
-  const flash_descriptor_t* desc;
-} efl_lld_size_t;
 
 /*===========================================================================*/
 /* Driver macros.                                                            */
@@ -113,41 +100,39 @@ typedef struct {
  * @brief   Low level fields of the embedded flash driver structure.
  */
 #define efl_lld_driver_fields                                               \
-  /* Flash registers.*/                                                     \
-  FLASH_TypeDef             *flash;                                         \
-  const flash_descriptor_t  *descriptor;
+  FLASH_TypeDef             *flash
 
 /**
  * @brief   Low level fields of the embedded flash configuration structure.
  */
 #define efl_lld_config_fields                                               \
-  /* Dummy configuration, it is not needed.*/                               \
-  uint32_t                  dummy;
+  uint32_t                  dummy
 
 /*===========================================================================*/
 /* External declarations.                                                    */
 /*===========================================================================*/
 
 #if !defined(__DOXYGEN__)
-extern EFlashDriver EFLD1;
+extern hal_efl_driver_c EFLD1;
 #endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
   void efl_lld_init(void);
-  void efl_lld_start(EFlashDriver *eflp);
-  void efl_lld_stop(EFlashDriver *eflp);
-  const flash_descriptor_t *efl_lld_get_descriptor(void *instance);
-  flash_error_t efl_lld_read(void *instance, flash_offset_t offset,
+  msg_t efl_lld_start(hal_efl_driver_c *self);
+  void efl_lld_stop(hal_efl_driver_c *self);
+  flash_error_t efl_lld_read(hal_efl_driver_c *self, flash_offset_t offset,
                              size_t n, uint8_t *rp);
-  flash_error_t efl_lld_program(void *instance, flash_offset_t offset,
-                                size_t n, const uint8_t *pp);
-  flash_error_t efl_lld_start_erase_all(void *instance);
-  flash_error_t efl_lld_start_erase_sector(void *instance,
+  flash_error_t efl_lld_program(hal_efl_driver_c *self,
+                                flash_offset_t offset, size_t n,
+                                const uint8_t *pp);
+  flash_error_t efl_lld_start_erase_all(hal_efl_driver_c *self);
+  flash_error_t efl_lld_start_erase_sector(hal_efl_driver_c *self,
                                            flash_sector_t sector);
-  flash_error_t efl_lld_query_erase(void *instance, uint32_t *msec);
-  flash_error_t efl_lld_verify_erase(void *instance, flash_sector_t sector);
+  flash_error_t efl_lld_query_erase(hal_efl_driver_c *self, unsigned *msec);
+  flash_error_t efl_lld_verify_erase(hal_efl_driver_c *self,
+                                     flash_sector_t sector);
 #ifdef __cplusplus
 }
 #endif
