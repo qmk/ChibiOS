@@ -688,11 +688,12 @@ void __sdu_unbind_impl(void *ip) {
 void __sdu_configured_impl(void *ip) {
   hal_serial_usb_driver_c *self = (hal_serial_usb_driver_c *)ip;
 
-  iqResetI(&self->iqueue);
-  oqResetI(&self->oqueue);
+  /* Before the reset, which can start a receive through the callback.*/
   self->last_txsize = 0U;
   self->tx_busy = false;
   self->rx_busy = false;
+  iqResetI(&self->iqueue);
+  oqResetI(&self->oqueue);
   sdu_add_flags_i(self, CHN_FL_CONNECTED);
   ioqResumeX(&self->iqueue);
   ioqResumeX(&self->oqueue);

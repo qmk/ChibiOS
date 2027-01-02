@@ -154,11 +154,74 @@ static void __bsio_push_data(hal_buffered_sio_c *bsiop) {
 }
 
 static void __bsio_pop_data(hal_buffered_sio_c *bsiop) {
+  /* The idle event stays on, an application can wait for it before it reads,
+     unless it comes with the data interrupt.*/
+  const sioevents_t rxmask = SIO_EV_ALL_ERRORS | SIO_EV_RX_NOTEMPTY |
+#if defined(SIO_LLD_RX_IDLE_SHARED)
+                             SIO_EV_RX_IDLE |
+#endif
+                             SIO_EV_RX_BREAK;
+  threads_queue_t *tqp = &bsiop->iqueue.q_waiting;
+  plain_queue_t *qp = &bsiop->iqueue.q_queue;
+  hal_sio_driver_c *siop = bsiop->siop;
+  sioevents_t enabled;
+  size_t n, size;
 
   /* RX FIFO needs to be fully emptied or SIO will not generate more RX FIFO
      events.*/
-  while (!sioIsRXEmptyX(bsiop->siop)) {
-    bsIncomingDataI(bsiop, sioGetX(bsiop->siop));
+  while (!sioIsRXEmptyX(siop)) {
+
+    if (qIsFullI(qp)) {
+      /* The data that does not fit is left in the receiver and its events are
+         switched off. Otherwise the interrupt would last, or be repeated, for
+         as long as data arrives and a reader could not run to make room.
+         Reading from the queue calls __bsio_inotify(), which goes on here.*/
+      if (bsiop->rxoff == SIO_EV_NONE) {
+        bsAddFlagsI(bsiop, CHN_FL_BUFFER_FULL_ERR);
+      }
+      enabled = sioGetEnableFlagsX(siop);
+      if ((enabled & rxmask) != SIO_EV_NONE) {
+        bsiop->rxoff |= enabled & rxmask;
+        sioWriteEnableFlagsX(siop, enabled & ~rxmask);
+      }
+      return;
+    }
+
+    /* The data goes straight in the queue, up to the end of its buffer.*/
+    size = (size_t)(qp->q_top - qp->q_wrptr);
+    if (size > qGetEmptyI(qp)) {
+      size = qGetEmptyI(qp);
+    }
+    n = sioAsyncReadX(siop, qp->q_wrptr, size);
+    if ((n == 0U) || (n > size)) {
+      /* Not expected, but the virtual SIO driver can return an error code.
+         One frame is taken without a buffer, leaving it in the receiver
+         would repeat the interrupt forever.*/
+      *qp->q_wrptr = (uint8_t)sioGetX(siop);
+      n = 1U;
+    }
+
+    if (qIsEmptyI(qp)) {
+      bsAddFlagsI(bsiop, CHN_FL_RX_NOTEMPTY);
+    }
+    qp->q_counter += n;
+    qp->q_wrptr   += n;
+    if (qp->q_wrptr >= qp->q_top) {
+      qp->q_wrptr = qp->q_buffer;
+    }
+
+    /* One thread is woken for each byte at most.*/
+    while ((n > 0U) && !chThdQueueIsEmptyI(tqp)) {
+      chThdDequeueNextI(tqp, MSG_OK);
+      n--;
+    }
+  }
+
+  /* Nothing is left behind, the events are switched on again.*/
+  if (bsiop->rxoff != SIO_EV_NONE) {
+    enabled = sioGetEnableFlagsX(siop) | bsiop->rxoff;
+    bsiop->rxoff = SIO_EV_NONE;
+    sioWriteEnableFlagsX(siop, enabled);
   }
 }
 
@@ -202,6 +265,24 @@ static void __bsio_default_cb(void *ip) {
   bsAddFlagsI(bsiop, (eventflags_t)(events & ~SIO_EV_ALL_DATA));
 
   chSysUnlockFromISR();
+}
+
+static void __bsio_inotify(io_queue_t *qp) {
+  const sioevents_t mask = SIO_EV_ALL_ERRORS | SIO_EV_RX_IDLE |
+                           SIO_EV_RX_BREAK;
+  hal_buffered_sio_c *bsiop = (hal_buffered_sio_c *)qGetLink(qp);
+  sioevents_t events;
+
+  /* There is room in the queue again. If data was left in the receiver it is
+     served from here until it has been emptied, its interrupt is off. The
+     events are taken before and after: on some peripherals the idle event is
+     gone once the data has been read, on others the read finds the events.*/
+  if (bsiop->rxoff != SIO_EV_NONE) {
+    events = sioGetAndClearEventsX(bsiop->siop, mask);
+    __bsio_pop_data(bsiop);
+    events |= sioGetAndClearEventsX(bsiop->siop, mask);
+    bsAddFlagsI(bsiop, (eventflags_t)(events | SIO_EV_RX_NOTEMPTY));
+  }
 }
 
 static void __bsio_onotify(io_queue_t *qp) {
@@ -1276,7 +1357,8 @@ void *__bsio_objinit_impl(void *ip, const void *vmt, hal_sio_driver_c *siop,
   chEvtObjectInit(&self->event);
   self->flags = CHN_FL_NONE;
   self->sync_txend = NULL;
-  iqObjectInit(&self->iqueue, ib, ibsize, NULL, NULL);
+  self->rxoff = SIO_EV_NONE;
+  iqObjectInit(&self->iqueue, ib, ibsize, __bsio_inotify, (void *)self);
   oqObjectInit(&self->oqueue, ob, obsize, __bsio_onotify, (void *)self);
   self->siop = siop;
 
@@ -1356,6 +1438,7 @@ void __bsio_stop_impl(void *ip, driver_state_t prevstate) {
   chSysLock();
   drvSetCallbackX(self->siop, NULL);
   drvSetArgumentX(self->siop, NULL);
+  self->rxoff = SIO_EV_NONE;
   chSysUnlock();
 
   drvStop(self->siop);

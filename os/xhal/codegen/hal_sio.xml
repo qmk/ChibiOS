@@ -1019,6 +1019,14 @@ return (const void *)sio_lld_selcfg(self, cfgnum);]]></implementation>
           @p CHN_CTL_TX_WAIT before the stop if the output must be sent.
           Output written while the driver is stopped stays in the queue, the
           next successful start sends it.</note>
+        <note>When more data comes than the input queue can hold the rest
+          stays in the receiver, its data interrupt is switched off and
+          @p CHN_FL_BUFFER_FULL_ERR is reported once. What the receiver
+          cannot hold is lost, an overrun found by the receiver is reported
+          as @p CHN_FL_OVERRUN_ERR by the next read at the latest. Reading
+          from the queue, or resetting it, fetches the data left in the
+          receiver. The interrupt is switched on again once the receiver is
+          empty.</note>
         <note>Serialize live configuration changes with output and
           @p CHN_CTL_TX_WAIT. The wrapper rejects a configuration change
           while a drain is waiting for transmission to finish.</note>
@@ -1136,6 +1144,10 @@ return HAL_RET_UNKNOWN_CTL;]]></implementation>
             <brief>Thread waiting for the transmission end, see
               @p CHN_CTL_TX_WAIT.</brief>
           </field>
+          <field name="rxoff" ctype="sioevents_t">
+            <brief>Receive events switched off because the input queue is
+              full.</brief>
+          </field>
           <field name="siop" ctype="hal_sio_driver_c$I*">
             <brief>Pointer to the associated @p hal_sio_driver_c instance.</brief>
           </field>
@@ -1172,7 +1184,8 @@ __drv_objinit_impl(self, vmt);
 chEvtObjectInit(&self->event);
 self->flags = CHN_FL_NONE;
 self->sync_txend = NULL;
-iqObjectInit(&self->iqueue, ib, ibsize, NULL, NULL);
+self->rxoff = SIO_EV_NONE;
+iqObjectInit(&self->iqueue, ib, ibsize, __bsio_inotify, (void *)self);
 oqObjectInit(&self->oqueue, ob, obsize, __bsio_onotify, (void *)self);
 self->siop = siop;]]></implementation>
           </objinit>
@@ -1284,6 +1297,7 @@ return msg;]]></implementation>
 chSysLock();
 drvSetCallbackX(self->siop, NULL);
 drvSetArgumentX(self->siop, NULL);
+self->rxoff = SIO_EV_NONE;
 chSysUnlock();
 
 drvStop(self->siop);
@@ -1466,11 +1480,74 @@ __bsio_update_tx_irq(bsiop, txdone);]]></implementation>
         <function name="__bsio_pop_data" ctype="void">
           <param name="bsiop" ctype="hal_buffered_sio_c *"></param>
           <implementation><![CDATA[
+/* The idle event stays on, an application can wait for it before it reads,
+   unless it comes with the data interrupt.*/
+const sioevents_t rxmask = SIO_EV_ALL_ERRORS | SIO_EV_RX_NOTEMPTY |
+#if defined(SIO_LLD_RX_IDLE_SHARED)
+                           SIO_EV_RX_IDLE |
+#endif
+                           SIO_EV_RX_BREAK;
+threads_queue_t *tqp = &bsiop->iqueue.q_waiting;
+plain_queue_t *qp = &bsiop->iqueue.q_queue;
+hal_sio_driver_c *siop = bsiop->siop;
+sioevents_t enabled;
+size_t n, size;
 
 /* RX FIFO needs to be fully emptied or SIO will not generate more RX FIFO
    events.*/
-while (!sioIsRXEmptyX(bsiop->siop)) {
-  bsIncomingDataI(bsiop, sioGetX(bsiop->siop));
+while (!sioIsRXEmptyX(siop)) {
+
+  if (qIsFullI(qp)) {
+    /* The data that does not fit is left in the receiver and its events are
+       switched off. Otherwise the interrupt would last, or be repeated, for
+       as long as data arrives and a reader could not run to make room.
+       Reading from the queue calls __bsio_inotify(), which goes on here.*/
+    if (bsiop->rxoff == SIO_EV_NONE) {
+      bsAddFlagsI(bsiop, CHN_FL_BUFFER_FULL_ERR);
+    }
+    enabled = sioGetEnableFlagsX(siop);
+    if ((enabled & rxmask) != SIO_EV_NONE) {
+      bsiop->rxoff |= enabled & rxmask;
+      sioWriteEnableFlagsX(siop, enabled & ~rxmask);
+    }
+    return;
+  }
+
+  /* The data goes straight in the queue, up to the end of its buffer.*/
+  size = (size_t)(qp->q_top - qp->q_wrptr);
+  if (size > qGetEmptyI(qp)) {
+    size = qGetEmptyI(qp);
+  }
+  n = sioAsyncReadX(siop, qp->q_wrptr, size);
+  if ((n == 0U) || (n > size)) {
+    /* Not expected, but the virtual SIO driver can return an error code.
+       One frame is taken without a buffer, leaving it in the receiver
+       would repeat the interrupt forever.*/
+    *qp->q_wrptr = (uint8_t)sioGetX(siop);
+    n = 1U;
+  }
+
+  if (qIsEmptyI(qp)) {
+    bsAddFlagsI(bsiop, CHN_FL_RX_NOTEMPTY);
+  }
+  qp->q_counter += n;
+  qp->q_wrptr   += n;
+  if (qp->q_wrptr >= qp->q_top) {
+    qp->q_wrptr = qp->q_buffer;
+  }
+
+  /* One thread is woken for each byte at most.*/
+  while ((n > 0U) && !chThdQueueIsEmptyI(tqp)) {
+    chThdDequeueNextI(tqp, MSG_OK);
+    n--;
+  }
+}
+
+/* Nothing is left behind, the events are switched on again.*/
+if (bsiop->rxoff != SIO_EV_NONE) {
+  enabled = sioGetEnableFlagsX(siop) | bsiop->rxoff;
+  bsiop->rxoff = SIO_EV_NONE;
+  sioWriteEnableFlagsX(siop, enabled);
 }]]></implementation>
         </function>
         <function name="__bsio_default_cb" ctype="void">
@@ -1515,6 +1592,25 @@ if (txend && ((sioGetEnableFlagsX(siop) & SIO_EV_TX_END) == 0U)) {
 bsAddFlagsI(bsiop, (eventflags_t)(events & ~SIO_EV_ALL_DATA));
 
 chSysUnlockFromISR();]]></implementation>
+        </function>
+        <function name="__bsio_inotify" ctype="void">
+          <param name="qp" ctype="io_queue_t *"></param>
+          <implementation><![CDATA[
+const sioevents_t mask = SIO_EV_ALL_ERRORS | SIO_EV_RX_IDLE |
+                         SIO_EV_RX_BREAK;
+hal_buffered_sio_c *bsiop = (hal_buffered_sio_c *)qGetLink(qp);
+sioevents_t events;
+
+/* There is room in the queue again. If data was left in the receiver it is
+   served from here until it has been emptied, its interrupt is off. The
+   events are taken before and after: on some peripherals the idle event is
+   gone once the data has been read, on others the read finds the events.*/
+if (bsiop->rxoff != SIO_EV_NONE) {
+  events = sioGetAndClearEventsX(bsiop->siop, mask);
+  __bsio_pop_data(bsiop);
+  events |= sioGetAndClearEventsX(bsiop->siop, mask);
+  bsAddFlagsI(bsiop, (eventflags_t)(events | SIO_EV_RX_NOTEMPTY));
+}]]></implementation>
         </function>
         <function name="__bsio_onotify" ctype="void">
           <param name="qp" ctype="io_queue_t *"></param>

@@ -694,6 +694,14 @@ struct hal_sio_driver {
  *              CHN_CTL_TX_WAIT before the stop if the output must be sent.
  *              Output written while the driver is stopped stays in the queue,
  *              the next successful start sends it.
+ * @note        When more data comes than the input queue can hold the rest
+ *              stays in the receiver, its data interrupt is switched off and
+ *              @p CHN_FL_BUFFER_FULL_ERR is reported once. What the receiver
+ *              cannot hold is lost, an overrun found by the receiver is
+ *              reported as @p CHN_FL_OVERRUN_ERR by the next read at the
+ *              latest. Reading from the queue, or resetting it, fetches the
+ *              data left in the receiver. The interrupt is switched on again
+ *              once the receiver is empty.
  * @note        Serialize live configuration changes with output and @p
  *              CHN_CTL_TX_WAIT. The wrapper rejects a configuration change
  *              while a drain is waiting for transmission to finish.
@@ -788,6 +796,10 @@ struct hal_buffered_sio {
    *              CHN_CTL_TX_WAIT.
    */
   thread_reference_t        sync_txend;
+  /**
+   * @brief       Receive events switched off because the input queue is full.
+   */
+  sioevents_t               rxoff;
   /**
    * @brief       Pointer to the associated @p hal_sio_driver_c instance.
    */

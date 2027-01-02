@@ -286,11 +286,12 @@ chSysUnlock();]]></implementation>
             <method shortname="configured">
               <implementation><![CDATA[
 
-iqResetI(&self->iqueue);
-oqResetI(&self->oqueue);
+/* Before the reset, which can start a receive through the callback.*/
 self->last_txsize = 0U;
 self->tx_busy = false;
 self->rx_busy = false;
+iqResetI(&self->iqueue);
+oqResetI(&self->oqueue);
 sdu_add_flags_i(self, CHN_FL_CONNECTED);
 ioqResumeX(&self->iqueue);
 ioqResumeX(&self->oqueue);

@@ -34,6 +34,13 @@
 /* Driver constants.                                                         */
 /*===========================================================================*/
 
+/**
+ * @brief   The RX idle event comes with the RX data interrupt.
+ * @note    The buffered SIO driver switches off both events while it cannot
+ *          take the data.
+ */
+#define SIO_LLD_RX_IDLE_SHARED
+
 /*===========================================================================*/
 /* Driver pre-compile time settings.                                         */
 /*===========================================================================*/
