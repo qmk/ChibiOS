@@ -492,7 +492,7 @@
  * @note    Disabled by default to preserve existing configurations and ABI.
  */
 #if !defined(SERIAL_USB_USE_LINE_CONTROL) || defined(__DOXYGEN__)
-#define SERIAL_USB_USE_LINE_CONTROL        ${doc.SERIAL_USB_USE_LINE_CONTROL!"FALSE"}
+#define SERIAL_USB_USE_LINE_CONTROL         ${doc.SERIAL_USB_USE_LINE_CONTROL!"FALSE"}
 #endif
 
 /**
