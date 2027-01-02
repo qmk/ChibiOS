@@ -63,15 +63,21 @@ static bool sdu_is_usb_active_x(SerialUSBDriver *self) {
          self->connected;
 }
 
-static size_t sdu_tx_collect_i(SerialUSBDriver *self, size_t n) {
-  size_t i;
+/* Wakes the threads waiting on a queue after n bytes have been moved, one
+   thread for each byte at most.*/
+static void sdu_wakeup_i(io_queue_t *qp, size_t n) {
+  threads_queue_t *tqp = &qp->q_waiting;
 
-  for (i = 0U; i < n; i++) {
-    msg_t msg = oqGetI(&self->oqueue);
-
-    chDbgAssert(msg >= MSG_OK, "queue unexpectedly empty");
-    self->txbuf[i] = (uint8_t)msg;
+  while ((n > 0U) && !chThdQueueIsEmptyI(tqp)) {
+    chThdDequeueNextI(tqp, MSG_OK);
+    n--;
   }
+}
+
+static size_t sdu_tx_collect_i(SerialUSBDriver *self, size_t n) {
+
+  n = qReadI(&self->oqueue.q_queue, self->txbuf, n);
+  sdu_wakeup_i(&self->oqueue, n);
 
   return n;
 }
@@ -157,17 +163,16 @@ static void sdu_data_transmitted_i(SerialUSBDriver *self,
 static void sdu_data_received_i(SerialUSBDriver *self,
                                 hal_usb_driver_c *usbp,
                                 usbep_t ep) {
-  size_t i;
   size_t n;
 
   n = usbGetReceiveTransactionSizeX(usbp, ep);
-  for (i = 0U; i < n; i++) {
-    if (iqPutI(&self->iqueue, self->rxbuf[i]) != MSG_OK) {
-      sdu_add_flags_i(self, CHN_FL_BUFFER_FULL_ERR);
-      break;
-    }
-  }
   if (n > 0U) {
+    size_t done = qWriteI(&self->iqueue.q_queue, self->rxbuf, n);
+
+    sdu_wakeup_i(&self->iqueue, done);
+    if (done < n) {
+      sdu_add_flags_i(self, CHN_FL_BUFFER_FULL_ERR);
+    }
     sdu_add_flags_i(self, CHN_FL_RX_NOTEMPTY);
   }
   self->rx_busy = false;
