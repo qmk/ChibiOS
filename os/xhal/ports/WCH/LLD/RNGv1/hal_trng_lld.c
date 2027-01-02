@@ -30,7 +30,22 @@
 /* Driver local definitions.                                                 */
 /*===========================================================================*/
 
-#define RNG_CR_DRIVER_MASK                  (RNG_CR_RNGEN | RNG_CR_IE)
+/* Enable value. The reference manual describes bit 2 only, the WCH library
+   sets bit 1 too. A word repeats much less often with both of them.*/
+#define RNG_CR_ENABLE                       (RNG_CR_RNGEN | (1U << 1))
+
+#define RNG_CR_DRIVER_MASK                  (RNG_CR_ENABLE | RNG_CR_IE)
+
+/* Time in microseconds after an enable before the first word is used. The
+   first words repeat those of earlier enables, less and less during about
+   200us.*/
+#define RNG_STARTUP_TIME                    500U
+
+/* Words of the generator for each word of output. A word depends on those
+   before it: with a clock of 400MHz 4096 combinations of the first 24 words
+   after an enable still had 55 equal pairs, random ones have none. The
+   number has a margin, it is not a proof of the quality.*/
+#define RNG_WORDS                           128U
 
 /*===========================================================================*/
 /* Driver exported variables.                                                */
@@ -54,7 +69,7 @@ static const TRNGConfig default_cfg = {
 
 static void trng_apply_config(TRNGDriver *trngp, const TRNGConfig *config) {
 
-  trngp->rng->CR = (config->cr & ~RNG_CR_DRIVER_MASK) | RNG_CR_RNGEN;
+  trngp->rng->CR = (config->cr & ~RNG_CR_DRIVER_MASK) | RNG_CR_ENABLE;
 }
 
 static const TRNGConfig *trng_validate_config(const TRNGConfig *config) {
@@ -67,6 +82,17 @@ static const TRNGConfig *trng_validate_config(const TRNGConfig *config) {
 }
 
 /**
+ * @brief   Waits for a generator just enabled, its first words are discarded.
+ *
+ * @param[in] trngp     pointer to the @p TRNGDriver object
+ */
+static void trng_wait_startup(TRNGDriver *trngp) {
+
+  chSysPolledDelayX(US2RTC(CH32_HCLK, RNG_STARTUP_TIME));
+  (void)trngp->rng->DR;
+}
+
+/**
  * @brief   Clears an error and restarts the generator.
  * @details A seed error stops the generation until the unit is initialized
  *          again. The word in the data register is discarded.
@@ -75,10 +101,51 @@ static const TRNGConfig *trng_validate_config(const TRNGConfig *config) {
  */
 static void trng_recover(TRNGDriver *trngp) {
 
-  trngp->rng->SR  = 0U;
-  trngp->rng->CR &= ~RNG_CR_RNGEN;
-  (void)trngp->rng->DR;
-  trngp->rng->CR |= RNG_CR_RNGEN;
+  /* The manual does not say how the flags are cleared. Writing a zero does
+     not clear SEIS, writing a one does. CEIS is assumed to be the same, a
+     clock error has not been seen.*/
+  trngp->rng->SR  = RNG_SR_CEIS | RNG_SR_SEIS;
+  trngp->rng->CR &= ~RNG_CR_ENABLE;
+  trngp->rng->CR |= RNG_CR_ENABLE;
+  trng_wait_startup(trngp);
+}
+
+/**
+ * @brief   Reads a word of the generator.
+ * @details A word equal to the previous one is skipped, so a generator that
+ *          returns a constant is reported as a failure.
+ *
+ * @param[in] trngp     pointer to the @p TRNGDriver object
+ * @param[in,out] wp    pointer to the previous word, replaced by the new one
+ * @param[in,out] rp    pointer to a flag, set if the generator has been
+ *                      restarted: it is done once only, because it takes time
+ * @return              The operation status.
+ */
+static msg_t trng_read(TRNGDriver *trngp, uint32_t *wp, bool *rp) {
+  uint32_t tmo;
+
+  for (tmo = CH32_TRNG_DATA_FETCH_ATTEMPTS; tmo > 0U; tmo--) {
+    uint32_t sr = trngp->rng->SR;
+
+    if ((sr & (RNG_SR_CECS | RNG_SR_SECS |
+               RNG_SR_CEIS | RNG_SR_SEIS)) != 0U) {
+      if (*rp) {
+        break;
+      }
+      trng_recover(trngp);
+      *rp = true;
+    }
+    else if ((sr & RNG_SR_DRDY) != 0U) {
+      uint32_t w = trngp->rng->DR;
+
+      if (w != *wp) {
+        *wp = w;
+        return HAL_RET_SUCCESS;
+      }
+    }
+  }
+
+  return HAL_RET_HW_FAILURE;
 }
 
 /*===========================================================================*/
@@ -130,6 +197,7 @@ msg_t trng_lld_start(TRNGDriver *trngp) {
 #endif
 
   trng_apply_config(trngp, config);
+  trng_wait_startup(trngp);
 
   return HAL_RET_SUCCESS;
 }
@@ -207,6 +275,11 @@ const TRNGConfig *trng_lld_selcfg(TRNGDriver *trngp, unsigned cfgnum) {
  * @brief   True random numbers generator.
  * @note    The function is blocking and performs polled waiting inside the
  *          low level implementation.
+ * @note    The words of the generator repeat far more often than random ones
+ *          would. Each word of output is a combination of @p RNG_WORDS of
+ *          them, this takes about 13us with a clock of 400MHz.
+ * @note    The generator is restarted after the first clock or seed error of
+ *          a call, a second one or a timeout ends the call.
  *
  * @param[in,out] trngp         Pointer to the TRNG driver instance.
  * @param[in]     size          Size of output buffer, zero is allowed and
@@ -217,34 +290,24 @@ const TRNGConfig *trng_lld_selcfg(TRNGDriver *trngp, unsigned cfgnum) {
  * @notapi
  */
 msg_t trng_lld_generate(TRNGDriver *trngp, size_t size, uint8_t *out) {
+  uint32_t w = 0U;
+  bool recovered = false;
 
   chDbgCheck((trngp != NULL) && (out != NULL));
 
   while (size > 0U) {
-    uint32_t r, tmo;
+    uint32_t r = 0U;
     size_t i;
 
-    /* Waiting for a word that has not been produced under an error
-       condition.*/
-    tmo = CH32_TRNG_DATA_FETCH_ATTEMPTS;
-    while (true) {
-      uint32_t sr = trngp->rng->SR;
+    for (i = 0U; i < RNG_WORDS; i++) {
+      msg_t msg = trng_read(trngp, &w, &recovered);
 
-      if ((sr & (RNG_SR_CECS | RNG_SR_SECS |
-                 RNG_SR_CEIS | RNG_SR_SEIS)) != 0U) {
-        trng_recover(trngp);
-      }
-      else if ((sr & RNG_SR_DRDY) != 0U) {
-        break;
+      if (msg != HAL_RET_SUCCESS) {
+        return msg;
       }
 
-      tmo--;
-      if (tmo == 0U) {
-        return HAL_RET_HW_FAILURE;
-      }
+      r = ((r << 7) | (r >> 25)) ^ w;
     }
-
-    r = trngp->rng->DR;
 
     for (i = 0U; (i < sizeof (uint32_t)) && (size > 0U); i++) {
       *out++ = (uint8_t)r;

@@ -599,6 +599,11 @@
  * - **SPI** divides PCLK by 256 at most, 781 kHz with a 200 MHz PCLK. A
  *   master transfer that lost received frames, because other DMA channels kept
  *   the receive channel waiting, ends with an error.
+ * - **TRNG** combines 128 words of the generator for each word of output,
+ *   because its words repeat often and depend on each other. In the tests the
+ *   result had about as many repeats as random numbers have, this is no proof
+ *   of their quality: do not make keys from them alone. A word takes about
+ *   13 us with a SYSCLK of 400 MHz, and longer with a slower one.
  * - **WDG** cannot be stopped once it is started.
  *
  * The low power modes, the window watchdog, the backup registers, the

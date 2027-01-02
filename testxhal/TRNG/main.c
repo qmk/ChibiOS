@@ -25,10 +25,16 @@
 #define TEST_STAGE_GENERATE_15              0x00000200U
 #define TEST_STAGE_GENERATE_2               0x00000300U
 #define TEST_STAGE_RESTART                  0x00000400U
+#define TEST_STAGE_REPEATS                  0x00000500U
 #define TEST_STAGE_DONE                     0x0000FFFFU
 #define TEST_RESULT_PENDING                 0x00000000U
 #define TEST_RESULT_PASSED                  0x13579BDFU
 #define TEST_RESULT_FAILED                  0x2468ACE0U
+
+/* More than one repeated word in so many random ones has a probability
+   of about one in 500000.*/
+#define TEST_WORDS                          4096U
+#define TEST_MAX_REPEATS                    1U
 
 volatile uint32_t trng_test_stage = TEST_STAGE_INIT;
 volatile uint32_t trng_test_failure = 0U;
@@ -36,10 +42,12 @@ volatile uint32_t trng_test_result = TEST_RESULT_PENDING;
 volatile uint32_t trng_test_heartbeat = 0U;
 volatile uint32_t trng_test_sample0 = 0U;
 volatile uint32_t trng_test_sample1 = 0U;
+volatile uint32_t trng_test_repeats = 0U;
 
 static uint8_t random32[32];
 static uint8_t random15[15];
 static uint8_t random2[2];
+static uint32_t words[TEST_WORDS];
 
 static void test_fail(void) {
 
@@ -88,6 +96,31 @@ static bool buffers_differ(const uint8_t *a, const uint8_t *b, size_t size) {
   return false;
 }
 
+/* Counts the words that are in the buffer more than once, sorting it.*/
+static uint32_t count_repeats(uint32_t *wp, size_t n) {
+  uint32_t repeats = 0U;
+  size_t gap, i, j;
+
+  for (gap = n / 2U; gap > 0U; gap /= 2U) {
+    for (i = gap; i < n; i++) {
+      uint32_t w = wp[i];
+
+      for (j = i; (j >= gap) && (wp[j - gap] > w); j -= gap) {
+        wp[j] = wp[j - gap];
+      }
+      wp[j] = w;
+    }
+  }
+
+  for (i = 1U; i < n; i++) {
+    if (wp[i] == wp[i - 1U]) {
+      repeats++;
+    }
+  }
+
+  return repeats;
+}
+
 static void generate_and_check(uint32_t stage, uint8_t *buffer, size_t size) {
   msg_t msg;
 
@@ -132,6 +165,11 @@ static void trng_sequence(void) {
   msg = drvStart(&TRNGD1, NULL);
   test_assert(msg == HAL_RET_SUCCESS, TEST_STAGE_RESTART | 0x02U);
   generate_and_check(TEST_STAGE_RESTART, random32, sizeof random32);
+
+  generate_and_check(TEST_STAGE_REPEATS, (uint8_t *)words, sizeof words);
+  trng_test_repeats = count_repeats(words, TEST_WORDS);
+  test_assert(trng_test_repeats <= TEST_MAX_REPEATS,
+              TEST_STAGE_REPEATS | 0x03U);
   drvStop(&TRNGD1);
 }
 

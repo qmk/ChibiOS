@@ -85,8 +85,8 @@
  * @brief   Low level fields of the TRNG configuration structure.
  */
 #define trng_lld_config_fields                                              \
-  /* CR register initialization value. It has no effect at the moment, the  \
-     only bits of the register, IE and RNGEN, belong to the driver.*/       \
+  /* CR register initialization value. It has no effect at the moment, all  \
+     the bits with a known function belong to the driver.*/                 \
   uint32_t                  cr
 
 /**
