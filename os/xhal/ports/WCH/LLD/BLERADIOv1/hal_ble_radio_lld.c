@@ -135,10 +135,15 @@
    earlier.*/
 #define IRQ_DELAY_US            80U
 
-/* Latest release of a reply after the interrupt of the packet received. It was
-   still sent after 122us, but it is in time only until the engine turns the
-   transmitter on, after about 100us. The check of LL20_ON finds that.*/
-#define REPLY_LIMIT_US          120U
+/* The same before a reply, where less time is left. With the longest packet
+   and a callback of BLE_RADIO_REPLY_TIME the first replies were late when the
+   interrupt had been held off for 48us.*/
+#define REPLY_IRQ_DELAY_US      45U
+
+/* Latest release of a reply after the interrupt of the packet received. The
+   engine turns the transmitter on after 98us and sends what is released later
+   at the wrong time. The check of LL20_ON finds that.*/
+#define REPLY_LIMIT_US          97U
 
 /* Points of the transmitter calibration, the middle one is the last.*/
 #define TUNE_HIGH               40U
@@ -186,6 +191,7 @@
 #else
 #define IRQ_DELAY_US            56U
 #endif
+#define REPLY_IRQ_DELAY_US      IRQ_DELAY_US
 
 /* As above. A CH592 still sent a reply after 121us and sent nothing after
    124us, at 2Mbit/s it dropped the first ones from 118us on. The watchdog ends
@@ -290,8 +296,11 @@
 
 /* Driver code between the interrupt of a packet and the release of the reply,
    without the callback. It has been 10.4us on a CH572, 8.1us on a CH585 and
-   15.6us on a CH592 with the longest packet.*/
-#if CH5_RADIO_TYPE == 592U
+   15.6us on a CH592 with the longest packet, from the start of the handler. A
+   CH572 needs 25us from the interrupt itself, that counts for its limit.*/
+#if CH5_RADIO_TYPE == 572U
+#define REPLY_COMPUTE_US        25U
+#elif CH5_RADIO_TYPE == 592U
 #define REPLY_COMPUTE_US        17U
 #else
 #define REPLY_COMPUTE_US        12U
@@ -324,7 +333,8 @@
 #error "BLE_RADIO_TIME_ERROR too small"
 #endif
 
-#if REPLY_LIMIT_US < BLE_RADIO_REPLY_TIME + IRQ_DELAY_US + REPLY_COMPUTE_US
+#if REPLY_LIMIT_US < BLE_RADIO_REPLY_TIME + REPLY_IRQ_DELAY_US +              \
+                     REPLY_COMPUTE_US
 #error "BLE_RADIO_REPLY_TIME too long"
 #endif
 

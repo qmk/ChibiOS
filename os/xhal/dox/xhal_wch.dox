@@ -444,10 +444,12 @@
  * - Keep critical sections and other handlers short. The driver allows for
  *   80 microseconds without its interrupt on the CH572, 56 on the CH592 and
  *   40 on the CH585, enough for the 1 kHz tick of a release build. The tick
- *   of a kernel with checks can take longer. An operation can then end as
- *   late, which a link layer has to accept as it accepts a lost packet. If
- *   nothing was to be sent then it ends as done, but the reported start of
- *   the packet is too late by the excess.
+ *   of a kernel with checks can take longer. Before a reply the CH572 allows
+ *   for 45 microseconds only, because its transmitter turns on early. The tick
+ *   alone fits, a tick that also wakes a thread may not. An operation can
+ *   then end as late, which a link layer has to accept as it accepts a lost
+ *   packet. If nothing was to be sent then it ends as done, but the reported
+ *   start of the packet is too late by the excess.
  * - Software times the start of a first frame. The interrupt comes early by
  *   the time above and waits for the start, for up to about 90
  *   microseconds with interrupts masked.
