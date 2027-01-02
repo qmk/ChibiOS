@@ -525,7 +525,19 @@ static void can_lld_serve_rx_interrupt(hal_can_driver_c *canp,
   if ((status & RFIFO_FOVR) != 0U) {
     *rfifo = RFIFO_FOVR;
   }
+  if (canp->state == HAL_DRV_STATE_STARTING) {
+    /* A frame left in the FIFO repeats the interrupt and can keep drvStart()
+       from ending, it is discarded. Masking the source instead would lose
+       the notifications, only receive() enables it again.*/
+    if ((status & RFIFO_FMP) != 0U) {
+      *rfifo = RFIFO_RFOM;
+    }
+    return;
+  }
   if ((canp->state != HAL_DRV_STATE_READY) && (canp->state != CAN_SLEEP)) {
+    /* Being stopped, a pending frame can keep drvStop() from going on. All
+       sources are masked, like can_lld_stop() does.*/
+    canp->can->INTENR = 0U;
     return;
   }
   if (((status & RFIFO_FMP) != 0U) && ((intenr & fmpie) != 0U)) {
