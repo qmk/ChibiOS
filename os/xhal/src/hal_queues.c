@@ -79,7 +79,7 @@
  */
 static msg_t ioq_wait_s(io_queue_t *qp, systime_t *startp,
                         sysinterval_t *timeoutp) {
-  uint32_t resets = qp->q_resets;
+  uint16_t resets = qp->q_resets;
   sysinterval_t timeout = *timeoutp;
   sysinterval_t wait = timeout;
   msg_t msg;
