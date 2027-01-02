@@ -407,7 +407,9 @@
   uint32_t                  clock;                                          \
   stm32_tim_t               *tim;                                           \
   volatile uint32_t         *wccrp;                                         \
-  volatile uint32_t         *pccrp
+  volatile uint32_t         *pccrp;                                         \
+  /* Latest edge, as the event it makes, zero if not known.*/               \
+  icu_events_t              edge
 
 /*===========================================================================*/
 /* Driver macros.                                                            */

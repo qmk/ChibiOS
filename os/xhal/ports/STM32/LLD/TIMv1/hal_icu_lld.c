@@ -124,6 +124,12 @@ static uint32_t icu_lld_events_to_dier(const hal_icu_config_t *cfg,
                                        icu_events_t events) {
   uint32_t dier = 0U;
 
+  /* A width is measured from the edge that starts the cycle, and an overflow
+     makes both measures invalid, those interrupts are required too.*/
+  if ((events & (ICU_EVENT_WIDTH | ICU_EVENT_PERIOD)) != 0U) {
+    events |= ICU_EVENT_PERIOD | ICU_EVENT_OVERFLOW;
+  }
+
   if ((events & ICU_EVENT_OVERFLOW) != 0U) {
     dier |= STM32_TIM_DIER_UIE;
   }
@@ -146,6 +152,117 @@ static uint32_t icu_lld_events_to_dier(const hal_icu_config_t *cfg,
   }
 
   return dier;
+}
+
+/**
+ * @brief   Converts the interrupt flags in ICU events.
+ * @details The edges and the overflow served by one interrupt are put in
+ *          order using the captured values, the period edge restarts the
+ *          counter. A measure that is not certain is not reported.
+ * @note    Requires each interrupt to be served within half of the counter
+ *          range. If all the pulses are shorter than the interrupt latency and
+ *          the periods longer than the counter range then the widths can be
+ *          missing until two edges are served separately.
+ *
+ * @param[in] icup      pointer to a @p hal_icu_driver_c object
+ * @return              The events, also those not enabled.
+ */
+static icu_events_t icu_lld_get_events(hal_icu_driver_c *icup) {
+  const hal_icu_config_t *cfg = (const hal_icu_config_t *)icup->config;
+  icu_events_t events = 0U;
+  uint32_t sr, clear, widthif, periodif, half;
+  uint32_t width = 0U, period = 0U;
+  bool active, overflow, lost, restarted, valid;
+
+  if (cfg->channel == ICU_CHANNEL_1) {
+    periodif = STM32_TIM_SR_CC1IF;
+    widthif  = STM32_TIM_SR_CC2IF;
+  }
+  else {
+    periodif = STM32_TIM_SR_CC2IF;
+    widthif  = STM32_TIM_SR_CC1IF;
+  }
+
+  /* The edges are not followed if only the overflow is notified.*/
+  if ((icup->enabled_events & (ICU_EVENT_WIDTH | ICU_EVENT_PERIOD)) == 0U) {
+    periodif = 0U;
+    widthif  = 0U;
+  }
+
+  /* Reading a capture register clears its flag. An edge that comes before the
+     reading sets the overcapture flag, one that comes later sets the capture
+     flag again.*/
+  sr = icup->tim->SR;
+  if ((sr & widthif) != 0U) {
+    width = *icup->wccrp;
+  }
+  if ((sr & periodif) != 0U) {
+    period = *icup->pccrp;
+  }
+  overflow = (bool)((sr & STM32_TIM_SR_UIF) != 0U);
+  lost     = (bool)((icup->tim->SR &
+                     (STM32_TIM_SR_CC1OF | STM32_TIM_SR_CC2OF)) != 0U);
+  clear    = sr & STM32_TIM_SR_UIF;
+  if (lost) {
+    /* The order of the edges is not known, those still pending are dropped,
+       restarting from the next one.*/
+    clear |= STM32_TIM_SR_CC1IF | STM32_TIM_SR_CC2IF |
+             STM32_TIM_SR_CC1OF | STM32_TIM_SR_CC2OF;
+    icup->edge = 0U;
+  }
+  icup->tim->SR = ~clear;
+
+  half   = (icup->tim->ARR / 2U) + 1U;
+  active = (bool)(icup->state == ICU_ACTIVE);
+
+  if ((sr & widthif) != 0U) {
+    /* The counter has restarted after the width edge if it is behind it. With
+       an overflow the width of a cycle already active is valid only if it was
+       captured just before.*/
+    restarted = (bool)(width > icup->tim->CNT);
+    valid     = active && (!overflow || (restarted && (width >= half)));
+    if (!lost) {
+      if ((sr & periodif) == 0U) {
+        icup->edge = ICU_EVENT_WIDTH;
+      }
+      else if (restarted) {
+        /* Both edges, a period edge came after the width edge.*/
+        icup->edge = ICU_EVENT_PERIOD;
+      }
+      else if ((icup->edge == ICU_EVENT_WIDTH) ||
+               ((icup->edge == 0U) &&
+                ((icup->enabled_events & ICU_EVENT_WIDTH) != 0U) &&
+                ((period - width) >= half))) {
+        /* Both edges, the width edge is the last one, the whole pulse is
+           here. The edge before them tells it, or the distance of the values:
+           in the other order it is the delay of the width interrupt.*/
+        icup->edge = ICU_EVENT_WIDTH;
+        valid = true;
+      }
+    }
+    if (valid) {
+      icup->width = (icucnt_t)(width + 1U);
+      events |= ICU_EVENT_WIDTH;
+    }
+  }
+  else if (((sr & periodif) != 0U) && !lost) {
+    icup->edge = ICU_EVENT_PERIOD;
+  }
+
+  if (overflow) {
+    events |= ICU_EVENT_OVERFLOW;
+    icup->state = ICU_WAITING;
+  }
+
+  if ((sr & periodif) != 0U) {
+    if (active && !overflow) {
+      icup->period = (icucnt_t)(period + 1U);
+      events |= ICU_EVENT_PERIOD;
+    }
+    icup->state = ICU_ACTIVE;
+  }
+
+  return events;
 }
 
 static bool icu_lld_wait_edge(hal_icu_driver_c *icup) {
@@ -711,6 +828,8 @@ void icu_lld_set_callback(hal_icu_driver_c *icup, drv_cb_t cb) {
  */
 void icu_lld_start_capture(hal_icu_driver_c *icup) {
 
+  icup->edge = 0U;
+
   icup->tim->EGR |= STM32_TIM_EGR_UG;
   icup->tim->SR   = 0U;
   icup->tim->CR1  = STM32_TIM_CR1_URS | STM32_TIM_CR1_CEN;
@@ -763,13 +882,25 @@ void icu_lld_enable_events(hal_icu_driver_c *icup, icu_events_t events) {
   const hal_icu_config_t *cfg = (const hal_icu_config_t *)icup->config;
   uint32_t dier;
 
-  dier = icu_lld_events_to_dier(cfg, events);
+  (void)events;
+
+  /* Only the interrupts not already enabled. The flags without notification
+     are old, they are dropped, an enabled one could be pending and is left
+     alone. The flags are in the same positions of the enable bits.*/
+  dier  = icu_lld_events_to_dier(cfg, icup->enabled_events);
+  dier &= ~icup->tim->DIER;
   if (dier != 0U) {
-    if ((icup->tim->DIER & STM32_TIM_DIER_IRQ_MASK) == 0U) {
-      icup->tim->SR = 0U;
-    }
-    icup->tim->DIER |= dier;
+    icup->tim->SR = icup->tim->DIER & STM32_TIM_DIER_IRQ_MASK;
   }
+
+  /* If the signal was not followed then the measures start from the next
+     cycle.*/
+  if ((dier & icu_lld_events_to_dier(cfg, ICU_EVENT_PERIOD)) != 0U) {
+    icup->edge  = 0U;
+    icup->state = ICU_WAITING;
+  }
+
+  icup->tim->DIER |= dier;
 }
 
 /**
@@ -782,8 +913,14 @@ void icu_lld_enable_events(hal_icu_driver_c *icup, icu_events_t events) {
  */
 void icu_lld_disable_events(hal_icu_driver_c *icup, icu_events_t events) {
   const hal_icu_config_t *cfg = (const hal_icu_config_t *)icup->config;
+  uint32_t dier;
 
-  icup->tim->DIER &= ~icu_lld_events_to_dier(cfg, events);
+  (void)events;
+
+  /* The events still enabled can need the same interrupts.*/
+  dier  = icup->tim->DIER & ~STM32_TIM_DIER_IRQ_MASK;
+  dier |= icu_lld_events_to_dier(cfg, icup->enabled_events);
+  icup->tim->DIER = dier;
 }
 
 /**
@@ -794,61 +931,29 @@ void icu_lld_disable_events(hal_icu_driver_c *icup, icu_events_t events) {
  * @notapi
  */
 void icu_lld_serve_interrupt(hal_icu_driver_c *icup) {
-  const hal_icu_config_t *cfg = (const hal_icu_config_t *)icup->config;
-  icu_events_t events = 0U;
-  uint32_t sr;
+  icu_events_t events;
 
-  sr  = icup->tim->SR;
-  sr &= icup->tim->DIER & STM32_TIM_DIER_IRQ_MASK;
-  icup->tim->SR = ~sr;
+  /* The lock is required by the timers with two vectors, those can have
+     different priorities.*/
+  chSysLockFromISR();
 
-  if (cfg == NULL) {
-    return;
-  }
-
-  /* Events are only served while a capture is running, the state is not
-     changed otherwise, for example while the driver is stopping.*/
-  if ((icup->state != ICU_WAITING) && (icup->state != ICU_ACTIVE)) {
-    return;
-  }
-
-  if (cfg->channel == ICU_CHANNEL_1) {
-    if (((sr & STM32_TIM_SR_CC2IF) != 0U) &&
-        (icup->state == ICU_ACTIVE)) {
-      icup->width = icu_lld_get_width(icup);
-      events |= ICU_EVENT_WIDTH;
-    }
-    if ((sr & STM32_TIM_SR_CC1IF) != 0U) {
-      icup->period = icu_lld_get_period(icup);
-      if (icup->state == ICU_ACTIVE) {
-        events |= ICU_EVENT_PERIOD;
+  /* A polled capture needs the flags, the vector can be shared with another
+     timer.*/
+  if (icup->enabled_events != 0U) {
+    /* Events are only served while a capture is running, the state is not
+       changed otherwise, for example while the driver is stopping.*/
+    if ((icup->state == ICU_WAITING) || (icup->state == ICU_ACTIVE)) {
+      events = icu_lld_get_events(icup) & icup->enabled_events;
+      if (events != 0U) {
+        _icu_isr_invoke_cb_i(icup, events);
       }
-      icup->state = ICU_ACTIVE;
     }
-  }
-  else {
-    if (((sr & STM32_TIM_SR_CC1IF) != 0U) &&
-        (icup->state == ICU_ACTIVE)) {
-      icup->width = icu_lld_get_width(icup);
-      events |= ICU_EVENT_WIDTH;
-    }
-    if ((sr & STM32_TIM_SR_CC2IF) != 0U) {
-      icup->period = icu_lld_get_period(icup);
-      if (icup->state == ICU_ACTIVE) {
-        events |= ICU_EVENT_PERIOD;
-      }
-      icup->state = ICU_ACTIVE;
+    else {
+      icup->tim->SR = 0U;
     }
   }
 
-  if ((sr & STM32_TIM_SR_UIF) != 0U) {
-    events |= ICU_EVENT_OVERFLOW;
-    icup->state = ICU_WAITING;
-  }
-
-  if (events != 0U) {
-    _icu_isr_invoke_cb(icup, events);
-  }
+  chSysUnlockFromISR();
 }
 
 #endif /* HAL_USE_ICU */

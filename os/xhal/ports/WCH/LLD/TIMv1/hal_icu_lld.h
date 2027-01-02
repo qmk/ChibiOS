@@ -226,7 +226,9 @@
   ch32_tim_t               *tim;                                            \
   /* Capture registers of the width and of the period.*/                    \
   volatile uint32_t         *wccrp;                                         \
-  volatile uint32_t         *pccrp
+  volatile uint32_t         *pccrp;                                         \
+  /* Latest edge, as the event it makes, zero if not known.*/               \
+  icu_events_t              edge
 
 /*===========================================================================*/
 /* Driver macros.                                                            */
