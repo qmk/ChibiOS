@@ -290,9 +290,9 @@ struct hal_serial_usb_driver {
    */
   bool                      rx_busy;
   /**
-   * @brief       Optional thread waiting for TX drain.
+   * @brief       Threads waiting for TX drain.
    */
-  thread_reference_t        txsync;
+  threads_queue_t           txsync;
   /**
    * @brief       Input queue storage.
    */

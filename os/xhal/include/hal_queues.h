@@ -95,6 +95,7 @@ struct io_queue {
   plain_queue_t         q_queue;    /**< @brief Embedded byte queue.        */
   threads_queue_t       q_waiting;  /**< @brief Queue of waiting threads.   */
   uint32_t              q_resets;   /**< @brief Resets counter.             */
+  bool                  q_suspended;/**< @brief Waiting is not allowed.     */
   qnotify_t             q_notify;   /**< @brief Data notification callback. */
   void                  *q_link;    /**< @brief Application defined field.  */
 };
@@ -213,6 +214,31 @@ typedef io_queue_t output_queue_t;
 #define qSetLink(qp, lk) ((qp)->q_link = lk)
 
 /**
+ * @brief   Puts an input or output queue in suspended state.
+ * @details This is for a low side that is out of service, for example
+ *          because its link is down. Functions that would have to wait on a
+ *          suspended queue return as after a reset instead. Data present in
+ *          an input queue can still be read, the functions with a timeout
+ *          write no data in an output queue.
+ * @note    Threads already waiting are not resumed, a queue that is in use
+ *          has to be reset in the same critical section.
+ *
+ * @param[in] qp        pointer to a @p io_queue_t structure
+ *
+ * @xclass
+ */
+#define ioqSuspendX(qp) ((qp)->q_suspended = true)
+
+/**
+ * @brief   Returns an input or output queue to normal operations.
+ *
+ * @param[in] qp        pointer to a @p io_queue_t structure
+ *
+ * @xclass
+ */
+#define ioqResumeX(qp) ((qp)->q_suspended = false)
+
+/**
  * @brief   Returns the filled space into an input queue.
  *
  * @param[in] iqp       pointer to an @p input_queue_t structure
@@ -266,7 +292,7 @@ typedef io_queue_t output_queue_t;
  *
  * @param[in] iqp       pointer to an @p input_queue_t structure
  * @return              A byte value from the queue.
- * @retval MSG_RESET    if the queue has been reset.
+ * @retval MSG_RESET    if the queue has been reset or is suspended.
  *
  * @api
  */
@@ -328,7 +354,7 @@ typedef io_queue_t output_queue_t;
  * @param[in] b         the byte value to be written in the queue
  * @return              The operation status.
  * @retval MSG_OK       if the operation succeeded.
- * @retval MSG_RESET    if the queue has been reset.
+ * @retval MSG_RESET    if the queue has been reset or is suspended.
  *
  * @api
  */

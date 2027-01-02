@@ -73,7 +73,7 @@
  * @return              The wait status.
  * @retval MSG_OK       if the queue has to be checked again.
  * @retval MSG_TIMEOUT  if the timeout expired.
- * @retval MSG_RESET    if the queue has been reset.
+ * @retval MSG_RESET    if the queue has been reset or is suspended.
  *
  * @sclass
  */
@@ -83,6 +83,10 @@ static msg_t ioq_wait_s(io_queue_t *qp, systime_t *startp,
   sysinterval_t timeout = *timeoutp;
   sysinterval_t wait = timeout;
   msg_t msg;
+
+  if (qp->q_suspended) {
+    return MSG_RESET;
+  }
 
   if (timeout == TIME_IMMEDIATE) {
     return MSG_TIMEOUT;
@@ -96,7 +100,7 @@ static msg_t ioq_wait_s(io_queue_t *qp, systime_t *startp,
 
   /* A thread that has been woken is no longer in the waiting queue, a reset
      that comes before it runs again can only be seen from the counter.*/
-  if ((msg == MSG_RESET) || (qp->q_resets != resets)) {
+  if ((msg == MSG_RESET) || (qp->q_resets != resets) || qp->q_suspended) {
     return MSG_RESET;
   }
 
@@ -338,9 +342,10 @@ void iqObjectInit(input_queue_t *iqp, uint8_t *bp, size_t size,
 
   qObjectInit(&iqp->q_queue, bp, size);
   chThdQueueObjectInit(&iqp->q_waiting);
-  iqp->q_resets = 0U;
-  iqp->q_notify = infy;
-  iqp->q_link   = link;
+  iqp->q_resets    = 0U;
+  iqp->q_suspended = false;
+  iqp->q_notify    = infy;
+  iqp->q_link      = link;
 }
 
 /**
@@ -435,7 +440,7 @@ msg_t iqGetI(input_queue_t *iqp) {
  *                      .
  * @return              A byte value from the queue.
  * @retval MSG_TIMEOUT  if the specified time expired.
- * @retval MSG_RESET    if the queue has been reset.
+ * @retval MSG_RESET    if the queue has been reset or is suspended.
  *
  * @api
  */
@@ -509,8 +514,8 @@ size_t iqReadI(input_queue_t *iqp, uint8_t *bp, size_t n) {
  *          up to the specified amount is returned. If the data is taken
  *          again by another reader before the transfer, the thread suspends
  *          again for what is left of the timeout; the function returns zero
- *          only if the timeout expires or the queue is reset before a
- *          transfer can be made.
+ *          only if the timeout expires or the queue is reset or suspended
+ *          before a transfer can be made.
  * @note    The function is not atomic, if you need atomicity it is suggested
  *          to use a semaphore or a mutex for mutual exclusion.
  * @note    The callback is invoked after removing a chunk from the queue.
@@ -579,9 +584,10 @@ void oqObjectInit(output_queue_t *oqp, uint8_t *bp, size_t size,
 
   qObjectInit(&oqp->q_queue, bp, size);
   chThdQueueObjectInit(&oqp->q_waiting);
-  oqp->q_resets = 0U;
-  oqp->q_notify = onfy;
-  oqp->q_link   = link;
+  oqp->q_resets    = 0U;
+  oqp->q_suspended = false;
+  oqp->q_notify    = onfy;
+  oqp->q_link      = link;
 }
 
 /**
@@ -652,7 +658,7 @@ msg_t oqPutI(output_queue_t *oqp, uint8_t b) {
  * @return              The operation status.
  * @retval MSG_OK       if the operation succeeded.
  * @retval MSG_TIMEOUT  if the specified time expired.
- * @retval MSG_RESET    if the queue has been reset.
+ * @retval MSG_RESET    if the queue has been reset or is suspended.
  *
  * @api
  */
@@ -664,8 +670,9 @@ msg_t oqPutTimeout(output_queue_t *oqp, uint8_t b, sysinterval_t timeout) {
 
   start = chVTGetSystemTimeX();
 
-  /* Waiting until there is a slot available or a timeout occurs.*/
-  while (oqIsFullI(oqp)) {
+  /* Waiting until there is a slot available or a timeout occurs. A suspended
+     queue takes no data, the wait ends at once.*/
+  while (oqp->q_suspended || oqIsFullI(oqp)) {
     msg = ioq_wait_s(oqp, &start, &timeout);
     if (msg != MSG_OK) {
       chSysUnlock();
@@ -751,7 +758,7 @@ size_t oqWriteI(output_queue_t *oqp, const uint8_t *bp, size_t n) {
  *          If the space is taken again by another writer before the
  *          transfer, the thread suspends again for what is left of the
  *          timeout; the function returns zero only if the timeout expires
- *          or the queue is reset before a transfer can be made.
+ *          or the queue is reset or suspended before a transfer can be made.
  * @note    The function is not atomic, if you need atomicity it is suggested
  *          to use a semaphore or a mutex for mutual exclusion.
  * @note    The callback is invoked after putting a chunk into the queue.
@@ -773,14 +780,16 @@ size_t oqWriteTimeout(output_queue_t *oqp, const uint8_t *bp,
                       size_t n, sysinterval_t timeout) {
   qnotify_t nfy = oqp->q_notify;
   systime_t start;
-  size_t done;
+  size_t done = (size_t)0;
 
   chDbgCheck(n > 0U);
 
   chSysLock();
 
   start = chVTGetSystemTimeX();
-  done = qWriteI(&oqp->q_queue, bp, n);
+  if (!oqp->q_suspended) {
+    done = qWriteI(&oqp->q_queue, bp, n);
+  }
 
   /* The space can be taken again by another writer before this thread runs
      after a wakeup, so the write is retried until it succeeds or the

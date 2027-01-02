@@ -71,7 +71,7 @@ typedef struct hal_serial_usb_driver SerialUSBDriver;]]></verbatim>
             <method shortname="write">
               <implementation><![CDATA[
 
-if ((self->state != SDU_READY) || (self->config == NULL) || !self->connected) {
+if ((self->state != SDU_READY) || (self->config == NULL)) {
   return 0U;
 }
 
@@ -83,16 +83,13 @@ return oqWriteTimeout(&self->oqueue, bp, n, TIME_INFINITE);]]></implementation>
 if ((self->state != SDU_READY) || (self->config == NULL)) {
   return 0U;
 }
-if (!self->connected && iqIsEmptyI(&self->iqueue)) {
-  return 0U;
-}
 
 return iqReadTimeout(&self->iqueue, bp, n, TIME_INFINITE);]]></implementation>
             </method>
             <method shortname="put">
               <implementation><![CDATA[
 
-if ((self->state != SDU_READY) || (self->config == NULL) || !self->connected) {
+if ((self->state != SDU_READY) || (self->config == NULL)) {
   return STM_RESET;
 }
 
@@ -102,9 +99,6 @@ return oqPutTimeout(&self->oqueue, b, TIME_INFINITE);]]></implementation>
               <implementation><![CDATA[
 
 if ((self->state != SDU_READY) || (self->config == NULL)) {
-  return STM_RESET;
-}
-if (!self->connected && iqIsEmptyI(&self->iqueue)) {
   return STM_RESET;
 }
 
@@ -121,7 +115,7 @@ return STM_RESET;]]></implementation>
             <method shortname="writet">
               <implementation><![CDATA[
 
-if ((self->state != SDU_READY) || (self->config == NULL) || !self->connected) {
+if ((self->state != SDU_READY) || (self->config == NULL)) {
   return 0U;
 }
 
@@ -133,16 +127,13 @@ return oqWriteTimeout(&self->oqueue, bp, n, timeout);]]></implementation>
 if ((self->state != SDU_READY) || (self->config == NULL)) {
   return 0U;
 }
-if (!self->connected && iqIsEmptyI(&self->iqueue)) {
-  return 0U;
-}
 
 return iqReadTimeout(&self->iqueue, bp, n, timeout);]]></implementation>
             </method>
             <method shortname="putt">
               <implementation><![CDATA[
 
-if ((self->state != SDU_READY) || (self->config == NULL) || !self->connected) {
+if ((self->state != SDU_READY) || (self->config == NULL)) {
   return STM_RESET;
 }
 
@@ -152,9 +143,6 @@ return oqPutTimeout(&self->oqueue, b, timeout);]]></implementation>
               <implementation><![CDATA[
 
 if ((self->state != SDU_READY) || (self->config == NULL)) {
-  return STM_RESET;
-}
-if (!self->connected && iqIsEmptyI(&self->iqueue)) {
   return STM_RESET;
 }
 
@@ -179,7 +167,9 @@ switch (operation) {
 case CHN_CTL_NOP:
   chDbgCheck(arg == NULL);
   return HAL_RET_SUCCESS;
-case CHN_CTL_TX_WAIT:
+case CHN_CTL_TX_WAIT: {
+  msg_t msg;
+
   chDbgCheck(arg == NULL);
   chSysLock();
   if ((self->state != SDU_READY) || (self->config == NULL) ||
@@ -191,12 +181,10 @@ case CHN_CTL_TX_WAIT:
     chSysUnlock();
     return MSG_OK;
   }
-  self->txsync = NULL;
-  {
-    msg_t msg = chThdSuspendTimeoutS(&self->txsync, TIME_INFINITE);
-    chSysUnlock();
-    return msg;
-  }
+  msg = chThdEnqueueTimeoutS(&self->txsync, TIME_INFINITE);
+  chSysUnlock();
+  return msg;
+}
 default:
   break;
 }
@@ -232,8 +220,8 @@ return HAL_RET_UNKNOWN_CTL;]]></implementation>
             <brief>Bulk OUT transfer started and its completion not yet
               consumed.</brief>
           </field>
-          <field name="txsync" ctype="thread_reference_t">
-            <brief>Optional thread waiting for TX drain.</brief>
+          <field name="txsync" ctype="threads_queue_t">
+            <brief>Threads waiting for TX drain.</brief>
           </field>
           <field name="ib"
             ctype="uint8_t$I$N[SERIAL_USB_BUFFERS_NUMBER * SERIAL_USB_BUFFERS_SIZE]">
@@ -276,7 +264,11 @@ self->flags = CHN_FL_NONE;
 self->last_txsize = 0U;
 self->tx_busy = false;
 self->rx_busy = false;
-self->txsync = NULL;]]></implementation>
+chThdQueueObjectInit(&self->txsync);
+
+/* There is no connection yet.*/
+ioqSuspendX(&self->iqueue);
+ioqSuspendX(&self->oqueue);]]></implementation>
           </objinit>
           <dispose>
             <implementation><![CDATA[ ]]></implementation>
@@ -300,6 +292,8 @@ self->last_txsize = 0U;
 self->tx_busy = false;
 self->rx_busy = false;
 sdu_add_flags_i(self, CHN_FL_CONNECTED);
+ioqResumeX(&self->iqueue);
+ioqResumeX(&self->oqueue);
 (void)sdu_start_receive_i(self);]]></implementation>
             </method>
             <method shortname="disconnected">
@@ -312,6 +306,8 @@ sdu_reset_queues_i(self, MSG_RESET);]]></implementation>
               <implementation><![CDATA[
 
 sdu_add_flags_i(self, CHN_FL_CONNECTED);
+ioqResumeX(&self->iqueue);
+ioqResumeX(&self->oqueue);
 (void)sdu_start_receive_i(self);]]></implementation>
             </method>
             <method shortname="sofhook">
@@ -447,9 +443,9 @@ static void sdu_add_flags_i(SerialUSBDriver *self, chnflags_t flags) {
   chEvtBroadcastFlagsI(&self->event, flags);
 }
 
-static void sdu_resume_tx_waiter_i(SerialUSBDriver *self, msg_t msg) {
+static void sdu_resume_tx_waiters_i(SerialUSBDriver *self, msg_t msg) {
 
-  chThdResumeI(&self->txsync, msg);
+  chThdDequeueAllI(&self->txsync, msg);
 }
 
 static bool sdu_is_usb_active_x(SerialUSBDriver *self) {
@@ -548,7 +544,7 @@ static void sdu_data_transmitted_i(SerialUSBDriver *self,
     }
 #endif
     sdu_add_flags_i(self, CHN_FL_TX_END);
-    sdu_resume_tx_waiter_i(self, MSG_OK);
+    sdu_resume_tx_waiters_i(self, MSG_OK);
   }
 }
 
@@ -578,9 +574,14 @@ static void sdu_reset_queues_i(SerialUSBDriver *self, msg_t msg) {
   self->connected = false;
   self->tx_busy = false;
   self->rx_busy = false;
+
+  /* Without a connection nobody can wait on the queues or write data, also
+     not a thread that is just about to do it.*/
+  ioqSuspendX(&self->iqueue);
+  ioqSuspendX(&self->oqueue);
   iqResetI(&self->iqueue);
   oqResetI(&self->oqueue);
-  sdu_resume_tx_waiter_i(self, msg);
+  sdu_resume_tx_waiters_i(self, msg);
 }
 
 static void sdu_inotify(io_queue_t *qp) {
